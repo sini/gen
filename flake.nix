@@ -5,7 +5,7 @@
     # import-tree, treefmt-nix, devshell, flake-root, git-hooks-nix, flake-parts) existed to feed
     # `mkCi`'s `resolve` fallback through `genInputs`. `mkCi` lives in gen-harness now and that
     # repository declares them itself, so here they were reachable from nothing.
-    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
 
     # ── THE ROSTER — and every cross-dependency edge follows back to this list ──
     # One `follows` line per sibling edge, so a gen library resolves to exactly ONE version across
