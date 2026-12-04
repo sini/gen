@@ -53,7 +53,7 @@ Coverage is demonstrated across let bindings (sequential, recursive, parallel â€
 
 gen-scope implements the complete Neron resolution framework as a demand-driven HOAG evaluator:
 
-- **Scope graph construction**: `buildNodes` constructs scope graphs from algebraic graph specifications. The `parentGraph` parameter defines P-edges; `importGraph` defines I-edges; `edgeGraphs` extends to custom labeled edges (van Antwerpen 2018). Edge data is stored in `decls.__edges.I`, directly corresponding to Neron's I(S) import set per scope.
+- **Scope graph construction**: `buildRoots` constructs scope graphs from algebraic graph specifications. The `parentGraph` parameter defines P-edges; `importGraph` defines I-edges; `edgeGraphs` extends to custom labeled edges (van Antwerpen 2018). Edge data is stored in `decls.__edges.I`, directly corresponding to Neron's I(S) import set per scope.
 
 - **Resolution calculus**: The `query` combinator implements Neron's full resolution (Fig. 3). It searches local declarations (EnvD), then imports (EnvI), then parent scope (EnvP) with the D \< I \< P specificity ordering from Fig. 2. The `localShadowsImport` and `importShadowsParent` parameters directly expose the specificity policy knobs from Section 2.5.
 

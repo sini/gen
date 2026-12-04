@@ -79,7 +79,7 @@ It also shares one pattern with the paper:
 
 - **`isDefinedAt` domain checking (S3.2, Figure 6).** Kiama's `CachedAttribute` inherits `isDefinedAt` from `PartialFunction`, enabling completeness checking -- verifying that every node type has a defining equation. gen-scope attributes are total functions (`self: id: value`) that must handle all node types or throw. A partial-attribute mechanism with domain introspection could catch missing equation cases at definition time rather than evaluation time.
 
-- **Structural property initialization via Product trait (S3.1).** Kiama's `Attributable` automatically derives `parent`, `next`, `prev`, `index` from case class constructor fields using Scala's `Product` interface. gen-scope requires explicit `parent` fields on node descriptors. An auto-derivation mechanism for structural properties from node declaration shape (similar to `buildNodes` but more granular) could reduce boilerplate for complex node hierarchies.
+- **Structural property initialization via Product trait (S3.1).** Kiama's `Attributable` automatically derives `parent`, `next`, `prev`, `index` from case class constructor fields using Scala's `Product` interface. gen-scope requires explicit `parent` fields on node descriptors. An auto-derivation mechanism for structural properties from node declaration shape (similar to `buildRoots` but more granular) could reduce boilerplate for complex node hierarchies.
 
 ### Research Directions
 

@@ -65,7 +65,7 @@ gen-scope evaluates attributes over a graph whose nodes can themselves be comput
 
 - **Demand-driven evaluation replaces visit-sequences:** where the paper derives visit-sequences (HVS, Definition 4.3), gen-scope uses Nix's lazy evaluation as the scheduler. A child's synthesized attribute is computed only when demanded, which cannot happen before the child exists, so the EDDP constraint holds automatically. The `_eval` cache gives O(1) amortized access once an attribute is computed, without explicit traversal scheduling.
 
-- **Related combinators:** `eval` (entry point), `buildNodes` (root construction from algebraic graph primitives), `parseParent` (recovers a node's parent from its id), `inherit'` (inherited attributes), `circular` (fixpoint attributes), `collectionAttr` (aggregation across the structure).
+- **Related combinators:** `eval` (entry point), `buildRoots` (root construction from algebraic graph primitives), `parseParent` (recovers a node's parent from its id), `inherit'` (inherited attributes), `circular` (fixpoint attributes), `collectionAttr` (aggregation across the structure).
 
 ## Further directions
 
