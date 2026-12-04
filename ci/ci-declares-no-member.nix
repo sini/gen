@@ -11,7 +11,7 @@
 #
 # ── REACH, STATED SO IT IS NOT OVER-READ ──
 # By INPUT NAME, over `(import ./flake.nix).inputs`, against `gen` plus `gen-<key>` for every key of
-# the roster of record, `gen.lib.mkGenLibs { }` minus `strata`. It does not read URLs: a member
+# the roster of record, `gen.lib.roster` minus `strata`. It does not read URLs: a member
 # re-declared under another name is outside its reach, and `gen-schema-orig`, `gen-select-orig`,
 # `gen-graph-orig` and `gen-prelude-orig` — the frozen reference pins of gen-schema, gen-select,
 # gen-graph and the gen-prelude gen-graph-orig runs on, each a different revision by design — are
@@ -25,7 +25,7 @@
 # and must stay clean, so the predicate is shown not to fire on every `gen-` name.
 { gen, lib }:
 let
-  rosterKeys = builtins.attrNames (builtins.removeAttrs (gen.lib.mkGenLibs { }) [ "strata" ]);
+  rosterKeys = builtins.attrNames (builtins.removeAttrs gen.lib.roster [ "strata" ]);
   forbidden = [ "gen" ] ++ map (k: "gen-${k}") rosterKeys;
 
   declared = (import ./flake.nix).inputs;

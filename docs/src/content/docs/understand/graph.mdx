@@ -13,7 +13,7 @@ gen keeps that picture as the configuration itself. Each box is a **node**. Each
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
 
   edges = [
     { from = "web-1"; to = "deploy"; label = "user"; }

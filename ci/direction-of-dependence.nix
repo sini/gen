@@ -68,7 +68,7 @@
 # move to the unranked set. This check fails on the NEW property only.
 { gen }:
 let
-  roster = gen.lib.mkGenLibs { };
+  roster = gen.lib.roster;
   trueStrata = roster.strata;
 
   # `strata` is an attribute of the roster and not a member of it. Any OTHER non-member attribute

@@ -50,7 +50,7 @@
   lib,
 }:
 let
-  roster = gen.lib.mkGenLibs { };
+  roster = gen.lib.roster;
 
   # `strata` is an attribute of the roster and not a member of it — the same meta-key filter
   # `direction-of-dependence.nix` applies, for the same reason.
@@ -1122,7 +1122,7 @@ let
 
   # ── THE TRIPWIRE: `domain-total` ──
   # RESOLVED is read from BOTH locks — the gen-shaped root inputs of `ci/flake.lock`, together with
-  # the gen-shaped root inputs of the ROOT `flake.lock`, which is what `mkGenLibs`'s `genInputs.gen-X`
+  # the gen-shaped root inputs of the ROOT `flake.lock`, which is what the roster's `genInputs.gen-X`
   # reaches now that `gen` is the root flake read at `self` (den-hoag-lbtnv D1) — plus `gen` itself,
   # the tree this flake sits in, which is reached as `self` and is never a lock node. Deeper
   # transitive revisions of the same repository are not separately readable and are not members.

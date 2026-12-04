@@ -23,9 +23,8 @@
 # a member fails with `called without required argument`, NAMING it, and one that passes a name this
 # file does not declare fails with `called with unexpected argument` instead of dropping it silently.
 #
-# THE TWO-STAGE PUBLISHED SURFACE LIVES IN `flake.nix`, NOT HERE. `gen.lib.mkGenLibs` keeps its
-# vestigial argument for its consumers; this file is the roster's construction and returns the
-# roster itself, so `import <gen> { }` yields it directly.
+# This file is the roster's construction and returns the roster itself: `import <gen> { }` yields it
+# directly, and `flake.nix` publishes the same value as `gen.lib.roster`.
 #
 # ★ SELF-WIRED IS ABOUT WHO EVALUATES, NEVER ABOUT WHICH REVISION, and the two were once one
 # sentence here. The hub's `flake.nix` binds every sibling's `gen-*` input with `follows`, so
@@ -244,7 +243,7 @@ let
     # `substrate`, `modules`, `aspects` and `framework` publish consumer paths on the hub's `lib`
     # output (flake.nix). `retiring` publishes none: a consumer selecting a library on its way off
     # the roster is the adoption that value exists to prevent, and its members stay reachable on the
-    # flat roster through `mkGenLibs`.
+    # flat roster through `roster`.
     strata = {
       prelude = "substrate";
       # ADR-0016 ruling 5 assigned this concern to the SUBSTRATE in the sentence that created it —

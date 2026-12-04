@@ -9,7 +9,7 @@
 # `<!-- gen-library-graph:begin/end -->` markers (marker-delimited and not first-fence: the document
 # carries other fenced blocks), and compares it in both directions against:
 #
-#   NODES — `gen.lib.mkGenLibs { }`'s member keys, `gen-`-prefixed. The roster of record is
+#   NODES — `gen.lib.roster`'s member keys, `gen-`-prefixed. The roster of record is
 #           `lib/mkGenLibs.nix` itself, never a count (ADR-0015); `mkgenlibs-eval.nix` is the tripwire
 #           on the roster, and this file consumes the same value rather than restating it.
 #   EDGES — each member's DECLARED root-flake input names, the same observable
@@ -105,7 +105,7 @@ let
 
   # ── the roster of record, and the members' own declarations ──
 
-  genLibs = gen.lib.mkGenLibs { }; # the `lib` arg is vestigial (lib/mkGenLibs.nix)
+  genLibs = gen.lib.roster;
 
   # `strata` is an attribute of the roster but not a member of it — the same subtraction
   # `mkgenlibs-eval.nix` makes, and for the same reason: without it the declaration reads as a

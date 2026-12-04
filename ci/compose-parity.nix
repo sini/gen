@@ -48,7 +48,7 @@
 # `walkCopy` was a third copy of the same walk; in one file it is `dropFns` itself.
 { gen }:
 let
-  roster = gen.lib.mkGenLibs { }; # the `lib` arg is vestigial (lib/mkGenLibs.nix)
+  roster = gen.lib.roster;
   inherit (gen.lib) compose;
   inherit (roster.merge)
     types

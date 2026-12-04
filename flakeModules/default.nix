@@ -112,7 +112,7 @@ let
   # gen-bind's crossing adapter set (`bind`) and gen-delivery's fold (`delivery`); no surface below
   # reads gen-flake. `scope` joined them at the one-calculus migration (den-hoag-gayc U2b, below): it
   # is the resolution engine the default `nixos` terminal's carriage injects (O10 (A)).
-  roster = inputs.gen.lib.mkGenLibs { inherit lib; };
+  roster = inputs.gen.lib.roster;
   genBind = roster.bind;
   genDelivery = roster.delivery;
   genScope = roster.scope;

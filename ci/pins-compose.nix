@@ -71,7 +71,7 @@
 let
   # The roster of record, as `pin-coherence.nix` derives it: bare keys minus that file's
   # `rosterMetaKeys`, mapped through `"gen-" + k` (see its header for why the map is load-bearing).
-  rosterKeys = builtins.attrNames (builtins.removeAttrs (gen.lib.mkGenLibs { }) rosterMetaKeys);
+  rosterKeys = builtins.attrNames (builtins.removeAttrs gen.lib.roster rosterMetaKeys);
   memberNames = map (k: "gen-" + k) rosterKeys;
   pinned = gen.inputs;
   hubLock = builtins.fromJSON (builtins.readFile "${gen.outPath}/flake.lock");

@@ -50,7 +50,7 @@
   lib,
 }:
 let
-  roster = gen.lib.mkGenLibs { };
+  roster = gen.lib.roster;
   rosterKeys = builtins.attrNames (builtins.removeAttrs roster [ "strata" ]);
 
   seamFormals = [
@@ -190,8 +190,8 @@ in
     governs = "`./lib/hubSubstrate.nix` (the SUPPLY) against the live `functionArgs` of the roster's unapplied members (the DEMAND), and `flake.nix`'s fold (the TEXT arm)";
     property = "every roster member whose flake `.lib` is published unapplied is supplied every substrate key it demands, applied exactly once, at the one permitted call-site spelling";
     observable = "SUPPLY: `./lib/hubSubstrate.nix` applied to a probe `members` set, read by `attrNames`. DEMAND: `builtins.functionArgs genInputs.\"gen-\${k}\".lib` minus the four seam formals. TEXT: `flake.nix`, comment-stripped and whitespace-flattened, counted for `.lib` applications (C), the one permitted spelling (B), and unapplied bare-name bindings (L, the arming key)";
-    direction = "HERMETIC over SUPPLY (nothing forced past `attrNames`); forces every roster member's `.lib` for CLASS/DEMAND, the same cost `mkgenlibs-eval.nix` and `hub-entry.nix` already pay via `gen.lib.mkGenLibs { }` and `genInputs`";
-    domainSource = "CLASS is read from `genInputs`, never hand-named; the roster of record is `gen.lib.mkGenLibs { }`'s formals minus `strata`, the same source `hub-entry.nix` uses";
+    direction = "HERMETIC over SUPPLY (nothing forced past `attrNames`); forces every roster member's `.lib` for CLASS/DEMAND, the same cost `mkgenlibs-eval.nix` and `hub-entry.nix` already pay via `gen.lib.roster` and `genInputs`";
+    domainSource = "CLASS is read from `genInputs`, never hand-named; the roster of record is `gen.lib.roster`'s formals minus `strata`, the same source `hub-entry.nix` uses";
     ceiling = "SUPPLY is checked by KEY SET, never by VALUE — a member supplied the right key bound to the WRONG instance passes here. `flake.nix` residue (a function reaching the call site through a bound name, alias, inherit or `with`-scope) is explicitly out of scope, filed separately as den-hoag-nobfq";
 
     inherit unappliedClass;

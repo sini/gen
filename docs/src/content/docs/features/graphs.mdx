@@ -9,7 +9,7 @@ machines. One `connects` edge says the web server talks to the database.
 
 ```nix title="platform-graph.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   graph = gen.graph;
   scope = gen.scope;
 
@@ -124,7 +124,7 @@ it how to read your nodes:
 
 ```nix title="prod-webservers.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   select = gen.select;
   hosts = {
     web-1 = { role = "webserver"; env = "prod"; };

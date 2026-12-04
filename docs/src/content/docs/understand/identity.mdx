@@ -12,7 +12,7 @@ gets its defaults filled in and an identity, `id_hash`, computed from its defini
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   m = gen.merge;
 
   schema = gen.schema.evalSchema { } [
@@ -65,7 +65,7 @@ account on a host has a shell, so it is an `account` node related to the user an
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   minted = gen.scope.mintStrata { } [
     { pass = 0; identifier = "web-1"; kind = "host"; relata = { }; content = { }; site = "web-1"; }
     { pass = 0; identifier = "deploy"; kind = "user"; relata = { }; content = { }; site = "deploy"; }

@@ -8,7 +8,7 @@ which priority, and which definitions lost.
 
 ```nix title="ssh-port.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen.merge) evalModuleTree mkOption mkDefault types;
 
   result = evalModuleTree { } [
@@ -115,7 +115,7 @@ adapter. The same modules give the same `config` under both engines:
 
 ```nix title="nixpkgs-types.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   lib = (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable").lib;
   modules = [
     { options.ssh.port = lib.mkOption { type = lib.types.port; default = 22; };
@@ -150,7 +150,7 @@ module asks only for what is left:
 
 ```nix title="hostname.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen) merge bind;
 
   wrapped = bind.wrap { bindings = { host = { name = "web-1"; }; }; }
@@ -182,7 +182,7 @@ folds ordered layers, least specific first, and keeps where each field's value c
 
 ```nix title="firewall-settings.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   firewall = {
     name = "firewall";
     id_hash = gen.identity.hashIdentity "aspect" [ "name" ] (label: { name = "firewall"; }.${label});

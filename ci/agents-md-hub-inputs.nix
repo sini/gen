@@ -12,7 +12,7 @@
 # from the flake: the input set through `genInputs` (the root flake's own input SET, resolved at the
 # root `flake.lock`'s pins — the route every check in ci/flake.nix uses);
 # each member's description from `(import "${genInputs.<name>}/flake.nix").description` (plain data,
-# ADR-0014); the partition from `(gen.lib.mkGenLibs { }).strata`; the root-flake shape from `gen`
+# ADR-0014); the partition from `gen.lib.roster.strata`; the root-flake shape from `gen`
 # itself. Never by re-shelling the sheet's own `nix eval --impure` command from inside a pure eval.
 #
 # Windows are read structurally (marker first, THEN the fence inside it), so a second ```json fence
@@ -171,7 +171,7 @@ let
   actual = builtins.filter (n: lib.hasPrefix "gen-" n) (builtins.attrNames genInputs);
   actualKeys = map (lib.removePrefix "gen-") actual;
   descriptions = lib.genAttrs actual (n: (import "${genInputs.${n}}/flake.nix").description);
-  roster = gen.lib.mkGenLibs { };
+  roster = gen.lib.roster;
   strata = roster.strata;
   driftShape = {
     outputs = builtins.attrNames gen.outputs;

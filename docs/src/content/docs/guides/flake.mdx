@@ -117,12 +117,12 @@ To get library arguments in your flake-parts modules too, import
 
 ## The whole library set
 
-`inputs.gen.lib.mkGenLibs { }` returns every gen library under a short name:
+`inputs.gen.lib.roster` holds every gen library under a short name:
 `graph`, `merge`, `schema`, `aspects`, `program` and the rest. Each value is the same as
 `inputs.gen-<name>.lib`.
 
 ```nix
-let gen = inputs.gen.lib.mkGenLibs { }; in
+let gen = inputs.gen.lib.roster; in
 gen.graph.reachableFrom g "web"
 ```
 

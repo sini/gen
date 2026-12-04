@@ -36,7 +36,7 @@ A few terms used throughout, for readers new to the ecosystem:
 Run the whole hub-side proof set:
 
 ```bash
-nix flake check ./ci        # rehost-den-parity oracle + mkGenLibs wiring + direction lint + treefmt
+nix flake check ./ci        # rehost-den-parity oracle + roster wiring + direction lint + treefmt
 nix run ./ci#perf-bench     # parity + ratio + linearity performance gates
 nix run ./ci#flake-compare  # the 3-way real-flake drvPath-equivalence check (15/15)
 ```
@@ -635,7 +635,7 @@ without re-measuring in the lab.
 From this hub's root:
 
 ```bash
-# the byte-parity oracle (permanent regression) + mkGenLibs wiring + treefmt
+# the byte-parity oracle (permanent regression) + roster wiring + treefmt
 nix flake check ./ci
 
 # raw oracle results for eyeballing

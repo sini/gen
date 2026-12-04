@@ -45,7 +45,7 @@
 let
   # The roster of record, ADR-0015's own file, reached through the published surface rather than by
   # counting anything: the hub's member keys are BARE (`class`), the repositories are `gen-`-prefixed.
-  roster = gen.lib.mkGenLibs { };
+  roster = gen.lib.roster;
   rosterKeys = builtins.attrNames (builtins.removeAttrs roster [ "strata" ]);
 
   # The lock the entry defaults against — the ROOT lock `../default.nix` reads, taken from the record
@@ -572,7 +572,7 @@ in
     property = "the entry wires EVERY roster member, and each one defaults to a node of its own repository, at the member-scoped path [ <member> ]";
     observable = "the member-to-path record the entry hands `wire`, resolved through the entry's OWN `resolve` binding against the ROOT `flake.lock`, compared on the repository gen-harness `lockedRepo` reads from each node's `locked` (`repo`, or a `git` node's last `url` segment)";
     direction = "HERMETIC and EXACT over wiring, except the fetch-identity cell, which fetches every reached node both ways; SILENT about building a real member. No member is forced, so a member that resolves correctly and then fails to evaluate is invisible here — that force is `mkgenlibs-eval`'s, which deepSeqs every roster member under `nix flake check ./ci`";
-    domainSource = "`gen.lib.mkGenLibs { }`'s member keys minus `strata` — ADR-0015's roster of record — intersected with nothing and counted from nowhere else";
+    domainSource = "`gen.lib.roster`'s member keys minus `strata` — ADR-0015's roster of record — intersected with nothing and counted from nowhere else";
     ceiling = "the repository name is neither `owner` nor node/revision identity: a member repointed to a DIFFERENT node of the RIGHT repository passes here. The entry's declared path is the only statement of intent, so there is no independent expectation to compare a node against";
 
     inherit (live)

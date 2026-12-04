@@ -59,9 +59,9 @@
 # declares no inputs, and `root-plane-domain-floor` evaluates that rather than assuming it.
 #
 # ── THE DOMAIN IS THE ROSTER OF RECORD, MAPPED INTO THE INPUT NAMESPACE ──
-# ADR-0015: `mkGenLibs` is the roster of record. The member keys are BARE (`prelude`, not
+# ADR-0015: `gen.lib.roster` is the roster of record. The member keys are BARE (`prelude`, not
 # `gen-prelude`), so the `"gen-" + k` map is load-bearing and not a formality — the domain written as
-# "the `gen-`-prefixed members of `mkGenLibs { }`" is THE EMPTY SET, and an empty domain reads
+# "the `gen-`-prefixed members of `gen.lib.roster`" is THE EMPTY SET, and an empty domain reads
 # `coherent = true` over zero nodes. `domain-from-roster` is the arm that refuses it.
 #
 # ★ THE NODES ARE NOT THE DOMAIN. The members are what this check ENUMERATES; the shared nodes are
@@ -114,7 +114,7 @@
   lib,
 }:
 let
-  roster = gen.lib.mkGenLibs { };
+  roster = gen.lib.roster;
 
   # `strata` is an attribute of the roster and not a member of it — the same meta-key filter
   # `ci/sole-evaluator.nix` applies, for the same reason.
@@ -1072,7 +1072,7 @@ let
   seededAllCoherent = coherenceOf memberNames following controlBaseLocks hubRootLock;
 
   # ── THE SILENT-GREEN SEED, and it is why `domain-from-roster` exists ──
-  # The domain written WITHOUT the map — "the `gen-`-prefixed members of `mkGenLibs { }`" — over the
+  # The domain written WITHOUT the map — "the `gen-`-prefixed members of `gen.lib.roster`" — over the
   # LIVE, HEALTHY locks. No refusal fires, because no member is reached at all: the domain is simply
   # empty and the cell reads coherent over ZERO nodes and ZERO sites. This is the one failure mode no
   # other arm here can see, and it is O2's `1 over 1` defect in its strongest form — `0 over 0`.
@@ -1439,7 +1439,7 @@ in
     property = "for each shared node, every member pinning it names ONE revision — so a flakeless construction resolves one store path and `import` memoises to one value (spec §2, L7)";
     observable = "`locked.rev` at each member's `ci/flake.lock` root `gen-*` edges, resolved through `follows`, never by indexing `lock.nodes.<label>`";
     direction = "EXACT over the members' ROOT ci edges and SILENT below them: a member's transitive nodes are not compared, and a second gen-prelude reached only through a dependency's own lock is invisible here";
-    domainSource = "`gen.lib.mkGenLibs { }`'s member keys MAPPED through `\"gen-\" + k` (the roster's keys are BARE), minus `strata` — ADR-0015's roster of record, never a count and never a lock";
+    domainSource = "`gen.lib.roster`'s member keys MAPPED through `\"gen-\" + k` (the roster's keys are BARE), minus `strata` — ADR-0015's roster of record, never a count and never a lock";
     siteDomain = "every root `gen-*` edge of every enumerated member, MINUS the `path:`-typed ones: a `path:` input names a TREE and pins no revision, so it is not a participant in a relation about revisions (header). Excluded BY `locked.type` and NAMED in `pathExcluded`/`pathSites` — a revless NON-path node still REFUSES";
     rootPlane = "a SECOND reading, over each member's own ROOT `flake.lock`: a `path:`-typed `gen-*` root edge there is a VIOLATION and is named (owner-ruled 2026-09-18, `path:` self-reference is legitimate at `ci/` ONLY). A member declaring no root inputs has no root lock at all and is named in `rootPlane.lockAbsent` — not a violation, not a clean read";
 

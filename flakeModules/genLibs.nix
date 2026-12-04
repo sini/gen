@@ -8,9 +8,9 @@
 #
 # The flake-parts this runs under is the CONSUMER's; this hub declares no flake-parts input
 # because it evaluates none. A module is a value handed to a host, not a host.
-{ lib, inputs, ... }:
+{ inputs, ... }:
 let
-  genLibs = inputs.gen.lib.mkGenLibs { inherit lib; };
+  genLibs = inputs.gen.lib.roster;
 in
 {
   _module.args = {

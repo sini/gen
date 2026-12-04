@@ -13,7 +13,7 @@ neighbours'.
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   sc = gen.scope;
 
   platform = sc.buildRoots {

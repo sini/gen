@@ -1,9 +1,9 @@
 # mkgenlibs-eval — the hub's own wiring smoke check.
 #
-# `gen.lib.mkGenLibs` is the PUBLISHED two-stage instantiation every consumer (den-hoag, the lib
+# `gen.lib.roster` is the PUBLISHED roster every consumer (den-hoag, the lib
 # repos) reaches the ecosystem through. A bad pin bump or a lib whose `.lib` signature drifts breaks
 # the wiring silently — no consumer catches it until their OWN eval throws. This forces every key of
-# the hub's mkGenLibs so a broken wiring — or a dropped/added roster key — fails `nix flake check ./ci`.
+# the hub's roster so a broken wiring — or a dropped/added roster key — fails `nix flake check ./ci`.
 #
 # It also checks the STRATUM PARTITION: that every member declares a layer, that the published
 # buckets carry exactly what the declaration assigns them, and that a bucket entry is the same VALUE
@@ -25,7 +25,7 @@
 # consumers get by construction (den-hoag-lbtnv D1; the retired `lock-agreement` gated the copy).
 { gen }:
 let
-  genLibs = gen.lib.mkGenLibs { }; # the `lib` arg is vestigial (lib/mkGenLibs.nix)
+  genLibs = gen.lib.roster;
   actualKeys = builtins.attrNames genLibs;
 
   # The stratum declaration is an attribute of the roster but NOT a member of it, so every
