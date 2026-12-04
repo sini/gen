@@ -703,6 +703,19 @@
         "type": "github"
       }
     },
+    "nixpkgs-release": {
+      "locked": {
+        "lastModified": 1796208495,
+        "narHash": "sha256-KeofS8xUvYMTxGo4ueBKQJrxXKbece2h7bXmiAOL+Dw=",
+        "rev": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.838.ddb397fda8b2/nixexprs.tar.xz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz"
+      }
+    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1705033721,
@@ -806,6 +819,7 @@
         "git-hooks-nix": "git-hooks-nix_3",
         "nixpkgs": "nixpkgs_6",
         "nixpkgs-lib": "nixpkgs-lib_2",
+        "nixpkgs-release": "nixpkgs-release",
         "treefmt-nix": "treefmt-nix_2"
       }
     },

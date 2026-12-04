@@ -33,9 +33,9 @@
 # Not here: den's own consumer path (it needs den's lock to pin a hub with the door), and nixpkgs
 # `evalModules` mounting a gen-schema registry type, which aborts uncatchably on the published and
 # the door roster alike (den-hoag-glzkb).
-{ gen }:
+{ gen, nixpkgs-release }:
 let
-  nlib = gen.inputs.nixpkgs.lib;
+  nlib = nixpkgs-release.lib;
   marker = l: l.marker or (if l ? evalModules then "nixpkgs" else "other");
   served = "served:nixpkgs";
 

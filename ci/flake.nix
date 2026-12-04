@@ -99,6 +99,12 @@
     # nixpkgs.lib (auto-generated per nixpkgs release), NOT full nixpkgs, where only `lib.*` is needed.
     nixpkgs-lib.url = "github:nix-community/nixpkgs.lib/db3f255737b94216eb71cce308e2912cf6bc2d7c";
 
+    # The release whose answer every lib-door cell is held to (`ci/lib-door.nix`). It was the hub
+    # root's own nixpkgs input, moved here with its locked node unchanged so the root carries no
+    # nixpkgs into a consumer's lock. A release tarball, not `nixpkgs-lib`: the door's reference is a
+    # nixpkgs release, and nixpkgs.lib's revisions do not name one.
+    nixpkgs-release.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
+
     # nixpkgs is the RUNNER only (treefmt, runCommand check derivations) — full nixpkgs required.
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
     flake-parts.url = "github:hercules-ci/flake-parts";
@@ -338,7 +344,7 @@
       # at every place a module meets an engine, with every dependent rebuilt over the given-lib engine.
       # It builds the standalone roster from the root lock, so it fetches. `.gate` is the per-cell
       # record incl. the in-cell arming; `.gateKeys` the keys that MUST be `true`.
-      libDoor = import ./lib-door.nix { inherit (inputs) gen; };
+      libDoor = import ./lib-door.nix { inherit (inputs) gen nixpkgs-release; };
 
       # The compose-parity oracle (den-hoag-i34de): warm ≡ cold through `gen.lib.compose`, at the
       # root lock's gen-merge and gen-memo. `.gate` is the per-cell record; `.overflowPin` is the one

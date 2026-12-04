@@ -1,12 +1,5 @@
 {
   inputs = {
-    # The only non-gen input, and it is here because `ci/flake.nix` follows it — this flake
-    # evaluates no nixpkgs itself. The seven tool inputs that used to sit beside it (nix-unit,
-    # import-tree, treefmt-nix, devshell, flake-root, git-hooks-nix, flake-parts) existed to feed
-    # `mkCi`'s `resolve` fallback through `genInputs`. `mkCi` lives in gen-harness now and that
-    # repository declares them itself, so here they were reachable from nothing.
-    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
-
     # ── THE ROSTER — and every cross-dependency edge follows back to this list ──
     # One `follows` line per sibling edge, so a gen library resolves to exactly ONE version across
     # the whole graph. Without them nix must materialise a node per (input, path): 90 of 114 nodes
