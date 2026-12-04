@@ -237,13 +237,6 @@ let
     }
     {
       member = "types";
-      binding = "option";
-      cause = "a deliberate throwing tombstone for a renamed checker (gen-types lib/default.nix, `── THE RETIRED NAMES ──`). A checker is a predicate over one value and gen-merge's `option` is an option type, so the checker is `checkedOption` and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-7gp66 L1 (grammar R10 rule 3, O4 defaulted 2026-10-07; old names stay as refused-by-name aliases)";
-      successor = "checkedOption";
-    }
-    {
-      member = "types";
       binding = "attrs";
       cause = "a deliberate throwing tombstone for a renamed checker (gen-types lib/default.nix, `── THE RETIRED NAMES ──`). A checker is a predicate over one value and gen-merge's nullary `attrs` folds definitions across modules, so the checker is `checkedAttrs` and the old name is refused by name, never silently aliased; gen-merge's `types` link admits its shadow only because the loser is this tombstone";
       carrier = "den-hoag-y9vzt (owner arm (D) 2026-10-18: R10 rule 3 applied to the one same-sort pair the L1 sweep never reached; link admits a shadow only over a registered tombstone)";
@@ -287,7 +280,7 @@ let
   ];
   # A GATE, not a notification: a lock bump must not be able to grow this set, because a tombstone
   # entering a published surface is a design decision and takes a ruling.
-  retirementWidth = 27;
+  retirementWidth = 26;
 
   ruledRetirement =
     let

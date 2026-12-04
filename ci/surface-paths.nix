@@ -2008,7 +2008,6 @@
     "number.check"
     "number.name"
     "number.verify"
-    "option"
     "optionalAttr"
     "path"
     "path.__mint"
