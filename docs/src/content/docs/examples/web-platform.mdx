@@ -32,7 +32,7 @@ queries the edges it produces.
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   inherit (gen) program graph;
 
   hosts = {

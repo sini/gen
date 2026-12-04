@@ -12,7 +12,7 @@ In gen a feature is an **aspect**: a named bundle of configuration, with its con
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   m = gen.merge;
 
   cnf.keySemantics.nixos.category = "class";

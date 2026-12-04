@@ -23,7 +23,7 @@ graph queries, selection, binding, dispatch, dataflow — names it after the lit
 and ships its own test suite and CI gate. They talk to each other through accessor functions and plain
 attrsets rather than deep coupling, so you can take gen-graph for graph queries without gen-scope, or
 gen-schema for typed registries without knowing what an aspect is. This repository is the hub: it owns
-no concern of its own, and publishes the roster (`mkGenLibs`) and one flake-parts module. The CI
+no concern of its own, and publishes the roster (`gen.lib.roster`) and one flake-parts module. The CI
 wrapper the ecosystem builds on lives in
 [gen-harness](https://github.com/sini/gen-harness), which pins no gen library and so cannot close the
 harness↔aggregator cycle the hub's copy carried. This hub no longer ships an `mkCi` of its own — the
@@ -34,7 +34,7 @@ configuration framework. The libraries themselves are generic — none of them k
 
 ## What it provides
 
-The hub roster (`mkGenLibs`) is the membership authority — the tables below mirror it at this
+The hub roster (`gen.lib.roster`) is the membership authority — the tables below mirror it at this
 revision and are corrected when it moves, never the other way around. Standalone libraries are
 consumed directly and hold no roster key; retired libraries are archived for reference, wired to
 nothing.
@@ -147,8 +147,8 @@ A consumer's ordinary nixpkgs modules then read the resolved values as one modul
 }
 ```
 
-The hub is optional. `mkGenLibs` gives you the whole roster under short keys (`genLibs.graph`,
-`genLibs.merge`, …) when you want it, and `gen.lib.substrate` / `gen.lib.modules` /
+The hub is optional. `gen.lib.roster` gives you the whole roster under short keys (`roster.graph`,
+`roster.merge`, …) when you want it, and `gen.lib.substrate` / `gen.lib.modules` /
 `gen.lib.aspects` / `gen.lib.framework` give you one layer of it at a time — but a consumer reading `inputs.gen-X.lib` directly never needs
 this repository at all.
 
@@ -175,7 +175,7 @@ readable. Everywhere the
 ecosystem needs `lib.*` alone it pulls the pinned `github:nix-community/nixpkgs.lib` rather than full
 nixpkgs — policy stated in `ci/flake.nix` and visible in every `ci/` lock file.
 
-**One `.lib` export per library.** Structurally enforced: `mkGenLibs` reads `genInputs.gen-<name>.lib`
+**One `.lib` export per library.** Structurally enforced: the roster reads `genInputs.gen-<name>.lib`
 for 21 of the 23 roster members — gen-class and gen-assemble are the exceptions (both
 hub-injected via `import "${genInputs.gen-<name>}/lib" { … }` rather than a direct `.lib` read), and
 their flakes export `.lib` too — so a library that renames, wraps or drops that output fails hub
@@ -237,30 +237,30 @@ target-invoked checking off by default, unstated crossings recorded as declared 
 price (`gen-bind`'s `injectAdapter`) — and it becomes unqualified only once every crossing site is
 by-construction, i.e. no declared opt-out remains anywhere.
 
-### Two-stage instantiation, self-wired members
+### The roster, self-wired members
 
-`mkGenLibs` (`lib/mkGenLibs.nix`) is a two-stage function. Stage one captures `genInputs` — the gen
-flake inputs — and binds the roster. Stage two hands back that same value. Every member flake is
+`gen.lib.roster` is the roster as a plain value, built by `lib/mkGenLibs.nix` from the resolved gen
+flake inputs. Every member flake is
 **self-wiring**: its `.lib` output resolves its own dependencies internally (gen-schema owns its
 gen-algebra input, gen-settings its gen-algebra, gen-bind and gen-graph), so the hub does nothing but re-export
-`genInputs.gen-X.lib`. The second argument is vestigial and kept only for call compatibility.
+`genInputs.gen-X.lib`.
 
-**An engine instantiated with nixpkgs' `lib` comes through a separate door.** `mkGenLibs { inherit lib; }`
-ignores its `lib`. `gen.lib.instantiate { inherit lib; }` returns `mkGenLibs`, `compose` and the four
+**An engine instantiated with nixpkgs' `lib` comes through a separate door.** `gen.lib.roster` is the
+no-lib roster. `gen.lib.instantiate { inherit lib; }` returns `roster`, `compose` and the four
 buckets rebuilt from one construction over a gen-merge built with that `lib`, with every member that
 depends on gen-merge rebuilt over it. It is the standalone entry applied with `lib` given and its
 sources read from the flake's own inputs, so it fetches nothing, and a root-level
 `--override-input` reaches it. A nested `follows` on one member's own edge does not, since every edge is
 answered by the hub-level node. Without flakes the same door is `import <gen> { inherit lib; }`.
 
-The roster is bound once rather than per application, so every route to it — a bucket, the
-flakeModule, a direct call — holds one value rather than several evaluations of the same source.
+The roster is bound once, so every route to it — a bucket, the
+flakeModule, a direct read — holds one value rather than several evaluations of the same source.
 Every member but `class` is shared that way anyway by input memoization; `class` is not, because it is
-an `import` the hub applies itself, and a per-application binding re-allocated it.
+an `import` the hub applies itself, and a binding per read would re-allocate it.
 
 **gen-class is the one exception.** Its flake `.lib` leaves the merge engine as `null` — every tier-1
 export works without it — so the hub re-imports gen-class's `./lib` with the gen-merge kernel injected
-as a value. That is what makes `mkGenLibs.class` carry the tier-2 `applyCoreFixed` path. gen-merge is
+as a value. That is what makes `roster.class` carry the tier-2 `applyCoreFixed` path. gen-merge is
 injected rather than declared as a flake input precisely so gen-class stays a single-input Class B
 library.
 

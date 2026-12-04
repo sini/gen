@@ -2,7 +2,7 @@
 #
 # ── WHAT THIS IS FOR ──
 # The hub publishes two ways in: `import <gen> { }`, the L1 standalone root a non-flake consumer
-# reaches, and `(getFlake <gen>).lib.mkGenLibs { }`, the two-stage flake surface a flake consumer
+# reaches, and `(getFlake <gen>).lib.roster`, the flake surface a flake consumer
 # reaches. They are two SUPPLIERS of one construction, so a library answering differently through
 # them is the failure itself (`den-hoag-hub-entry-paths-disagree-silently-oii6u`). The subject is a
 # property of THIS tree's two entry paths, which is why the cell lives in this ci: it takes the tree
@@ -45,7 +45,7 @@
 let
   # ENTRY PATH 1 — the L1 standalone root. ENTRY PATH 2 — the published two-stage flake surface.
   hubStandalone = import "${gen}" { };
-  hubFlake = gen.lib.mkGenLibs { };
+  hubFlake = gen.lib.roster;
 
   fleetOn =
     hub: silenced:
@@ -148,7 +148,7 @@ in
   gateKeys = builtins.attrNames gate;
 
   report = {
-    governs = "the hub's two published entry paths: `import <gen> { }` and `(getFlake <gen>).lib.mkGenLibs { }`";
+    governs = "the hub's two published entry paths: `import <gen> { }` and `(getFlake <gen>).lib.roster`";
     property = "gen-inspect's published fleet, applied per path to that path's own `inspect` and `program`, answers one query identically on both";
     direction = "ONE-QUERY WITNESS: the answers agree, never the closures. The flake arm is the published flake path by construction: it resolves through the root flake.lock. SILENT on dependency divergences that leave this query's answer unchanged";
     inherit (live) answers;

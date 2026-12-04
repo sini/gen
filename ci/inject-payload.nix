@@ -17,7 +17,7 @@
 # substrate-written position is caught (the predicate fires).
 { gen, lib }:
 let
-  roster = gen.lib.mkGenLibs { }; # the `lib` arg is vestigial (lib/mkGenLibs.nix)
+  roster = gen.lib.roster;
 
   # A schema-carrying fixture in the minimal gen-schema instance pattern (a typed `host` kind, a
   # registry, two instances) — the same shape O-INJ-2's original run composed, so the predicate is

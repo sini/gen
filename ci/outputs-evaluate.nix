@@ -11,7 +11,7 @@
 # the fixture's value from anywhere but the body would read red.
 { gen, flake-parts }:
 let
-  roster = gen.lib.mkGenLibs { }; # the `lib` arg is vestigial (lib/mkGenLibs.nix)
+  roster = gen.lib.roster;
 
   evaluate = gen.lib.flakePartsEvaluate {
     inherit (flake-parts.lib) evalFlakeModule;

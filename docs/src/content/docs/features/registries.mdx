@@ -8,7 +8,7 @@ holds their home directory, and reading that field returns the host.
 
 ```nix title="hosts-and-admins.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen.merge) evalModuleTree mkOption types;
 
   kinds = gen.schema.evalSchema { } [{

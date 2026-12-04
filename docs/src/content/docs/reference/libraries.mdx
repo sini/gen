@@ -41,7 +41,7 @@ by feature, so this table tells you which pages cover each library.
 The hub gives you every library at once:
 
 ```nix
-genLibs = inputs.gen.lib.mkGenLibs { };   # genLibs.graph, genLibs.merge, …
+genLibs = inputs.gen.lib.roster;   # genLibs.graph, genLibs.merge, …
 ```
 
 Outside a flake, `import <gen checkout> { }` returns the same set.

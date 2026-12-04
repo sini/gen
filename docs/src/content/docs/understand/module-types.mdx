@@ -10,7 +10,7 @@ where each value came from.
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   m = gen.merge;
 
   server = m.evalModuleTree { } [

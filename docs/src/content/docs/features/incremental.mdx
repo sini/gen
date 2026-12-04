@@ -10,7 +10,7 @@ did. The warm result equals a cold run.
 ```nix title="warm-edit.nix"
 let
   gen = builtins.getFlake "github:sini/gen";
-  inherit (gen.lib.mkGenLibs { }) merge;
+  inherit (gen.lib.roster) merge;
 
   base = {
     options.monitoring.retention = merge.mkOption { type = merge.types.str; default = "7d"; };

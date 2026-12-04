@@ -14,7 +14,7 @@
     #
     # ★ AND IT IS ONE PIN SET, NOT A ROOT LOCK AND A CI COPY OF IT. Through `gen.inputs.gen-X` every
     # sibling is reached at the ROOT lock's pin, which is what a consumer resolves: the PURE side of
-    # the byte-parity oracle, the perf bench's src set and the published `gen.lib.mkGenLibs` surface
+    # the byte-parity oracle, the perf bench's src set and the published `gen.lib.roster` surface
     # are one build of each library. The `path:..` form held a COPY of the root's pins in this lock,
     # snapshotted at ci lock time, and `lock-agreement` gated that copy; with no copy the property it
     # gated holds by construction and the cell is retired. `ci-declares-no-member` refuses a `gen` or
@@ -180,7 +180,7 @@
       ];
 
       # ── mkGenLibs wiring smoke check ──
-      # Forces every key of the hub's published `gen.lib.mkGenLibs` so a broken lib wiring (bad pin
+      # Forces every key of the hub's published `gen.lib.roster` so a broken lib wiring (bad pin
       # bump, drifted `.lib` signature) or a roster drift fails `nix flake check ./ci`. It also holds
       # the stratum partition: total declaration, published buckets matching it, and each bucket
       # entry the same value as its flat member, and the published EXPORT SURFACE: each member's
@@ -194,7 +194,7 @@
       # gen-input enumeration, the roster region (concern rows, retired and sibling registers), the
       # stratum assignment and the Drift-check record, each a marker-declared window — and compares
       # each against the flake: the input set (`genInputs`, filtered by prefix, both directions), each
-      # member's `flake.nix` description, `(gen.lib.mkGenLibs { }).strata` and the root flake's own
+      # member's `flake.nix` description, `gen.lib.roster.strata` and the root flake's own
       # shape; outside the windows every `gen-*` name must be live or registered. So a new hub input,
       # a retirement or a stale record reddens this instead of leaving the sheet to rot silently the
       # way it did once (den-hoag-8j5b, 19-vs-21; six unbound copies at den-hoag-0mjo7). Takes `gen`
@@ -226,7 +226,7 @@
       # ── declared-content — the PERMANENT cell over the hub's DELIVERY-CLASS PROJECTION ──────
       # ADR-0028's Rider on BOTH measured arms: the contentless class (den-hoag-jwm8) and the
       # wrong-category channel (den-hoag-t3q9). Drives `genDelivery.project`/`realize` with the REAL
-      # pinned `gen.lib.mkGenLibs` roster, wired the way `flakeModules/default.nix` wires it — the
+      # pinned `gen.lib.roster`, wired the way `flakeModules/default.nix` wires it — the
       # exact composition a consumer of this hub gets — plus a lexical arm over the shipped module
       # source, because the hub's CALL SITE is a path no gate here otherwise evaluates.
       # `.gate` is the per-key record; `.gateKeys` the keys that MUST be `true`.
@@ -255,7 +255,7 @@
       # so a member joining or leaving the roster leaves the picture exactly as it was, and that is
       # how a retired library came to stand as live in it and a roster enumeration came to run one
       # member short. This reads the marker-delimited mermaid block back out of the committed file
-      # and compares it, both directions, against the roster of record (`gen.lib.mkGenLibs`, the same
+      # and compares it, both directions, against the roster of record (`gen.lib.roster`, the same
       # value `mkgenlibs-eval.nix` gates) for the NODES and against each member's own declared
       # root-flake input names for the EDGES — the same observable `direction-of-dependence.nix`
       # reads, so no revision is read here either. `.gate`/`.gateKeys` follow the shape above.

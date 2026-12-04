@@ -9,7 +9,7 @@ that target's terminal, and every module reads the same port.
 
 ```nix title="one-service.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen.merge) evalModuleTree mkOption types;
 
   cnf.keySemantics = {
@@ -122,7 +122,7 @@ a firewall rule, and the terminals count modules:
 
 ```nix title="platform-delivery.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen.merge) evalModuleTree mkOption types;
 
   cnf = {
@@ -220,7 +220,7 @@ A movement view carries values along edges with a declared precedence. Here `web
 
 ```nix title="nearest-firewall.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   view = gen.view;
   scope = gen.scope;
   labels = view.edgeLabels { letters = [ "within" ]; };

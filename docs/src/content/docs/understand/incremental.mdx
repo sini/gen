@@ -12,7 +12,7 @@ result, reuses what the edit leaves alone, and reports what it did.
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   m = gen.merge;
 
   fleet = {

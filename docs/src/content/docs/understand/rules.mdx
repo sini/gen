@@ -12,7 +12,7 @@ In gen you state the sentence once as a **rule** and let gen work out the pairs.
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
 
   hosts = {
     web-prod-east = { role = "webserver"; env = "prod"; dc = "us-east"; };

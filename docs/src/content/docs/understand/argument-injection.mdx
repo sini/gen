@@ -9,7 +9,7 @@ module asks for `host` in its argument list, and gen supplies the right host for
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   m = gen.merge;
 
   # A feature module that asks for the host it configures.
@@ -83,7 +83,7 @@ all three.
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   m = gen.merge;
 
   service = { name = "api"; port = 8080; };

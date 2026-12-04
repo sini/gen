@@ -195,14 +195,6 @@
 
       roster = import ./. (members // applied);
 
-      # The PUBLISHED two-stage surface, kept exactly as its consumers call it. Stage 2's argument
-      # was always vestigial — every caller passes `{ }`, `{ inherit lib; }` or `{ lib = null; }` and
-      # the roster ignores it — so the compat wrapper belongs here, at the publication site, while
-      # `lib/mkGenLibs.nix` is the construction and returns the roster itself. That is what lets
-      # `import <gen> { }` yield the roster directly while `gen.lib.mkGenLibs { … }` still answers
-      # for its thirteen call sites across this hub and gen-demo.
-      mkGenLibs = _: roster;
-
       # A stratum bucket is a SELECTION from the flat roster, never a re-import: `substrate.prelude`
       # and the flat `prelude` are one value rather than two evaluations of the same source. That
       # distinction is invisible to a names-and-types comparison — a library re-imported at a
@@ -222,7 +214,9 @@
       # wrapper is `gen-harness.lib.mkCi`, in its own repository. A library's test harness must
       # not depend on the aggregator that pins that library, and re-exporting it from here was
       # the last edge that made it.
-      lib.mkGenLibs = mkGenLibs;
+      # The roster, published as the value it is: the same one `import <gen> { }` yields. A consumer
+      # that needs its own `lib` takes `lib.instantiate { inherit lib; }` and reads that `.roster`.
+      lib.roster = roster;
 
       # The successor compose (ADR-0031 F2's "compose S2 core → S2" row), bound against the
       # roster: gen-merge as the engine, gen-memo's two decision functions as the plane. The
@@ -241,15 +235,14 @@
         }).compose;
 
       # THE LIB-INSTANTIATED DOOR (ADR-0039 S4; den-hoag-6v35f C-i): the engine-bound part of this
-      # surface (`mkGenLibs`, `compose`, the four buckets) rebuilt over an engine instantiated with the
+      # surface (`roster`, `compose`, the four buckets) rebuilt over an engine instantiated with the
       # caller's `lib`, from ONE construction. It is `./default.nix` with `lib` given and `src` answered
       # by this flake's own resolved inputs, so it fetches nothing and a consumer's root-level
       # `--override-input` reaches it; a nested `follows` on a member's own edge does not, since each
-      # edge is answered by the hub-level node (den-hoag-idhzc arm X). It is a separate constructor
-      # because `mkGenLibs`'s argument stays vestigial: giving it meaning would pair three of the callers
-      # that pass `{ inherit lib; }` with the no-lib `compose`, a mixed-engine state where a lib-built
-      # submodule is refused, and would move every such caller's roster value besides. Every
-      # binding sits inside the lambda, so a consumer that never applies it pays only the attribute.
+      # edge is answered by the hub-level node (den-hoag-idhzc arm X). It is a constructor beside the
+      # plain `roster` rather than a parameter of it, so `roster` and `compose` stay one engine and an
+      # instance's `roster` pairs only with that instance's `compose`. Every binding sits inside the
+      # lambda, so a consumer that never applies it pays only the attribute.
       # One application is one construction: bind the result once.
       lib.instantiate =
         { lib }:
@@ -268,7 +261,7 @@
             );
         in
         {
-          mkGenLibs = _: given;
+          roster = given;
           compose =
             (import ./lib/compose.nix {
               engine = given.merge;
@@ -283,7 +276,7 @@
       # The stack layers, each selected by the roster's own stratum declaration. The `retiring`
       # declaration publishes no path here by design: inviting a consumer to select a library on its
       # way off the roster is the adoption that value exists to prevent, and its members stay
-      # reachable through `mkGenLibs`.
+      # reachable through `roster`.
       #
       # `framework` DOES publish, and the asymmetry with `retiring` is the point rather than an
       # inconsistency. The two were once excluded by one sentence whose stated ground — a consumer

@@ -10,7 +10,7 @@ loads the hosts, the declared `runsIn` and `maintenance` edges, and the rule, wh
 
 ```nix title="platform-inspector.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   register = {
     host = {
       web-1 = { role = "webserver"; };

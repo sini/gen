@@ -27,7 +27,7 @@ let
   doc = builtins.readFile ../README.md;
 
   # ── the roster of record, the same subtraction every check here makes ──
-  genLibs = gen.lib.mkGenLibs { };
+  genLibs = gen.lib.roster;
   memberKeys = builtins.filter (k: k != "strata") (builtins.attrNames genLibs);
   names = map (k: "gen-" + k) memberKeys;
   rosterSize = builtins.length names;

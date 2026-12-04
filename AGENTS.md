@@ -4,10 +4,9 @@
 
 ## Scope
 
-The ecosystem hub: it owns no concern of its own. It publishes `mkGenLibs` — two-stage instantiation
-of the gen library roster (stage 1 is `lib/mkGenLibs.nix`, a function of RESOLVED MEMBER VALUES that
-binds the roster; stage 2 is a vestigial-argument wrapper bound in `flake.nix` that hands back that
-same value) — the three **stratum buckets**
+The ecosystem hub: it owns no concern of its own. It publishes `roster` — the gen library roster as a
+plain value (`lib/mkGenLibs.nix`, a function of RESOLVED MEMBER VALUES that binds it; `flake.nix`
+applies it to the hub's inputs) — the three **stratum buckets**
 cut from that roster (`lib.substrate`, `lib.modules`, `lib.aspects`, `lib.framework`), and one
 flake-parts module.
 It publishes **no `mkCi`**: the CI-flake wrapper every library's `ci/` calls is
@@ -18,7 +17,7 @@ it, there is no second route back to that edge.
 ## Not this library's job
 
 The hub owns nothing; every concern belongs to a member library. Quoted text is that member's own
-`flake.nix` `description` field, verbatim. Left column is the roster key under `mkGenLibs`.
+`flake.nix` `description` field, verbatim. Left column is the roster key under `roster`.
 
 <!-- gen-roster:begin -->
 
@@ -62,7 +61,7 @@ absence reads as a drop rather than as a ruling. **Bind the destination, never t
 | `resolve`  | `gen-resolve` | ADR-0008 §4 | obligations transferred, not content moved (gen `4dab564`, 2026-09-02): nine of its eleven exports transfer to a named member — `view`, `bind`, `scope`, `memo` — and two dissolve by ruling (`attr`, `cascade`); the export-by-export map is den-hoag-p3y9                                                             |
 
 **Sibling repos that exist but are NOT in the roster and NOT hub flake inputs.** Consumers reach these
-directly, not through `mkGenLibs`.
+directly, not through `roster`.
 
 | Repo          | Description (verbatim `flake.nix`)                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,19 +97,19 @@ Entry: `inputs.gen`. Root outputs are `lib` and `flakeModules` — the Drift che
 
 **`lib`**
 
-| Export            | Signature                                                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib.mkGenLibs`   | `_ -> roster` — the argument is vestigial (`flake.nix` binds it as `_: roster`)                                                                                                                               |
-| `lib.instantiate` | `{ lib } -> { mkGenLibs, compose, substrate, modules, aspects, framework }` — the engine-bound surface rebuilt over an engine instantiated with `lib`; the standalone twin is `import <gen> { inherit lib; }` |
-| `lib.substrate`   | the S1 stratum bucket, selected from the flat roster                                                                                                                                                          |
-| `lib.modules`     | the S2 (module-system) stratum bucket                                                                                                                                                                         |
-| `lib.aspects`     | the S3 (aspect-layer) stratum bucket                                                                                                                                                                          |
-| `lib.framework`   | the framework bucket                                                                                                                                                                                          |
+| Export            | Signature                                                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib.roster`      | the roster: the same value `import <gen> { }` yields                                                                                                                                                       |
+| `lib.instantiate` | `{ lib } -> { roster, compose, substrate, modules, aspects, framework }` — the engine-bound surface rebuilt over an engine instantiated with `lib`; the standalone twin is `import <gen> { inherit lib; }` |
+| `lib.substrate`   | the S1 stratum bucket, selected from the flat roster                                                                                                                                                       |
+| `lib.modules`     | the S2 (module-system) stratum bucket                                                                                                                                                                      |
+| `lib.aspects`     | the S3 (aspect-layer) stratum bucket                                                                                                                                                                       |
+| `lib.framework`   | the framework bucket                                                                                                                                                                                       |
 
-**`mkGenLibs { inherit lib; }` does not instantiate anything**: the argument is ignored, and every
-application returns the same no-lib roster. A consumer whose modules read `lib` takes
-`(inputs.gen.lib.instantiate { inherit lib; })` in place of `inputs.gen.lib`, and binds the result
-once: each application is a fresh construction. On the standalone entry, `lib` beside an
+**`lib.roster` is the no-lib roster.** A consumer whose modules read `lib` takes
+`(inputs.gen.lib.instantiate { inherit lib; })` in place of `inputs.gen.lib`, reads that result's
+`roster` beside its matching `compose` and buckets, and binds the result once: each application is a
+fresh construction. On the standalone entry, `lib` beside an
 already-built `merge` (formal or `inputs.gen-merge`) or a caller's `dep` is refused by name.
 
 **There is no `lib.mkCi` here.** It lives at `gen-harness.lib.mkCi`, on the signature
@@ -119,7 +118,7 @@ stage-1-applied so a consumer makes one call. Every library repository calls it 
 `ci/flake.nix`. `gen-vars` still calls a hub `mkCi` that no longer exists, at a pinned older hub
 revision; it is excluded from the inventory by ADR-0003 and is knowingly left there.
 
-**`lib.mkGenLibs` roster** — the `roster` binding in `lib/mkGenLibs.nix`, which is the roster of
+**`lib.roster`** — the `roster` binding in `lib/mkGenLibs.nix`, which is the roster of
 record and never a count (ADR-0015): the members are all unprefixed, plus the **`strata` declaration**
 (below), which is total over them. Each member value ARRIVES RESOLVED — `lib/mkGenLibs.nix` takes
 one named formal per member and `inherit`s all 21, so there is no per-member construction here at
@@ -170,7 +169,7 @@ identical types while being a different build — so `ci/mkgenlibs-eval.nix` hol
 (`buckets-agree`), not by shape.
 
 ★ The token `aspects` carries two senses on two nearby surfaces: `lib.aspects` is the **S3 bucket**
-(`aspects`, `link`, `class`), while `lib.aspects.aspects` and `(lib.mkGenLibs { }).aspects` are the
+(`aspects`, `link`, `class`), while `lib.aspects.aspects` and `lib.roster.aspects` are the
 **gen-aspects library**. Both resolve; neither shadows the other. `substrate` and `modules` carry no
 such overload.
 
@@ -187,7 +186,7 @@ under camelCase `gen*` names (`flakeModules/genLibs.nix:13-22`):
 genAlgebra genAspects genBind genDispatch genGraph genSchema genScope genSelect
 ```
 
-Every other roster member is reachable via `inputs.gen.lib.mkGenLibs { }`, the sibling flake input
+Every other roster member is reachable via `inputs.gen.lib.roster`, the sibling flake input
 directly, or — where `strata` declares a published bucket for it — the matching bucket. The bound block
 above is the enumeration and `strata` the partition; neither is restated here (ADR-0015: a roster of
 record, never a count).
@@ -199,11 +198,11 @@ record, never a count).
 
 | Task                                                 | Reach for                                                                                                                                                                                                                 |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Get the whole roster in a consumer                   | `inputs.gen.lib.mkGenLibs { }`                                                                                                                                                                                            |
+| Get the whole roster in a consumer                   | `inputs.gen.lib.roster`                                                                                                                                                                                                   |
 | Get one stratum                                      | `inputs.gen.lib.substrate` / `.modules` / `.aspects` / `.framework` — the members of that layer, selected from the flat roster                                                                                            |
-| Find out which layer a library is in                 | `(inputs.gen.lib.mkGenLibs { }).strata.<key>` — total, and forceable with no member values at all                                                                                                                         |
+| Find out which layer a library is in                 | `inputs.gen.lib.roster.strata.<key>` — total , and forceable with no member values at all                                                                                                                                 |
 | Get one library                                      | `inputs.gen-<name>.lib` directly — the roster adds nothing over the flake input, except for `class`                                                                                                                       |
-| Get gen-class with tier-2 (`applyCoreFixed`) working | `(inputs.gen.lib.mkGenLibs { }).class` — **and `inputs.gen-class.lib`, which is now the SAME VALUE**                                                                                                                      |
+| Get gen-class with tier-2 (`applyCoreFixed`) working | `inputs.gen.lib.roster.class` — **and `inputs.gen-class.lib`, which is now the SAME VALUE**                                                                                                                               |
 | Inject libs as flake-parts module args               | `imports = [ inputs.gen.flakeModules.genLibs ];` (eight keys only)                                                                                                                                                        |
 | Stand up a sibling library's CI flake                | `gen-harness.lib.mkCi { inherit inputs; name = "gen-<name>"; testModules = ./tests; }` — from `github:sini/gen-harness`, **not** this hub: pinning the hub for a harness pins every library, including the one under test |
 | Use `gen-vars`                                       | their flake inputs directly — not in the roster, not hub inputs                                                                                                                                                           |
@@ -262,7 +261,7 @@ ADR-0031 F3), and compose-purely/inject-VALUES-never-TYPES.
 ## Drift check
 
 ```sh
-nix eval --impure --json --expr 'let f = builtins.getFlake (toString ./.); in { outputs = builtins.attrNames f.outputs; lib = builtins.attrNames f.lib; flakeModules = builtins.attrNames f.flakeModules; roster = builtins.attrNames (f.lib.mkGenLibs { }); }'
+nix eval --impure --json --expr 'let f = builtins.getFlake (toString ./.); in { outputs = builtins.attrNames f.outputs; lib = builtins.attrNames f.lib; flakeModules = builtins.attrNames f.flakeModules; roster = builtins.attrNames f.lib.roster; }'
 ```
 
 Current output (verbatim):
@@ -270,7 +269,7 @@ Current output (verbatim):
 <!-- gen-drift:begin -->
 
 ```json
-{"flakeModules":["default","genLibs"],"lib":["aspects","compose","flakePartsEvaluate","framework","instantiate","mkGenLibs","modules","substrate"],"outputs":["flakeModules","lib"],"roster":["algebra","aspects","assemble","bind","class","delivery","dispatch","graph","identity","inspect","link","memo","merge","prelude","product","program","rules","schema","scope","select","settings","strata","types","view"]}
+{"flakeModules":["default","genLibs"],"lib":["aspects","compose","flakePartsEvaluate","framework","instantiate","modules","roster","substrate"],"outputs":["flakeModules","lib"],"roster":["algebra","aspects","assemble","bind","class","delivery","dispatch","graph","identity","inspect","link","memo","merge","prelude","product","program","rules","schema","scope","select","settings","strata","types","view"]}
 ```
 
 <!-- gen-drift:end -->

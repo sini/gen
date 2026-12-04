@@ -8,7 +8,7 @@ aspect, and each aspect carries content for one or more classes, here `nixos` an
 
 ```nix title="webserver-aspects.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen.merge) evalModuleTree mkOption types;
 
   cnf = {

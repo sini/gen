@@ -33,7 +33,7 @@ This tree uses options, `imports`, `mkIf`, `mkDefault` and a special argument:
 
 ```nix
 let
-  m = genMerge;            # inputs.gen-merge.lib, or (inputs.gen.lib.mkGenLibs { }).merge
+  m = genMerge;            # inputs.gen-merge.lib, or inputs.gen.lib.roster.merge
   t = m.types;
   result = m.evalModuleTree { specialArgs = { site = "us-east"; }; } [  # (1)
       {

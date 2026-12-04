@@ -16,7 +16,7 @@ itself has no hosts, users or homes. Those are den's names for kinds it declares
 
 den declares its entity kinds through gen-schema. `den.schema` is a gen-schema option, so
 `den.schema.host` and `den.schema.user` are gen kinds, and gen-schema merges them with
-gen-merge. den reaches gen-schema through the hub, `inputs.gen.lib.mkGenLibs { }`, so every
+gen-merge. den reaches gen-schema through the hub, `inputs.gen.lib.roster`, so every
 gen library it uses comes from one revision.
 
 ## den's concepts on gen's constructs
@@ -63,12 +63,12 @@ System](/guides/aspects-to-nixos/) builds the gen layer in full.
 
 ## Calling gen from a den configuration
 
-A den configuration can call any gen library directly. The hub's `mkGenLibs { }` returns the
+A den configuration can call any gen library directly. The hub's `roster` is the
 whole set:
 
 ```nix
 let
-  gen = inputs.gen.lib.mkGenLibs { };
+  gen = inputs.gen.lib.roster;
   deps = { web = [ "api" ]; api = [ "db" ]; db = [ ]; };
 in
 gen.graph.reachableFrom { edges = id: deps.${id} or [ ]; } "web"   # [ "api" "db" ]

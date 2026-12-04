@@ -17,8 +17,8 @@
 # leaves of the hub lock is rebuilt: a pass-through reds it) and the dependent-driven cells (a member
 # rebuilt over the no-lib engine passes the census and reds them). Each shape is armed below.
 #
-# The published surface is unchanged: `mkGenLibs`'s argument stays vestigial, every published cell
-# still refuses, and `mkGenLibs { lib }` is the same value as `mkGenLibs { }` member for member.
+# The published surface is unchanged: `gen.lib.roster` is the plain no-lib roster and every published
+# cell still refuses. The retired two-stage `mkGenLibs` is published by neither surface.
 #
 # ── THE ARMING IS IN THE CELL, AND IT GATES ──
 # Each arm re-runs a gating reading over a seeded defect and must read the defect, evaluated on every
@@ -41,9 +41,9 @@ let
 
   flakeSrc = segs: (builtins.foldl' (n: s: n.inputs.${s}) { inherit (gen) inputs; } segs).outPath;
 
-  pubRoster = gen.lib.mkGenLibs { };
+  pubRoster = gen.lib.roster;
   door = gen.lib.instantiate { lib = nlib; };
-  doorRoster = door.mkGenLibs { };
+  doorRoster = door.roster;
   standalone = import "${gen}" { lib = nlib; };
 
   # A cell's value, forced and classified: `{ v = … }` or `"R"` (a catchable refusal).
@@ -375,10 +375,8 @@ let
     ]).config.p;
 
   # ── null, throw, laziness ──
-  nullRoster = (gen.lib.instantiate { lib = null; }).mkGenLibs { };
-  lazyRoster =
-    (gen.lib.instantiate { lib = throw "lib-door: the instance lib was forced"; }).mkGenLibs
-      { };
+  nullRoster = (gen.lib.instantiate { lib = null; }).roster;
+  lazyRoster = (gen.lib.instantiate { lib = throw "lib-door: the instance lib was forced"; }).roster;
   lazyUnread =
     (lazyRoster.merge.evalModuleTree { } [
       {
@@ -534,14 +532,13 @@ let
     door-rebuilds-every-non-leaf = onlyLeavesShared doorRoster;
     # G4 — the door reads the consumer's inputs and fetches nothing of its own.
     door-reads-consumer-inputs =
-      !forcesIdentity ((plantedHub.lib.instantiate { lib = nlib; }).mkGenLibs { })
-      && forcesIdentity (plantedHub.lib.mkGenLibs { });
-    # G5 — the published surface is unchanged: refused as before, and the argument still ignored.
+      !forcesIdentity (plantedHub.lib.instantiate { lib = nlib; }).roster
+      && forcesIdentity plantedHub.lib.roster;
+    # G5 — the published surface is unchanged: refused as before, and the two-stage form retired.
     published-still-refuses =
       noneTrue (valueCells pubRoster gen.lib.compose) && v (presence pubRoster) == { v = false; };
     standalone-default-still-refuses = !(isServed (registry (import "${gen}" { })));
-    mkGenLibs-argument-still-ignored =
-      sharedWith (gen.lib.mkGenLibs { lib = nlib; }) pubRoster == rosterKeys;
+    mkGenLibs-is-retired = !(gen.lib ? mkGenLibs) && !(door ? mkGenLibs);
     # G6 — precedence, each row equal to nixpkgs' twin.
     precedence-equals-the-twin = builtins.all (r: r.door == r.np) (builtins.attrValues precedence);
     precedence-rows-discriminate =

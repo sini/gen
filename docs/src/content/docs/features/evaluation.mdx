@@ -8,7 +8,7 @@ from its environment unless it sets its own, and `motd` is computed per host fro
 
 ```nix title="platform-attributes.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.mkGenLibs { };
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   scope = gen.scope;
 
   tree = scope.buildRoots {

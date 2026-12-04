@@ -80,7 +80,7 @@ modules written for other evaluators through the same argument injection it uses
 ## Using gen
 
 Each library is its own flake, so you can depend on one, such as the graph library alone. The gen
-flake gathers them all: `inputs.gen.lib.mkGenLibs { }` returns every library under a short name,
+flake gathers them all: `inputs.gen.lib.roster` holds every library under a short name,
 such as `gen.graph`, `gen.merge` and `gen.aspects`. [Libraries](/reference/libraries/) lists each
 one and the feature pages it provides.
 

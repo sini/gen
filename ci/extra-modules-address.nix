@@ -11,14 +11,14 @@
 # reason `declared-content.nix` gives. `flakeModules.default` is a PATH the hub exports; only a
 # consumer's flake-parts eval runs its body. So there are two arms:
 #
-#   VALUE    the pinned `gen.lib.mkGenLibs` roster's `realize`, wired the way the module wires it:
+#   VALUE    the pinned `gen.lib.roster`'s `realize`, wired the way the module wires it:
 #            the extras reach nixos only, and an address that does not realize refuses. It fails if
 #            the pin moves to a gen-delivery whose inlet is class-blind or silent.
 #   LEXICAL  the shipped module source addresses the extras to `nixos` and passes no node-keyed map
 #            — the call-site fact no value here can witness.
 { gen }:
 let
-  roster = gen.lib.mkGenLibs { lib = null; };
+  roster = gen.lib.roster;
   genMerge = roster.merge;
   genDelivery = roster.delivery;
   genAspects = roster.aspects;
