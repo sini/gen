@@ -14,7 +14,7 @@
 #
 # So the achievable real-den battle-test = den's ACTUAL `mkSchemaOption` registry (extracted verbatim
 # from den/modules/options.nix: the 4 collections incl OR-merge isEntity/isolated, the `computed`
-# isEntity derivation, the parent topology user/home→host, and host/user/home importing the `conf`
+# isEntity derivation, the parent topology user/home→host, and host/user/home inheriting the `conf`
 # kind) driven through the RE-HOSTED (pure) gen-schema vs the ORIGINAL nixpkgs gen-schema, asserted
 # byte-identical. This is den's real registry shape, not synthetic. Read-only; den unmodified.
 #
@@ -79,6 +79,8 @@ let
     types = genMerge.types;
     eval = genMerge.evalModuleTree;
     schema = genSchemaNew;
+    # den's spelling (denful/den `modules/options.nix`): the parent as a NAME in `inherits`
+    inheritConf = _: { inherits = [ "conf" ]; };
   };
   refP = {
     inherit (lib) mkOption types;
@@ -86,6 +88,8 @@ let
     # P2); nixpkgs' one-record `evalModules` is the side that adapts.
     eval = o: modules: lib.evalModules (o // { inherit modules; });
     schema = genSchemaOld;
+    # the frozen reference predates `inherits`, so it composes `conf` by importing its kind value
+    inheritConf = config: { imports = [ config.schema.conf ]; };
   };
 
   # ── den's ACTUAL mkSchemaOption config (verbatim from den/modules/options.nix:73-110) ──
@@ -131,13 +135,11 @@ let
   # den's kind topology + imports (options.nix:112-149), with real host/user/home entity options.
   #
   # `conf` composes into host/user/home and carries no options of its own — den's real shape, and
-  # independent of every kind that draws on it. It is spelled here exactly as den spells it
-  # (denful/den `modules/options.nix`): each kind's own `imports` list reads `conf` off the SAME-pass
-  # `config`. On the pure engine that spelling is deprecated and read as `inherits = [ "conf" ]`
-  # with a warning (den-hoag-cxlc0, owner-ruled): it still composes where it is written, and the
-  # three names join `_edges` as `type = "inherits"` edges (gen-schema `056ee9b`). The frozen
-  # reference (`refP`, ADR-0002) predates `inherits` and can never carry them. That delta is the
-  # ruling, and `parity-schema` below asserts it exactly rather than dropping it.
+  # independent of every kind that draws on it. Each arm spells the parent its engine's way
+  # (`P.inheritConf`): the pure engine as den does, `inherits = [ "conf" ]`, so the three names join
+  # `_edges` as `type = "inherits"` edges; the frozen reference (`refP`, ADR-0002) predates
+  # `inherits`, imports `conf`'s kind value, and can never carry them. That delta is the ruling, and
+  # `parity-schema` below asserts it exactly rather than dropping it.
   driveSchema =
     P:
     let
@@ -150,20 +152,20 @@ let
             config.schema.fleet = { };
             config.schema.host = {
               options.addr = P.mkOption { type = P.types.str; };
-              imports = [ config.schema.conf ];
-            };
+            }
+            // P.inheritConf config;
             config.schema.user = {
               parent = "host";
               options.uid = P.mkOption {
                 type = P.types.int;
                 default = 1000;
               };
-              imports = [ config.schema.conf ];
-            };
+            }
+            // P.inheritConf config;
             config.schema.home = {
               parent = "host";
-              imports = [ config.schema.conf ];
-            };
+            }
+            // P.inheritConf config;
           }
         )
       ];
@@ -309,8 +311,8 @@ let
     addr2: builtins.mapAttrs (_: i: i // { id_hash = "host:0000"; }) (driveInstances pureP addr2);
 in
 {
-  # BYTE-PARITY on den's real registry topology/collections/computed, with ONE ruled delta: den's
-  # `imports = [ conf ]` is read as `inherits = [ "conf" ]` by the pure engine (den-hoag-cxlc0), so
+  # BYTE-PARITY on den's real registry topology/collections/computed, with ONE ruled delta: the pure
+  # engine declares `inherits = [ "conf" ]` where the frozen reference imports `conf`'s kind value, so
   # its `_edges` carries three `inherits` edges the frozen reference can never carry. The edges are
   # compared by partition: every other edge byte-identical, and the `inherits` partition EXACTLY
   # the ruled set, so a fourth, a missing one, or one on the reference reds.

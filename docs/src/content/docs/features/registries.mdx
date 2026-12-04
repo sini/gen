@@ -140,42 +140,9 @@ named `root` and a user named `root` are different instances.
 
 ### Using gen-schema in a flake-parts flake
 
-gen-schema ships its own flake-parts module. It adds a `schema` option for kinds and passes the
-library to every module as `genSchema`. Kinds declared this way can use nixpkgs' `lib.types`:
-
-```nix title="flake.nix"
-{
-  inputs = {
-    gen-schema.url = "github:sini/gen-schema";
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-parts.url = "github:hercules-ci/flake-parts";
-  };
-  outputs = inputs@{ flake-parts, ... }:
-    flake-parts.lib.mkFlake { inherit inputs; } ({ config, lib, genSchema, ... }: {
-      imports = [ inputs.gen-schema.flakeModules.default ];
-
-      options.hosts = genSchema.mkInstanceRegistry { } config.schema.host;
-
-      config = {
-        systems = [ ];
-        schema.host.options.address = lib.mkOption { type = lib.types.str; };
-        schema.host.options.role = lib.mkOption { type = lib.types.str; default = "worker"; };
-        hosts.web-1 = { address = "10.0.0.2"; role = "webserver"; };
-        hosts.db-1.address = "10.0.0.1";
-        flake.roles = lib.mapAttrs (_: host: host.role) config.hosts;
-      };
-    });
-}
-```
-
-```console
-$ nix eval --json .#roles
-{ "db-1": "worker", "web-1": "webserver" }
-```
-
-The module uses default settings. For custom `strict`, `baseModule`, `collections` or `computed`
-settings, call `schema.mkSchemaOption { … }` directly. To compose aspects and deliver hosts as well,
-use the gen hub's flake module instead (see [Delivery](/features/delivery/)).
+A flake-parts flake declares its kinds in a gen tree and enters through the gen hub's flake module,
+which composes the tree and hands the resolved values to the flake (see
+[Add gen to a Flake](/guides/flake/) and [Delivery](/features/delivery/)).
 
 ---
 
