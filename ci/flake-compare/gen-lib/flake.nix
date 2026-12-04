@@ -23,8 +23,8 @@
   # never do — held under ADR-0023's declared interim until no declared opt-out remains.
   # The derivation-constructing calls are byte-identical to the flake-parts/ and adios/
   # variants, so the drvPath equivalence check holds. The hub pins the whole pure gen stack
-  # (gen-merge / gen-schema / gen-aspects / ...) as transitive inputs; its own nixpkgs
-  # (never evaluated by the hub) follows ours.
+  # (gen-merge / gen-schema / gen-aspects / ...) as transitive inputs and no nixpkgs, so this
+  # flake's nixpkgs is the only one in its graph.
   #
   # HISTORY (visible-amendment convention): this variant targeted gen-flake until the hub
   # consolidation re-pointed it at `gen.lib` (the third column renamed gen-flake → gen-lib). The
@@ -47,7 +47,6 @@
     # therefore drifts on no schedule; bump it by hand (`nix flake update gen` in this directory)
     # whenever the bench's number is next wanted.
     gen.url = "github:sini/gen";
-    gen.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
@@ -61,11 +60,11 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems f;
 
       # The constructor set: the same five-key map the hub flakeModule hands every hub-fronted
-      # tree, built off the roster (`gen.lib.mkGenLibs`) — the bare caller's own constructor merge
+      # tree, built off the roster (`gen.lib.roster`) — the bare caller's own constructor merge
       # per compose's caller-total contract. The fixture tree declares `genSchema`/`genMerge`
       # formals only; the full set is supplied so the bench measures the constructor surface the
       # hub actually hands a tree.
-      roster = gen.lib.mkGenLibs { };
+      roster = gen.lib.roster;
       genLibs = {
         genMerge = roster.merge;
         genSchema = roster.schema;
