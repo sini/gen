@@ -279,7 +279,7 @@ through a default terminal over `gen.nixpkgs`. Every other class needs a termina
 {
   inputs = {
     gen.url = "github:sini/gen";
-    nixpkgs.follows = "gen/nixpkgs";
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
     flake-parts.url = "github:hercules-ci/flake-parts";
   };
   outputs = inputs@{ flake-parts, ... }:

@@ -36,7 +36,7 @@ The finished project has five files:
    {
      inputs = {
        gen.url = "github:sini/gen";
-       nixpkgs.follows = "gen/nixpkgs";
+       nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
        flake-parts.url = "github:hercules-ci/flake-parts";
        flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
      };
