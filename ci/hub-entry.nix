@@ -259,9 +259,9 @@ let
 
   # C4's DOMAIN: every node reached from a roster root input, closed over lock edges (a direct edge is
   # the node key, a `follows` path resolves from the root through the entry's own resolver). This is the
-  # hub's one domain difference from the members' C4 (whole lock): `nixpkgs`, a `tarball` node, is an
-  # input of the root only, no `src` call reaches it, and `fetch.locked` would refuse it. No `github`
-  # conjunct is added: a reached non-`github` node must red here.
+  # hub's one domain difference from the members' C4 (whole lock): a node only the root reaches is
+  # one no `src` call reaches, so it stays out of the domain whatever `fetch.locked` would say of it.
+  # No `github` conjunct is added: a reached non-`github` node must red here.
   reachedNodes = map (n: n.key) (
     builtins.genericClosure {
       startSet = map (k: { key = entryResolve lock [ "gen-${k}" ]; }) rosterKeys;

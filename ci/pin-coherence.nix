@@ -49,9 +49,9 @@
 #     follows-bound cell, arm 3 publishing the edges as a value). jzofm's "expose deps" half is NOT
 #     discharged here. The red prints each missing `follows` line literally, nested where the stray
 #     sits under a non-root-pinned intermediary.
-#   ★ R2 CANNOT SEE a second instance of an UNKEYABLE root: the hub's `nixpkgs` is a release tarball
-#     whose URL embeds the release, so no second nixpkgs node ever shares its identity. The uncovered
-#     roots are named in `report.hubFollows.uncoveredRoots` and on every run.
+#   ★ R2 CANNOT SEE a second instance of an UNKEYABLE root: a release tarball's URL embeds the
+#     release, so no second node ever shares its identity. The hub root declares no such input today;
+#     any that appears is named in `report.hubFollows.uncoveredRoots`, on every run.
 # Together they discharge den-hoag-hub-entry-paths-disagree-silently-oii6u AT REVISION: both entry
 # paths resolve one revision per roster member, and the hub's standalone path is at INSTANCE by
 # construction (`default.nix`'s `dep`, den-hoag-idhzc); a member's own standalone entry is not.
@@ -751,6 +751,18 @@ let
         // lib.genAttrs [ (builtins.elemAt nonRosterMembers 1) ] (seedNonRosterAt seedRev)
       );
 
+  # An unkeyable root input planted in the hub's root lock: a revless release-tarball node, the shape
+  # of the nixpkgs input the hub root once declared. R1 must name it out of domain, at its site.
+  unkeyableSite = "gen:seed-unkeyable";
+  seededRootOutOfDomain =
+    rootCoherenceOf walkAll
+      (seedLockIn { gen = hubRootLock; } {
+        member = "gen";
+        nodes."seed-unkeyable" = seedNodeUnlocked;
+        rootInputs = i: i // { "seed-unkeyable" = "seed-unkeyable"; };
+      }).gen
+      liveRootLocks;
+
   # The hub seeds: the first root input (sorted) whose node has an input resolving to a ROOT-PINNED
   # node, and that input. s1 re-points it at a fresh copy of that node (same revision); s7 plants the
   # copy one level deeper, under a non-root-pinned intermediary.
@@ -1149,6 +1161,14 @@ let
         ;
       clean = liveRootPlane.violations == [ ];
     };
+    # R1's out-of-domain naming, read over the seeded hub root lock: the seed's site is named there
+    # and not in the live reading, so the name comes from the seed.
+    seededRootOutOfDomain = {
+      named =
+        builtins.elem unkeyableSite seededRootOutOfDomain.outOfDomain
+        && !(builtins.elem unkeyableSite liveR1.outOfDomain);
+      inherit (seededRootOutOfDomain) outOfDomain;
+    };
     seededRootPath = {
       named = seededRootPath.violations != [ ];
       atSeedMember = builtins.elem seedMember seededRootPath.pathMembers;
@@ -1379,15 +1399,15 @@ let
 
     # The floor under both readings, because both are ABSENCE claims: every member root lock read
     # or named lockless, the lockless ones really declaring no inputs (P5), sites reached by the
-    # closure and by its root-edge restriction, an unkeyable site named (the hub's nixpkgs tarball),
-    # and at least one hub root pin R2 can key.
+    # closure and by its root-edge restriction, an unkeyable site named (seeded: the live root plane
+    # holds none), and at least one hub root pin R2 can key.
     root-plane-domain-floor =
       builtins.length liveR1.locks == 1 + liveRootPlane.readCount
       && liveRootPlane.readCount + builtins.length liveRootPlane.lockAbsent == live.memberCount
       && lockAbsentDeclaring == [ ]
       && liveR1.siteCount > 0
       && liveR1RootEdges.siteCount > 0
-      && liveR1.outOfDomain != [ ]
+      && arming.seededRootOutOfDomain.named
       && liveR2.rootPinCount > 0;
 
     root-plane-refuses-path =
