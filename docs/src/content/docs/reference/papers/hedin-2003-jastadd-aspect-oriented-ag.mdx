@@ -77,7 +77,7 @@ gen-dispatch's README credits JastAdd with its design of open action types under
 
 - **Demand-driven evaluation.** JastAdd built its cache flag, cycle flag and demand triggering in Java. A gen scope graph gets them from Nix: attributes compute only when accessed and import edges resolve only when queried.
 
-- **The scope graph as symbol table (S3.3).** JastAdd uses the AST as its symbol table, with reference attributes (`myDecl`) linking uses to declarations. A scope graph plays the same role: nodes carry declarations in `decls`, import edges link scopes, and `query` (Néron 2015, D \< I \< P) finds declarations along them.
+- **The scope graph as symbol table (S3.3).** JastAdd uses the AST as its symbol table, with reference attributes (`myDecl`) linking uses to declarations. A scope graph plays the same role: nodes carry declarations in `decls`, import edges link scopes, and `resolve` under the `neron` preset (Néron 2015, D \< I \< P) finds declarations along them.
 
 - **A declarative core with imperative consumers (S4.2).** JastAdd recommends a declarative core consumed by imperative modules. In gen, gen-scope is the declarative substrate of attributes and equations, and rules evaluated by gen-program and gen-dispatch read those attributes and produce actions that add structure to the graph.
 

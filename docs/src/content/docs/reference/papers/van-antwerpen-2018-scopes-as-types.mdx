@@ -59,11 +59,11 @@ The resolution algorithm (S4.2) implements an ordered depth-first search control
 
 - **Structural subtyping via `subtypeOf`**: `subtypeOf { eq? } self idA idB` implements the \<:-Rec pattern from S2.3 Fig. 4 as a field check: every declaration of scope A must also be declared in scope B, and `eq` decides whether each pair is compatible (by default, any pair is).
 
-- **Per-query visibility policies**: `query` and `queryAll` accept `dataFilter`, `localShadowsImport`, `importShadowsParent`, and `transitiveImports` parameters that correspond to the paper's WFD, label ordering, and WFL visibility parameters. Different attributes on the same graph can use different query configurations, matching the paper's per-query parameterization.
+- **Per-query visibility policies**: each `resolve` call states its own `wf` (WFL, a regular expression over the edge labels, `wellFormed`), `order` (the label ordering, `labelOrder`) and `dataFilter` (WFD, which data a scope declares), and in mode `visible` its competition key, `group` or `groupBy` (the data order). Different attributes on the same graph can resolve under different policies, matching the paper's per-query parameterization.
 
-- **Generalized resolution calculus**: `query` implements the NR-Vis visibility judgment with D \< I \< P specificity. The `_seen` tracking in query prevents import self-resolution (NR-Cons cycle prevention). `shadow { inner; outer; }` implements key-based shadowing (data order). `resolve { local?, imported?, inherited? }` provides the specificity-ordered multi-source resolution from the calculus.
+- **Generalized resolution calculus**: `resolve` runs Fig. 1 over an evaluated scope. Mode `witnesses` is NR-Cons: a path never re-enters a scope it visited, so a diamond answers twice. Mode `visible` is the NR-Vis visibility judgment: the witnesses grouped by the key, each group's minimal set under the path order `<p` that `order` induces, with the `neron` preset giving D \< I \< P. `shadow { inner; outer; }` implements key-based shadowing (data order).
 
-- **`ambiguous` combinator**: Detects when multiple declarations are visible for a query (S2.3 uniqueness checking for record fields).
+- **Uniqueness of visible declarations**: `single` refuses a group with more than one distinct declaring node (S2.3 uniqueness checking for record fields); the group's `answers` list every one.
 
 - **Algebraic graph construction for edge graphs**: `edgeGraphs` uses the same Mokhov (2017) primitives (`star`, `edge`, `path`, etc.) for custom edge label graphs as for parent/import graphs, providing uniform graph construction across all edge types.
 
@@ -83,15 +83,13 @@ The resolution algorithm (S4.2) implements an ordered depth-first search control
 
 - **Committed-choice constraint solving (S4.1)**: Statix's solver uses non-overlapping guards with committed choice to avoid backtracking. gen-dispatch resolves conflicts between rules with overrides, priority and an exclusive mode, but does not implement the committed-choice pattern where guard evaluation determines rule selection without backtracking.
 
-- **Regular expression path well-formedness (S2.1, Fig. 1)**: The resolution calculus parameterizes path well-formedness by a regular expression over label sequences (e.g., `P*(R|E)*`). gen-scope's `query` combinator uses boolean flags (`localShadowsImport`, `importShadowsParent`, `transitiveImports`) rather than a general regular expression language. This limits expressiveness for complex traversal policies like "follow parent edges, then record edges, but never parent after record."
-
 - **Lazy explicit substitutions for type normalization (S2.5, Fig. 10)**: The paper's System F encoding uses delayed projections (`pi_B(s)`) with a normalization procedure that applies substitutions lazily along instantiation paths. gen-scope does not implement projection types or on-demand normalization: bindings resolve during attribute computation rather than being recorded as delayed substitutions.
 
 - **Scope graph completeness tracking (S4.3-4.4)**: The paper's solver tracks which scopes may still be extended and aborts resolution on incomplete scopes. gen-scope's demand-driven evaluation relies on Nix's laziness for ordering but has no explicit completeness tracking. This means there is no formal guarantee against querying a scope before all its declarations are present — correctness depends on the caller structuring attribute dependencies correctly.
 
 ### Research Directions
 
-- **Regular expression well-formedness in gen-scope**: The paper proves that algorithmic resolution remains feasible when WFL is a regular expression (S4.2). Investigating whether gen-scope's query combinator can be generalized to accept regular expression path policies without sacrificing O(1) amortized attribute access via `_eval` memoization. The key question is whether regex-based path filtering can be lifted into the memoization layer or must be applied post-hoc.
+- **Memoized resolution**: `resolve` is a function, and Nix memoizes no function application, so a resolution is cached only where an attribute's semantic function calls it and `_eval` holds the result. Whether the walk's ⟨node, derivative state⟩ visits can be shared between resolutions through `_eval`, rather than recomputed per call, is open.
 
 - **Ownership and concurrent attribute evaluation**: The paper's separation-logic ownership model (S3) distributes scope ownership disjointly across constraint conjuncts. In a setting where Nix evaluation could be parallelized (e.g., via future Nix parallel evaluation or flake-level parallelism), ownership tracking would become a correctness requirement rather than a diagnostic aid. Research question: can gen-scope's `_eval` memoization be extended with ownership annotations that are checked at evaluation time?
 

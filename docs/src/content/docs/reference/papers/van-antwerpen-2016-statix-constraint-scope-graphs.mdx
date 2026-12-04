@@ -57,9 +57,11 @@ The model language LMR (Language with Modules and Records) demonstrates the fram
 
 gen-scope's resolution is traversal-based (Neron 2015), not constraint-solving, so the paper's core algorithm (Fig. 11) and solver (Fig. 12) are not implemented. Several of its patterns appear:
 
-- **Parameterized visibility policies** (Section 3.4, Fig. 10): gen-scope's `query` accepts `localShadowsImport`, `importShadowsParent` and `transitiveImports`, which correspond to instantiations of the paper's label ordering and well-formedness regex. The default (D \< I \< P, `transitiveImports = false`) matches the paper's "non-transitive imports" row. `followEdge` (from van Antwerpen 2018, prefigured here in the generalized label set L) follows custom edge labels beyond P and I.
+- **Parameterized visibility policies** (Section 3.4, Fig. 10): gen-scope's `resolve` takes the paper's two policy parameters as values: `wf`, a regular expression over the edge labels (`wellFormed`), and `order`, a label order (`labelOrder`). The `neron` preset (`parent* imports?`, D \< I \< P) matches the paper's "non-transitive imports" row. `followEdge` (from van Antwerpen 2018, prefigured here in the generalized label set L) follows custom edge labels beyond P and I, and `resolve` reads any label `l` as a letter from `edges-l`.
 
-- **Well-formedness as a structural constraint**: the `_seen` tracking in `query` (preventing import self-resolution) corresponds to the seen-imports set I in rule (N) and the seen-scopes set S in rule (T) of the resolution calculus. The paper formalizes what gen-scope implements operationally.
+- **Well-formedness as a structural constraint**: modes `witnesses` and `visible` keep a per-path set of seen scopes, so a path never re-enters a scope it visited, the seen-scopes set S of rule (T). An import edge names its target scope directly, so no import reference is resolved during a resolution and the seen-imports set I of rule (N) has no counterpart. The paper formalizes what gen-scope implements operationally.
+
+- **Brzozowski derivatives for path validation** (Section 4, algorithm): `resolve` steps `wf` by regular-expression derivatives as it walks, one derivative state per visit, so an arbitrary well-formedness policy needs no per-policy code.
 
 - **Structural subtyping queries**: `subtypeOf` checks that every declaration of scope A is also declared in scope B (with an optional per-key `eq`), the subset constraint N1 ⊆ N2 of Section 2.4. If one scope's declarations are a subset of another's, structural subtyping holds.
 
@@ -67,13 +69,11 @@ gen-scope's resolution is traversal-based (Neron 2015), not constraint-solving, 
 
 ### Unexploited Ideas
 
-**Non-deterministic branching in resolution (Section 4.5, Fig. 12, S-RESOLVE)**: The solver branches when multiple declarations match. gen-scope's `query` returns a single result (most specific), and `queryAll` returns all results, but there is no branching exploration of alternatives. For rules that need to reason about ambiguity (e.g., "if this reference is ambiguous, apply a tiebreaker"), a structured branching mechanism could be useful.
+**Non-deterministic branching in resolution (Section 4.5, Fig. 12, S-RESOLVE)**: The solver branches when multiple declarations match. gen-scope's `resolve` in mode `visible` keeps each group's most specific declarations and `single` answers one, while mode `witnesses` returns every acyclic path, but there is no branching exploration of alternatives. For rules that need to reason about ambiguity (e.g., "if this reference is ambiguous, apply a tiebreaker"), a structured branching mechanism could be useful.
 
-**Uniqueness and completeness constraints (Section 2.1, 2.4)**: The !D(S) uniqueness constraint and V(S) approximately-equal R(S) completeness constraint have no direct gen-scope analogue. gen-scope can detect ambiguity via `ambiguous`, but cannot declaratively assert "no duplicate declarations in this scope" or "all expected references are present." These would be useful for configuration validation.
+**Uniqueness and completeness constraints (Section 2.1, 2.4)**: The !D(S) uniqueness constraint and V(S) approximately-equal R(S) completeness constraint have no direct gen-scope analogue. gen-scope detects an ambiguity when `single` refuses a group with more than one distinct declaring node, but cannot declaratively assert "no duplicate declarations in this scope" or "all expected references are present." These would be useful for configuration validation.
 
 **Scope graph constraints as a specification language (Section 2, Fig. 6)**: The full constraint extraction framework — where an AST walk produces constraints rather than directly building a graph — is not implemented. gen-scope builds graphs directly via `buildRoots` and algebraic constructors. A constraint-based specification layer would make graph construction more declarative.
-
-**Brzozowski derivatives for path validation (Section 4, algorithm)**: The technique of using regular expression derivatives to incrementally validate resolution paths during traversal is not implemented. gen-scope's `query` uses hardcoded path logic (local -> imports -> parent). A derivative-based approach would enable arbitrary path well-formedness policies without per-policy code.
 
 **Association constraints for type-scope bridging (Section 2.4)**: The D --assoc--> S mechanism for connecting declarations to associated scopes via type resolution is not directly used. gen-scope has `followEdge` for explicit custom edges, but not the type-driven dynamic edge discovery that association constraints enable.
 
