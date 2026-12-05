@@ -25,6 +25,9 @@
 #
 # Injected by the flake app wrapper (or falls back to the script's own dir for a direct run):
 #   FLAKE_COMPARE_DIR — directory holding the three variant flakes.
+#
+# An evaluator error is never a reading: a failed eval prints the evaluator's own stderr and exits 1.
+# An INTENTIONAL absence is declared in SKIP below and reported as `SKIP <variant>#<attr>: <reason>`.
 
 set -uo pipefail
 
@@ -43,6 +46,10 @@ BENCHMARKS=(
 
 # per-system outputs whose drvPath must agree across variants
 OUTPUTS=(packages.SYS.greeter packages.SYS.farewell packages.SYS.notes devShells.SYS.default formatter.SYS)
+
+# Declared intentional absences from the equivalence check: SKIP["<variant>|<output attr>"]="<reason>",
+# attr with its system filled in (e.g. "adios|formatter.x86_64-darwin"). The benchmarks take no skip.
+declare -A SKIP=()
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -63,11 +70,12 @@ for row in "${BENCHMARKS[@]}"; do
     for rep in $(seq 1 "$REPS"); do
       statf="$tmp/$v-${attr}-$rep.json"
       rm -f "$statf"
-      NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$statf" \
-        nix eval --option eval-cache false "path:$DIR/$v#$attr" >/dev/null 2>"$tmp/err" || true
-      if [[ ! -s "$statf" ]]; then
+      # `nix eval` prints an error under an attrset as «error: …» and still exits 0, so read stdout too.
+      if ! NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$statf" \
+        nix eval --option eval-cache false "path:$DIR/$v#$attr" >"$tmp/out" 2>"$tmp/err" ||
+        [[ ! -s "$statf" || "$(<"$tmp/out")" == *'«error:'* ]]; then
         echo "EVAL FAILED: $v#$attr" >&2
-        tail -3 "$tmp/err" >&2
+        cat "$tmp/err" "$tmp/out" >&2
         exit 1
       fi
       cpus+=("$(jq -r .cpuTime "$statf")")
@@ -90,20 +98,37 @@ done
 # ── equivalence: drvPath of each output × system, across all three variants ────
 echo "checking equivalence: ${#OUTPUTS[@]} outputs × ${#SYSTEMS[@]} systems ..." >&2
 EQ_FAILURES=()
+SKIPPED=()
 for out in "${OUTPUTS[@]}"; do
   for sys in "${SYSTEMS[@]}"; do
     attr=${out/SYS/$sys}
-    paths=()
+    declare -A P=()
+    nskip=0
     for v in "${VARIANTS[@]}"; do
-      p=$(nix eval --raw "path:$DIR/$v#$attr.drvPath" 2>/dev/null) || p=""
-      paths+=("$p")
+      reason=${SKIP["$v|$attr"]:-}
+      if [[ -n "$reason" ]]; then
+        SKIPPED+=("SKIP $v#$attr: $reason")
+        nskip=$((nskip + 1))
+        continue
+      fi
+      if ! p=$(nix eval --raw "path:$DIR/$v#$attr.drvPath" 2>"$tmp/err"); then
+        echo "EVAL FAILED: $v#$attr.drvPath" >&2
+        cat "$tmp/err" >&2
+        exit 1
+      fi
+      P[$v]=$p
     done
-    if [[ -n "${paths[0]}" && "${paths[0]}" == "${paths[1]}" && "${paths[1]}" == "${paths[2]}" ]]; then
-      EQ["$out,$sys"]="ok"
+    first="" same=1
+    for v in "${!P[@]}"; do
+      if [[ -z "$first" ]]; then first=${P[$v]}; elif [[ "${P[$v]}" != "$first" ]]; then same=0; fi
+    done
+    if [[ -n "$first" && $same -eq 1 ]]; then
+      if [[ $nskip -eq 0 ]]; then EQ["$out,$sys"]="ok"; else EQ["$out,$sys"]="SKIP"; fi
     else
       EQ["$out,$sys"]="DIVERGE"
-      EQ_FAILURES+=("$attr: flake-parts=${paths[0]:-<none>} adios=${paths[1]:-<none>} gen-lib=${paths[2]:-<none>}")
+      EQ_FAILURES+=("$attr: flake-parts=${P[flake-parts]:-SKIP} adios=${P[adios]:-SKIP} gen-lib=${P[gen-lib]:-SKIP}")
     fi
+    unset P
   done
 done
 
@@ -151,7 +176,11 @@ echo "|:---|:---:|:---:|:---:|"
 for out in "${OUTPUTS[@]}"; do
   printf '| %s |' "${out//SYS/<sys>}"
   for sys in "${SYSTEMS[@]}"; do
-    if [[ "${EQ[$out,$sys]}" == "ok" ]]; then printf ' identical |'; else printf ' DIVERGE |'; fi
+    case "${EQ[$out,$sys]}" in
+      ok) printf ' identical |' ;;
+      SKIP) printf ' SKIP |' ;;
+      *) printf ' DIVERGE |' ;;
+    esac
   done
   printf '\n'
 done
@@ -161,4 +190,8 @@ if [[ ${#EQ_FAILURES[@]} -eq 0 ]]; then
 else
   echo "EQUIVALENCE DIVERGENCE — ${#EQ_FAILURES[@]} output(s) differ across variants:"
   printf '  - %s\n' "${EQ_FAILURES[@]}"
+fi
+if [[ ${#SKIPPED[@]} -gt 0 ]]; then
+  echo
+  printf '%s\n' "${SKIPPED[@]}"
 fi
