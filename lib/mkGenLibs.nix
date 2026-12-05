@@ -204,7 +204,7 @@ let
     # gen-class is Class B: prelude required, merge injected for the tier-2 fixed-input path. Its flake `.lib`
     # applies its declared gen-merge input (`import ./. { prelude; merge = gen-merge.lib; }`), and the hub's
     # `gen-class.inputs.gen-merge.follows` makes that the hub's own gen-merge, so `class` is that `.lib`
-    # unchanged and mkGenLibs.class carries a live applyCoreFixed (measured: it passes the `merge` null guard).
+    # unchanged and the roster's `class` carries a live applyCoreFixed (measured: it passes the `merge` null guard).
     inherit class;
 
     # gen-assemble publishes its root UNAPPLIED: the shared framework toolkit takes its whole
