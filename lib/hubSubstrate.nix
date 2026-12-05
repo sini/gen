@@ -14,6 +14,7 @@ members: {
       prelude
       scope
       graph
+      identity
       ;
   };
   # ★★ THE FOLD IS WELL-FOUNDED ONLY WHILE THE UNAPPLIED MEMBERS' DEPENDENCIES ARE ACYCLIC. The

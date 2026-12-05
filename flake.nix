@@ -126,6 +126,7 @@
     gen-delivery.inputs.gen-prelude.follows = "gen-prelude";
     gen-delivery.inputs.gen-scope.follows = "gen-scope";
     gen-delivery.inputs.gen-graph.follows = "gen-graph";
+    gen-delivery.inputs.gen-identity.follows = "gen-identity";
 
     # The import-tree FORK (nixpkgs-lib-free; `(addPath dir).files` yields a bare path list the
     # engine imports natively). It is a TOOL input, not a roster member: the tree-loading line is

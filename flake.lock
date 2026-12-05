@@ -130,6 +130,9 @@
         "gen-graph": [
           "gen-graph"
         ],
+        "gen-identity": [
+          "gen-identity"
+        ],
         "gen-prelude": [
           "gen-prelude"
         ],
@@ -138,11 +141,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796292512,
-        "narHash": "sha256-Ccvxd1lqT7TNqnp8N8QoEbyRerLxvZ5JWMiTfOvNN0o=",
+        "lastModified": 1796453855,
+        "narHash": "sha256-A2oSG76vZq7TZQn8VgFRxx+qvbYhvsfRCp7rURfxAgs=",
         "owner": "sini",
         "repo": "gen-delivery",
-        "rev": "d5f56ac4be9d649c9468aff2b864f968d6dfbc40",
+        "rev": "115b4613b3c19acfd93991e6df3a0b67281eec4a",
         "type": "github"
       },
       "original": {
