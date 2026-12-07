@@ -317,8 +317,8 @@ graph is strictly acyclic and shallow — most libraries have one or two inputs:
 ```
 gen-prelude   zero inputs (Class A)
 gen-algebra   zero inputs (Class A)
-gen-select    zero inputs (Class A)
 
+gen-select    ← prelude, algebra
 gen-types     ← prelude
 gen-merge     ← prelude, types
 gen-schema    ← prelude, types, merge, algebra

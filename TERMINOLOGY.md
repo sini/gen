@@ -252,7 +252,7 @@ Pure graph query combinators. Queries take accessor functions, not node maps.
 
 ### gen-select — Selector Algebra
 
-Pattern matching over attributed graph positions. One library dependency, gen-algebra, for the identity-regime discipline `selectorEq` reads; no gen-prelude or nixpkgs.lib dependency.
+Pattern matching over attributed graph positions. Two library dependencies (Class B): gen-algebra, for the identity-regime discipline `selectorEq` reads, and gen-prelude, for the one shared door check (`prelude.door`, `checkRequired`) that the adapters' `mkContext` doors and the root entry refuse through. No nixpkgs.lib dependency.
 
 | Term              | Definition                                                                                                                                                                                                                                                                                                  | Provenance                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
