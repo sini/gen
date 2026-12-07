@@ -1769,6 +1769,8 @@
   # the selector matching a kind or any subkind of it. Nothing was removed.
   # gen-select 96c3a97 → da73842 (den-hoag-7gp66 L1, grammar R10 rule 3): the surface gained ONE
   # name, `anyOf`; `any` became a registered tombstone. Nothing was removed.
+  # gen-select d8e2308 → dj7nj-u2 (den-hoag-dj7nj U2): the three `mkContext` became doors, so each
+  # gained its `__contract` / `__functionArgs` / `__functor` leaves. Nothing removed.
   select = [
     "adapters"
     "adapters.graph"
@@ -1778,12 +1780,21 @@
     "adapters.product.coord"
     "adapters.product.inSlice"
     "adapters.product.mkContext"
+    "adapters.product.mkContext.__contract"
+    "adapters.product.mkContext.__functionArgs"
+    "adapters.product.mkContext.__functor"
     "adapters.program"
     "adapters.program.bodies"
     "adapters.registry"
     "adapters.registry.mkContext"
+    "adapters.registry.mkContext.__contract"
+    "adapters.registry.mkContext.__functionArgs"
+    "adapters.registry.mkContext.__functor"
     "adapters.scope"
     "adapters.scope.mkContext"
+    "adapters.scope.mkContext.__contract"
+    "adapters.scope.mkContext.__functionArgs"
+    "adapters.scope.mkContext.__functor"
     "and"
     "any"
     "anyOf"

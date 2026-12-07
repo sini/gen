@@ -128,6 +128,7 @@ flowchart TD
   gen_scope --> gen_identity
   gen_scope --> gen_prelude
   gen_select --> gen_algebra
+  gen_select --> gen_prelude
   gen_settings --> gen_algebra
   gen_settings --> gen_bind
   gen_settings --> gen_graph

@@ -58,6 +58,7 @@
 
     gen-select.url = "github:sini/gen-select";
     gen-select.inputs.gen-algebra.follows = "gen-algebra";
+    gen-select.inputs.gen-prelude.follows = "gen-prelude";
 
     gen-bind.url = "github:sini/gen-bind";
     gen-bind.inputs.gen-prelude.follows = "gen-prelude";
