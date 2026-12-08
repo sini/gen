@@ -71,6 +71,7 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
 | Inherit | `inherits = [ "<kind>" ];` | Give a kind every option of another kind |
 | Mix in | `mkMixin`, `applyMixin`, `composeMixins` | Add a reusable group of options to several kinds |
 | Hold instances | `mkInstanceRegistry { refs?; extraModules?; } kind` | An option holding a kind's instances, with defaults and `id_hash` |
+| Own `name` | `mkInstanceRegistry { nameOption = "caller"; } kind`, `mkInstanceType { nameOption = "caller"; } kind` | Declare an instance's `name` option yourself instead of gen-schema (default `"schema"`) |
 | Validate | `validateInstances` | Check every instance against its kind's validators |
 | Refine an option | `schema.refined type [ schema.refinements.tcpPort ]`, `checkRefinements` | Narrow an option's type with named predicates such as `positive`, `nonEmpty` and `tcpPort` |
 | Reference | `declarationOf "<kind>"`, `mkFieldDeclaration`, `isFieldDeclaration` | An option whose value is another instance, given by name or by value |
@@ -131,6 +132,42 @@ gen-schema: ref field 'home' on kind 'admin': reference 'web-3' not found in ins
 Each reference is also an edge. The schema publishes `_refEdges` (for example
 `{ from = "user"; field = "home"; to = "host"; }`) and `_edges`, which adds the `inherits` edges, so
 the kind graph can be queried with the functions on [Graphs and Queries](/features/graphs/).
+
+### Who declares `name`
+
+By default (`nameOption = "schema"`) gen-schema declares each instance's `name` option, a string
+defaulting to the attribute key. A module that also declares `options.name` with a `default`, as a
+nixpkgs submodule does, is refused, because two declarations may not both state `default`. With
+`nameOption = "caller"` gen-schema declares no `name` option, so your declaration is the only one, and
+its type, `default` and `apply` are yours. The `name` module argument (the attribute key) is supplied in
+both modes. Both `mkInstanceRegistry` and `mkInstanceType` take the option, and any other value is
+refused by name:
+
+```
+gen-schema.mkInstanceRegistry: unknown nameOption "callers" (one of ["schema","caller"])
+```
+
+```nix
+options.spools = gen.schema.mkInstanceRegistry {
+  nameOption = "caller";
+  extraModules = [ ({ name, ... }: {
+    options.name = mkOption { type = types.str; default = name; description = "Spool name."; };
+  }) ];
+} kinds.spool;
+```
+
+In caller mode:
+
+- `config.name` exists only if your modules declare it. Without a declaration, reading `name` is a
+  missing attribute, and `id_hash` is refused by name, since `name` is still an identity key.
+- `name` is hashed as any identity value is, `null` included, so equal effective identity inputs give
+  equal ids: two instances whose `name` type admits `null`, left unnamed, with their other keys equal,
+  share one id.
+- A kind that declares `options.name` itself is a different kind from one that does not, so its
+  instances get different ids. Adding the declaration to a kind is an expected identity change.
+
+The option decides who declares `name`; it is not a way to identify instances that have no meaningful
+key.
 
 ### Inheritance
 

@@ -53,7 +53,7 @@ Coverage is demonstrated across let bindings (sequential, recursive, parallel â€
 
 gen-scope implements the complete Neron resolution framework as a demand-driven HOAG evaluator:
 
-- **Scope graph construction**: `buildRoots` constructs scope graphs from algebraic graph specifications. The `parentGraph` parameter defines P-edges; `importGraph` defines I-edges; `edgeGraphs` extends to custom labeled edges (van Antwerpen 2018). Edge data is stored in `decls.__edges.I`, directly corresponding to Neron's I(S) import set per scope.
+- **Scope graph construction**: `mkRoots` constructs scope graphs from algebraic graph specifications. The `parentGraph` parameter defines P-edges; `importGraph` defines I-edges; `edgeGraphs` extends to custom labeled edges (van Antwerpen 2018). Edge data is stored in `decls.__edges.I`, directly corresponding to Neron's I(S) import set per scope.
 
 - **Resolution calculus**: `resolve` is gen-scope's one resolution calculus, and its `neron` preset is Neron's resolution (Fig. 3) as a value `{ wf; order; }`: `wf` is `parent* imports?` and `order` is `$ < imports < parent`, the D \< I \< P specificity ordering of Fig. 2. A scope's one visible declaration is `(resolve (neron // { mode = "visible"; dataFilter; group = "k"; }) self id).single "k"`. The specificity policy of Section 2.5 is a stated `order` (`labelOrder`), never a flag.
 

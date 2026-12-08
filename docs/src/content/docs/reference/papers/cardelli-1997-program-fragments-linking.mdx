@@ -59,13 +59,13 @@ The paper explicitly excludes recursive/mutually-recursive modules (cyclic depen
 
 gen-bind is the main implementation site.
 
-**Signatures as lightweight linksets (Section 5, Definition 5-1).** `buildSignature` computes `{ requires, bound, unsatisfied, declaredMergeStrategies }` for a wrapped module.
+**Signatures as lightweight linksets (Section 5, Definition 5-1).** `mkSignature` computes `{ requires, bound, unsatisfied, declaredMergeStrategies }` for a wrapped module.
 
 - `bound` corresponds to `exp(L)`, the names this fragment provides (the injected bindings).
 - `requires` corresponds to `imp(L)`, the names still needed (formal arguments not satisfied by bindings, expected from `evalModules`).
 - `unsatisfied` corresponds to fragments missing from the linkset: arguments in the declared vocabulary that were neither injected nor optional.
 
-`wrap` is the analogue of compilation. It takes a module and returns it with explicit import and export metadata (the signature). `buildSignature` can run without wrapping, which is interface extraction without compilation.
+`wrap` is the analogue of compilation. It takes a module and returns it with explicit import and export metadata (the signature). `mkSignature` can run without wrapping, which is interface extraction without compilation.
 
 **Identity wrapping as fragment naming (Sections 5, 6).** `wrapIdentity` stamps a stable `key` of the form `"${class}@${identity}"` onto a wrapped module. This is Cardelli's fragment naming: each fragment in a linkset has a unique label that determines how it connects to other fragments. `evalModules` uses `key` for deduplication, so two modules with the same key are included once. This parallels Cardelli's requirement that export names in a linkset are distinct (Definition 5-2). When the same module is reached along several scope-graph paths, identity wrapping makes it appear once in the final `evalModules` call.
 
@@ -99,7 +99,7 @@ Cardelli excludes cyclic dependencies: his Link algorithm fails on a cycle witho
 
 **A linking step for module lists.** A linkset algebra over NixOS modules: build linksets from wrapped modules, merge them with compatibility checks, resolve dependencies in topological order and inter-check types across module boundaries before `evalModules` runs. The core algorithm is iterative substitution. The NixOS module merge is a fixpoint, which needs care to reconcile with substitution. It would consume gen-bind signatures as fragments.
 
-**Signature compatibility.** A `compatible` predicate over two `buildSignature` results, implementing Definition 7-4, would check whether two fragments' binding requirements are mutually satisfiable before `evalModules` runs.
+**Signature compatibility.** A `compatible` predicate over two `mkSignature` results, implementing Definition 7-4, would check whether two fragments' binding requirements are mutually satisfiable before `evalModules` runs.
 
 **Structural subtyping for binding contracts.** gen-bind's `contract.hasFields` checks that a value carries given fields. A `subtypeOf` contract taking a reference signature would generalise it, and would compose with gen-schema's refinement types for nested validation.
 

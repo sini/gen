@@ -67,7 +67,7 @@ gen-bind applies Findler's blame tracking and blame assignment to the values it 
 
 **Lazy contract wrapping (S5; see also Chitil 2012).** `contract.mk` builds assertions that fire when a value is demanded, not when it is wrapped. For a flat contract this matches `wrap` in Figure 9: test the predicate and blame the positive party on failure. gen-bind runs in a lazy language, so Nix's evaluation provides the deferral that Findler's system builds from explicit wrapper lambdas. The contract functions are `contract.mk`, `contract.hasFields`, `contract.isType`, `contract.nonEmpty` and `contract.apply`.
 
-**Signatures as contract interfaces (S3-4; see also Cardelli 1997).** `buildSignature` returns `{ requires, bound, unsatisfied, declaredMergeStrategies }`, a lightweight analogue of an obligation's contract component. It records what a module expects and what was provided, and its unsatisfied entries are the candidates for blame.
+**Signatures as contract interfaces (S3-4; see also Cardelli 1997).** `mkSignature` returns `{ requires, bound, unsatisfied, declaredMergeStrategies }`, a lightweight analogue of an obligation's contract component. It records what a module expects and what was provided, and its unsatisfied entries are the candidates for blame.
 
 ### gen-schema
 

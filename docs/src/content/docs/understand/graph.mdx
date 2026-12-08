@@ -39,7 +39,7 @@ let
     edges-user = _: follow "user";
     edges-feature = _: follow "feature";
     edges-includes = _: follow "includes";
-  } (scope.buildRoots { parentGraph = scope.overlays (map scope.vertex nodes); decls = { }; });
+  } (scope.mkRoots { parentGraph = scope.overlays (map scope.vertex nodes); decls = { }; });
 in
 {
   # Which features does web-1 get, counting what each feature includes?

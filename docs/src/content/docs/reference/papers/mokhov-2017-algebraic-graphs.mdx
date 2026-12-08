@@ -50,7 +50,7 @@ The paper identifies four open limitations: no algebraic characterization of edg
 
 gen-scope implements all four core primitives as graph constructors for scope graph topology, in `lib/graph.nix`, exported as `algebraicGraph`. The published `connect` and `edge` take a record `{ from; to; }`, so the direction is named at the call site.
 
-- `empty`, `vertex`, `overlay`, `connect` -- direct implementations of S2.1, used in `buildRoots` to specify parent graphs (`parentGraph`) and import graphs (`importGraph`).
+- `empty`, `vertex`, `overlay`, `connect` -- direct implementations of S2.1, used in `mkRoots` to specify parent graphs (`parentGraph`) and import graphs (`importGraph`).
 - `overlays` -- fold of overlay over a list (S2.2 `vertices` pattern generalized to graphs).
 - `vertices` -- list of isolated vertices (S2.2).
 - `edge`, `edges` -- single and multiple edge construction (S3.1 `edge x y = connect (vertex x) (vertex y)`).
@@ -65,7 +65,7 @@ gen-scope implements all four core primitives as graph constructors for scope gr
 - `removeVertex`, `removeEdge` -- structural modification (S5.4-5.5).
 - `hasVertex`, `hasEdge` -- membership tests derived from the algebra.
 
-Overlay is commutative, associative and idempotent, so independent modules can contribute scope graph fragments via overlay and the result does not depend on their order. `buildRoots` relies on idempotence to deduplicate vertices in one pass.
+Overlay is commutative, associative and idempotent, so independent modules can contribute scope graph fragments via overlay and the result does not depend on their order. `mkRoots` relies on idempotence to deduplicate vertices in one pass.
 
 ### gen-graph
 
@@ -91,7 +91,7 @@ gen-select's combinators compose the way graph expressions do:
 
 ### Unexploited Ideas
 
-- **Deep embedding for compact representation (S4.2).** The paper notes that `clique [1..n] :: Graph Int` has O(n) memory as a deep embedding vs O(n^2) as a Relation. Gen-scope materializes all edges eagerly via `buildRoots`. For dense scope graphs (many-to-many imports), a deep embedding could defer materialization and reduce memory proportional to the expression size rather than the edge count. This matters for fleet-scale configurations with thousands of cross-cutting aspects.
+- **Deep embedding for compact representation (S4.2).** The paper notes that `clique [1..n] :: Graph Int` has O(n) memory as a deep embedding vs O(n^2) as a Relation. Gen-scope materializes all edges eagerly via `mkRoots`. For dense scope graphs (many-to-many imports), a deep embedding could defer materialization and reduce memory proportional to the expression size rather than the edge count. This matters for fleet-scale configurations with thousands of cross-cutting aspects.
 
 - **Hypergraph k-decomposition (S4.7).** The 3-decomposition axiom and its generalization to arbitrary rank are unexploited. In gen, ternary (or higher) relationships -- such as "host X, user Y, aspect Z" triples -- are modeled as binary edge chains. A hypergraph representation could express multi-entity relationships as atomic units, with the k-decomposition axiom controlling how they collapse to binary edges when needed.
 

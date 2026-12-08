@@ -32,7 +32,7 @@ let
     marks = _: _: [ ];
     edges-contains = _: targets "contains";
     edges-connects = _: targets "connects";
-  } (scope.buildRoots { parentGraph = scope.overlays (map scope.vertex nodes); decls = { }; });
+  } (scope.mkRoots { parentGraph = scope.overlays (map scope.vertex nodes); decls = { }; });
 in
 {
   machines = graph.leaves contains;

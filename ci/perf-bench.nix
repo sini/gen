@@ -1661,7 +1661,7 @@ let
         children = _: _: { };
         marks = _: _: [ ];
         edges-peer = _: _: keys;
-      } (genScope.buildRoots { parentGraph = genScope.vertices keys; });
+      } (genScope.mkRoots { parentGraph = genScope.vertices keys; });
       walk =
         mode:
         map (a: a.node)

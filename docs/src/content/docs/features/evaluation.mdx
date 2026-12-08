@@ -11,9 +11,9 @@ let
   gen = (builtins.getFlake "github:sini/gen").lib.roster;
   scope = gen.scope;
 
-  tree = scope.buildRoots {
+  tree = scope.mkRoots {
     kinds = scope.mkKinds [ (scope.mkKind { } "env") (scope.mkKind { } "host") ];
-    types = { prod = "env"; dev = "env"; web-1 = "host"; db-1 = "host"; web-2 = "host"; };
+    kindById = { prod = "env"; dev = "env"; web-1 = "host"; db-1 = "host"; web-2 = "host"; };
     parentGraph = scope.overlay
       (scope.star "prod" [ "web-1" "db-1" ])
       (scope.star "dev" [ "web-2" ]);
@@ -34,7 +34,7 @@ let
   } tree;
 in
 {
-  hosts = builtins.attrNames (result.nodesOfType "host");
+  hosts = builtins.attrNames (result.nodesOfKind "host");
   web-1 = result.get "web-1" "motd";
   db-1 = result.get "db-1" "motd";
   web-2 = result.get "web-2" "motd";
@@ -59,11 +59,11 @@ reads it, and once per node.
 | Feature | Functions | Purpose |
 |---|---|---|
 | Declare kinds | `mkKind`, `mkKinds` | Name the node types a tree may contain |
-| Build a tree | `buildRoots { kinds; types; parentGraph; decls; }` | Turn declarations and a containment graph into a node set |
+| Build a tree | `mkRoots { kinds; kindById; parentGraph; decls; }` | Turn declarations and a containment graph into a node set |
 | Shape the tree | `vertices`, `star`, `overlay`, `connect`, `edge` | Combine containment graphs from small pieces |
-| Evaluate | `eval { } attributes tree` → `get`, `nodesOfType`, … | Compute attributes on demand, memoised per node |
+| Evaluate | `eval { } attributes tree` → `get`, `nodesOfKind`, … | Compute attributes on demand, memoised per node |
 | Inherit down the tree | `inherit' { } select` | Take a value from the nearest ancestor that declares one |
-| Collect | `collect`, `collectByType`, `collectByLabel`, `collectImports` | Gather values from related nodes |
+| Collect | `collect`, `collectByKind`, `collectByLabel`, `collectImports` | Gather values from related nodes |
 | Grow the tree | `spawns.<kind>` and `nta` on a kind | Let computed values create new nodes |
 | Fixpoints | `circular`, `ascend` | Attributes that depend on themselves, iterated until they stop changing |
 | Warm evaluation | `evalWarm` | Re-evaluate after an edit, reusing unchanged attributes |
@@ -86,14 +86,14 @@ Attributes come in two directions:
 
 Nix evaluates lazily, so an attribute nobody reads is never computed, and a computed one is shared
 by every reader. Each node carries its own cache of computed attributes, so `get` on a node is a
-constant-time lookup. `allNodes` and `nodesOfType` build whole lists and cost time in
+constant-time lookup. `allNodes` and `nodesOfKind` build whole lists and cost time in
 proportion to the tree.
 
 ### Kinds and the tree
 
-`buildRoots` needs a kind for every node (`types`), and a containment graph (`parentGraph`) built
+`mkRoots` needs a kind for every node (`kindById`), and a containment graph (`parentGraph`) built
 from `star`, `vertices` and `overlay`. `decls` is each node's own data, readable as `node.decls`
-inside `inherit'`. `nodesOfType "host"` lists the nodes of one kind.
+inside `inherit'`. `nodesOfKind "host"` lists the nodes of one kind.
 
 ### Growing the tree
 
@@ -105,7 +105,7 @@ from:
   down the kind order, so growth terminates.
 - `nta` grows nodes of the node's own kind from the node's computed values.
 
-Grown nodes are evaluated like declared ones. `nodesOfType` lists them with the rest.
+Grown nodes are evaluated like declared ones. `nodesOfKind` lists them with the rest.
 
 ### Assembly
 

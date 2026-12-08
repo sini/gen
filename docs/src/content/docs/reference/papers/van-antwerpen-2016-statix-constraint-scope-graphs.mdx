@@ -73,7 +73,7 @@ gen-scope's resolution is traversal-based (Neron 2015), not constraint-solving, 
 
 **Uniqueness and completeness constraints (Section 2.1, 2.4)**: The !D(S) uniqueness constraint and V(S) approximately-equal R(S) completeness constraint have no direct gen-scope analogue. gen-scope detects an ambiguity when `single` refuses a group with more than one distinct declaring node, but cannot declaratively assert "no duplicate declarations in this scope" or "all expected references are present." These would be useful for configuration validation.
 
-**Scope graph constraints as a specification language (Section 2, Fig. 6)**: The full constraint extraction framework — where an AST walk produces constraints rather than directly building a graph — is not implemented. gen-scope builds graphs directly via `buildRoots` and algebraic constructors. A constraint-based specification layer would make graph construction more declarative.
+**Scope graph constraints as a specification language (Section 2, Fig. 6)**: The full constraint extraction framework — where an AST walk produces constraints rather than directly building a graph — is not implemented. gen-scope builds graphs directly via `mkRoots` and algebraic constructors. A constraint-based specification layer would make graph construction more declarative.
 
 **Association constraints for type-scope bridging (Section 2.4)**: The D --assoc--> S mechanism for connecting declarations to associated scopes via type resolution is not directly used. gen-scope has `followEdge` for explicit custom edges, but not the type-driven dynamic edge discovery that association constraints enable.
 

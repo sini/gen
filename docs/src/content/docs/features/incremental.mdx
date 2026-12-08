@@ -55,7 +55,7 @@ composition of all the modules gives. Only the work differs: `ssh.port` was reus
 | Compose and edit | `gen.lib.compose { modules; specialArgs; }`, `.override { modules?; specialArgs?; }` | Compose a module tree, then re-compose after an edit |
 | Read the trace | `.trace.mode`, `reused`, `remerged`, `reason`, `inert` | What a re-composition reused and what it merged again |
 | Decide reuse | `memo.warmAdmits`, `warmTrace`, `warmDecision` | Whether an edit's shape allows a warm pass, and the record of the decision |
-| Propagate changes | `memo.build`, `propagate`, `propagateEager`, `dirtySet`, `affected` | Recompute the nodes an edit can reach, and nothing else |
+| Propagate changes | `memo.evaluate`, `propagate`, `propagateEager`, `dirtySet`, `affected` | Recompute the nodes an edit can reach, and nothing else |
 | Stop early | `earlyCutoff` | Stop propagating where a recomputed value equals the old one |
 | Explain | `why`, `whyFor`, `whyNot`, `whyNotFor` | Why a node was or was not recomputed |
 | Cycles | `runScc` | Recompute a group of mutually dependent nodes together |

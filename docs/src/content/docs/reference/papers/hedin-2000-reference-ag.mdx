@@ -57,7 +57,7 @@ Section 5 demonstrates the full power with PicoJava, a subset of Java with class
 
 gen-scope describes itself as a hybrid HOAG/RAG evaluator. The RAG half implements Hedin's core ideas.
 
-- **Import edges as reference attributes (S3.1).** `buildRoots` stores each node's labelled edges in `decls.__edges`, and the import edges under `I` hold the identifiers of other nodes. These are reference attributes in Hedin's sense: node identity values that an attribute can dereference with `self.get targetId attrName`. The reference is computed before the target's attributes, and dereferencing it creates a non-local dependency found during evaluation.
+- **Import edges as reference attributes (S3.1).** `mkRoots` stores each node's labelled edges in `decls.__edges`, and the import edges under `I` hold the identifiers of other nodes. These are reference attributes in Hedin's sense: node identity values that an attribute can dereference with `self.get targetId attrName`. The reference is computed before the target's attributes, and dereferencing it creates a non-local dependency found during evaluation.
 
 - **Cross-node access through computed references (S3.2).** `self.get targetId attrName` is dereferencing. When an attribute of node A computes a reference to node B, through an import edge, a query or any other means, and reads B's attributes, the dependency of A on B appears only when A's semantic function runs. This is the RAG evaluation model.
 

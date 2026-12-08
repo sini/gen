@@ -16,9 +16,9 @@ let
   gen = inputs.gen.lib.roster;
   sc = gen.scope;
 
-  platform = sc.buildRoots {
+  platform = sc.mkRoots {
     kinds = sc.mkKinds [ (sc.mkKind { } "env") (sc.mkKind { } "host") ];
-    types = {
+    kindById = {
       prod = "env";
       dev = "env";
       web-prod-east = "host";
@@ -66,7 +66,7 @@ in
 
 ## How it works
 
-`buildRoots` places the hosts under their environments. `parentGraph` says which node sits above
+`mkRoots` places the hosts under their environments. `parentGraph` says which node sits above
 which, and `decls` holds each node's own data.
 
 `eval` takes a set of **attributes**. An attribute is an equation, `self: id: value`, that says how
