@@ -66,8 +66,8 @@ pnpm run build    # typecheck, static build into dist/, validate every link
 ```
 
 Published to <https://gen.wtf> by `.github/workflows/docs-pages.yml` on every
-push to `main` that touches `docs/`. Pull requests get the build without the
-deploy.
+push to `main` that touches `docs/`, `BENCHMARKS.md` or `flake.lock`. Pull
+requests get the build without the deploy.
 
 ## Gates
 
@@ -81,6 +81,11 @@ would otherwise render as something plausible instead of as an error:
   be skipped. `tsconfig.json` extends Astro's `strict` preset; leaving the
   checker out of the build made that preset decorative.
 - **Malformed palettes** — see below.
+- **An unreadable benchmark report** — the benchmarks page is generated from
+  the live regression report in the hub's `BENCHMARKS.md` by
+  `src/bench-report.mjs`, and carries no figure of its own. A missing marker,
+  table, column or ratio, a parity cell that is not `ok`, or a shallow clone
+  that cannot date the report fails the build.
 
 `typescript` is held at 6.x on purpose. TypeScript 7 is the native compiler and
 does not yet expose the programmatic API `astro check` needs; on 7.x the check
@@ -94,6 +99,7 @@ aborts rather than reporting. Likewise `mermaid` stays on 11.x because
 | `astro.config.mjs`               | Fonts, mermaid theming, the sidebar tree, component overrides                                   |
 | `src/palettes.mjs`               | The palette table, the CSS it generates, and the pre-paint boot script                          |
 | `src/ec-whole-token-markers.mjs` | Expressive Code plugin: string text markers match whole tokens                                  |
+| `src/bench-report.mjs`           | Reads the benchmarks page's figures out of `BENCHMARKS.md`'s live report                        |
 | `src/components/`                | Starlight component overrides                                                                   |
 | `src/components/tabs/`           | The tabbed sidebar switcher (vendored, see its `LICENSE`)                                       |
 | `src/styles/layout.css`          | Typography and surface layer — no hardcoded colours, everything resolves through `--sl-color-*` |

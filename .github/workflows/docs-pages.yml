@@ -2,14 +2,15 @@ name: Docs
 
 # The docs site is node, not nix — it is the one thing in this repository that
 # does not go through the flake. Scoped to docs/** so a change to the libraries
-# does not rebuild and redeploy the site.
+# does not rebuild and redeploy the site. BENCHMARKS.md and flake.lock are in
+# scope because the benchmarks page is generated from them at build time.
 on:
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs-pages.yml"]
+    paths: ["docs/**", "BENCHMARKS.md", "flake.lock", ".github/workflows/docs-pages.yml"]
   pull_request:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs-pages.yml"]
+    paths: ["docs/**", "BENCHMARKS.md", "flake.lock", ".github/workflows/docs-pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,10 @@ jobs:
         working-directory: docs
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The benchmarks page dates its report with `git log -L`, which a
+          # shallow clone cannot answer; the build fails on one.
+          fetch-depth: 0
       # Version comes from `packageManager` in docs/package.json, so CI runs the
       # same pnpm that produced the lockfile rather than a range that can drift.
       - uses: pnpm/action-setup@v6

@@ -1,0 +1,102 @@
+---
+// Renders one part of the benchmarks page from BENCHMARKS.md's live regression report. Every figure
+// comes from ../bench-report.mjs, which fails the build on anything it cannot read.
+import { report } from '../bench-report.mjs';
+
+interface Props {
+  part: 'modules' | 'reuse';
+}
+const { part } = Astro.props;
+const r = report();
+const commitUrl = `https://github.com/sini/gen/commit/${r.commit}`;
+---
+
+{
+  part === 'modules' && (
+    <>
+      <p>
+        On the six largest-size isolated shapes ({r.summary.shapes.map((s, i) => (<>{i > 0 && ', '}<code>{s}</code></>))}),
+        gen creates {r.summary.thunks}× the thunks and allocates {r.summary.alloc}× the bytes of the same
+        configuration evaluated by the pinned <code>nixpkgs.lib</code> module system. A ratio below 1.000 means gen
+        does less work.
+      </p>
+      <p>gen does more work than nixpkgs on at least one counter in these rows:</p>
+      <ul>
+        {r.exceptions.map((e) => (
+          <li>
+            <code>{e.workload}</code>: {e.thunks.text}× thunks, {e.alloc.text}× allocation
+            {e.n === '1' ? ', at n = 1. This is a fixed per-process cost, not a per-item slope.' : `, at n = ${e.n}.`}
+          </li>
+        ))}
+      </ul>
+      <p>
+        These are deterministic evaluator counters for isolated module-system shapes. They are not wall-clock time
+        and not whole-flake evaluation speed.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>workload</th>
+            <th style="text-align:right">n</th>
+            <th style="text-align:right">thunks, gen ÷ nixpkgs</th>
+            <th style="text-align:right">allocation, gen ÷ nixpkgs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.rows.map((w) => (
+            <tr>
+              <td><code>{w.workload}</code></td>
+              <td style="text-align:right">{w.n}</td>
+              <td style="text-align:right">{w.thunks.text}</td>
+              <td style="text-align:right">{w.alloc.text}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        Each workload is shown at its largest measured size. Every workload measured at two sizes grows between{' '}
+        {r.linearity.lo}× and {r.linearity.hi}× when its input grows 4×. CI fails if any workload grows faster
+        than {r.linearity.gate}× for a 4× step, which catches quadratic behaviour.
+      </p>
+      <p>
+        Generated from the live regression report in the repository's <code>BENCHMARKS.md</code>, last regenerated
+        in commit <a href={commitUrl}><code>{r.commit}</code></a> ({r.date}) with {r.evaluator}.{' '}
+        {r.moved.length > 0
+          ? `The repository's lock has since moved ${r.moved.length} of the report's ${r.members.length} member pins, so these figures describe the pins at that commit, not current main.`
+          : `The report's ${r.members.length} member pins match the repository's lock at this build.`}
+      </p>
+    </>
+  )
+}
+
+{
+  part === 'reuse' && (
+    <table>
+      <thead>
+        <tr>
+          <th>workload</th>
+          <th>what it measures</th>
+          <th style="text-align:right">n</th>
+          <th style="text-align:right">thunks, reused ÷ full</th>
+          <th style="text-align:right">allocation, reused ÷ full</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>overrideWarm</code></td>
+          <td>six edits re-evaluated against one warm base, against re-evaluating each from scratch</td>
+          <td style="text-align:right">{r.overrideWarm.n}</td>
+          <td style="text-align:right">{r.overrideWarm.thunks.text}</td>
+          <td style="text-align:right">{r.overrideWarm.alloc.text}</td>
+        </tr>
+        <tr>
+          <td><code>classShare</code></td>
+          <td>rebuilding nodes from a shared class core, against merging each in full</td>
+          <td style="text-align:right">{r.classShare.n}</td>
+          <td style="text-align:right">{r.classShare.thunks.text}</td>
+          <td style="text-align:right">{r.classShare.alloc.text}</td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}

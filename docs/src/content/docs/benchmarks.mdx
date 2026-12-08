@@ -5,6 +5,8 @@ source:
   - BENCHMARKS.md
 ---
 
+import BenchReport from '../../components/BenchReport.astro';
+
 Every figure here comes from deterministic evaluator counters: thunks created and bytes allocated.
 These counts depend only on the expression, so they reproduce exactly on any machine with the same
 Nix version. CPU time is reported in the hub's `BENCHMARKS.md` but gates nothing, because it moved
@@ -16,29 +18,18 @@ but gives a different result fails before its cost is compared.
 ## gen's module system against nixpkgs
 
 These rows evaluate the same configuration shapes through gen's module system and through the
-nixpkgs module system, measured with Nix 2.34.8 at the largest size of each workload. A ratio below
-1.00 means gen does less work.
+nixpkgs module system. Every figure in this section and the next is generated when the site is built,
+from the live regression report that `nix run ./ci#perf-bench` writes into
+[`BENCHMARKS.md`](https://github.com/sini/gen/blob/main/BENCHMARKS.md).
 
-| workload | what it models | n | thunks, gen ÷ nixpkgs | allocation, gen ÷ nixpkgs |
-|---|---|---:|---:|---:|
-| deepSubmodule | nested submodules | 1600 | 0.52 | 0.41 |
-| registry | `attrsOf (submodule …)` registries | 2000 | 0.70 | 0.56 |
-| lazyRegistry | the same, read lazily | 2000 | 0.70 | 0.56 |
-| scalar | wide, flat typed option sets | 8000 | 0.88 | 0.72 |
-| schemaHosts | a host registry with kinds | 1600 | 0.89 | 0.79 |
-| wideFreeform | unknown keys absorbed by a freeform type | 8000 | 1.10 | 0.81 |
-
-Every workload measured at two sizes grows linearly: counters grow between 3.95× and 4.00× when the input grows 4×. CI
-fails if any workload grows faster than 5.5× for a 4× step, which catches quadratic behaviour.
+<BenchReport part="modules" />
 
 ## Reuse
 
-| workload | what it measures | thunks, reused ÷ full | allocation, reused ÷ full |
-|---|---|---:|---:|
-| overrideWarm | six edits re-evaluated against one warm base, against re-evaluating each from scratch | 0.24 | 0.24 |
-| classShare | rebuilding nodes from a shared class core, against merging each in full | 0.17 | 0.17 |
+<BenchReport part="reuse" />
 
-Both produce byte-identical output to the full path. CI fails if either ratio rises above 0.30.
+Both produce byte-identical output to the full path. CI gates the reused path's own counters exactly,
+so a loss of reuse fails the build. The ratios themselves are reported, not gated.
 
 On a real three-host NixOS fleet, an edit to one host skips 66.7% of the fleet's composition work
 and gives a result identical to a full rebuild. The measurement lives in
