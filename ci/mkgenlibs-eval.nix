@@ -138,27 +138,6 @@ let
       successor = "fieldDeclarationMarker";
     }
     {
-      member = "settings";
-      binding = "ref";
-      cause = "a deliberate throwing tombstone for a renamed value constructor (gen-settings lib/declaration.nix, `── THE RETIRED NAMES ──`). The value is a declaration (Neron et al. 2015) and the old name inverted that term, so it is `mkDeclaration` and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-2zjg1 (Q1 \"a\" 2026-10-01; arm text \"keeping the old names as refused-by-name aliases\")";
-      successor = "mkDeclaration";
-    }
-    {
-      member = "settings";
-      binding = "isRef";
-      cause = "a deliberate throwing tombstone for a renamed predicate (gen-settings lib/declaration.nix, `── THE RETIRED NAMES ──`). The value is a declaration (Neron et al. 2015) and the old name inverted that term, so it is `isFieldDeclaration` and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-2zjg1 (Q1 \"a\" 2026-10-01; arm text \"keeping the old names as refused-by-name aliases\")";
-      successor = "isFieldDeclaration";
-    }
-    {
-      member = "settings";
-      binding = "refsIn";
-      cause = "a deliberate throwing tombstone for a renamed scan (gen-settings lib/declaration.nix, `── THE RETIRED NAMES ──`). The value is a declaration (Neron et al. 2015) and the old name inverted that term, so it is `fieldDeclarationsIn` and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-2zjg1 (Q1 \"a\" 2026-10-01; arm text \"keeping the old names as refused-by-name aliases\")";
-      successor = "fieldDeclarationsIn";
-    }
-    {
       member = "scope";
       binding = "query";
       cause = "a deliberate throwing tombstone for a surface retired by the one resolution calculus (gen-scope lib/resolve.nix, `RETIRED BY THE ONE CALCULUS`): the D<I<P selection is `resolve` under a stated `wf` and `mode`, and the tombstone names that spelling, so an un-migrated call is refused where it is written rather than answering";
@@ -257,27 +236,6 @@ let
       successor = "anyOf";
     }
     {
-      member = "product";
-      binding = "cell";
-      cause = "a deliberate throwing tombstone for a renamed addressing door (gen-product lib/default.nix, `── THE RETIRED NAMES ──`). A product's cell is the node a graph query takes, so the door takes the node's word, `nodeAt`, and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-7gp66 L1 (grammar R8, O3 defaulted 2026-10-07; old names stay as refused-by-name aliases)";
-      successor = "nodeAt";
-    }
-    {
-      member = "product";
-      binding = "cells";
-      cause = "a deliberate throwing tombstone for a renamed enumeration door (gen-product lib/default.nix, `── THE RETIRED NAMES ──`). A product's cell is the node a graph query takes, so the enumeration of node coordinates is `nodeCoordinates`, and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-7gp66 L1 (grammar R8, O3 defaulted 2026-10-07; old names stay as refused-by-name aliases)";
-      successor = "nodeCoordinates";
-    }
-    {
-      member = "product";
-      binding = "show.cell";
-      cause = "a deliberate throwing tombstone for a renamed display helper (gen-product lib/show.nix, `── THE RETIRED NAME ──`). A product's cell is the node a graph query takes, so the helper that names one in a refusal takes the node's word, `show.node`, and the old name is refused by name, never silently aliased";
-      carrier = "den-hoag-7gp66 P3 trailing row 15 (grammar R8; old names stay as refused-by-name aliases), admissible below the top level by den-hoag-o6b81";
-      successor = "show.node";
-    }
-    {
       member = "aspects";
       binding = "includeSitesOfEntry";
       cause = "a deliberate throwing tombstone for a renamed include-site classifier (gen-aspects lib/default.nix, `── THE RETIRED NAME ──`). Anonymous include content became nodes keyed by declaration address (den-hoag-8hlo3 U2), so the classifier takes the instance id the content is keyed under, `includeSitesOfInstance cnf aspects iid entry`, and the old name is refused by name, never silently aliased";
@@ -287,7 +245,7 @@ let
   ];
   # A GATE, not a notification: a lock bump must not be able to grow this set, because a tombstone
   # entering a published surface is a design decision and takes a ruling.
-  retirementWidth = 27;
+  retirementWidth = 21;
 
   ruledRetirement =
     let

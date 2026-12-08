@@ -106,11 +106,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796292400,
-        "narHash": "sha256-+GREg2nFA8WK+EdtLKDf9VN57auvTHUL0cC+hPuBgk4=",
+        "lastModified": 1796757424,
+        "narHash": "sha256-E/CQhLgzVeAOl2k307bI0aQFYwTtDml78Mi0alkn404=",
         "owner": "sini",
         "repo": "gen-class",
-        "rev": "685d3760442c4c0876a3a2435e711012672c3fae",
+        "rev": "d820466aecbea28bbed5e8b8062763a3d8a602de",
         "type": "github"
       },
       "original": {
@@ -158,11 +158,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796292504,
-        "narHash": "sha256-58Mh9C/2G/vNqe4c/re4ONjMFQDys15ztT0yV6FnW+g=",
+        "lastModified": 1796757577,
+        "narHash": "sha256-LAvkGYhjfZaBsRTa1JtLi0p/UrPZuGzf3zhX3Vv6dSQ=",
         "owner": "sini",
         "repo": "gen-dispatch",
-        "rev": "8eaff8ea3d6733629cccdab5b5df774072e94382",
+        "rev": "105d4a844a162314daf7399ff1b17f2dd497288c",
         "type": "github"
       },
       "original": {
@@ -350,11 +350,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796284922,
-        "narHash": "sha256-0x+K8BTAvdeYDEYdGkaoMVzJLI4Mx6EXZp68yCYFnVY=",
+        "lastModified": 1796757259,
+        "narHash": "sha256-TBc6wx2xL6L/Yy2/1XaKbBcrYZAiAX9viBHMPf/78/w=",
         "owner": "sini",
         "repo": "gen-product",
-        "rev": "575f298a16b12b960824a9040f81c8ebfe3dfdf6",
+        "rev": "63e3880a22868f243f78b34f64faa84d70c8932a",
         "type": "github"
       },
       "original": {
@@ -530,11 +530,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796292571,
-        "narHash": "sha256-KP1GN1MQjz34ch1Dw34GuFgs3NG/nclGhX8IfnoB7mo=",
+        "lastModified": 1796757623,
+        "narHash": "sha256-fbaQBuMCJIaFRbEZ0/2b4qiqHpV6SvDvaVNGRBbPtRg=",
         "owner": "sini",
         "repo": "gen-settings",
-        "rev": "5147d760dce3e28ea4ddace8fda5989c5e03e98e",
+        "rev": "8cfbeca34eb5da621b70cabc951dc36ba0d44640",
         "type": "github"
       },
       "original": {
