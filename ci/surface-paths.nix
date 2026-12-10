@@ -101,9 +101,13 @@
   # (law batch v1 C9). Nothing was removed; the hash of the new list minus that name is the old line.
   # gen-aspects 04e4ac2 → 9c0ecf7 (relock 2026-11-18, den-hoag-children-bundle-node-zww0n): gained `childrenOf` and
   # `childBundle` (each with its `__contract` / `__functionArgs` / `__functor` leaves), the node-children readers. Nothing removed.
+  # gen-aspects 23e91a1 → f5bb759 (den-hoag-7gp66, the relock wave): `key` is renamed `aspectKey`
+  # (gen-aspects 27f32d0). It lost 1 top-level name(s) and gained 1; the lost lines are deleted, with no
+  # tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   aspects = [
     "applyGuard"
     "aspectId"
+    "aspectKey"
     "aspectOrFn"
     "aspectOrFn.__contract"
     "aspectOrFn.__functionArgs"
@@ -159,7 +163,6 @@
     "instancesFor.__functor"
     "isGuardLeaf"
     "isMeaningfulName"
-    "key"
     "keyCategory"
     "keyCategory.__contract"
     "keyCategory.__functionArgs"
@@ -192,6 +195,9 @@
     "pred.tagEq"
     "structuralKeys"
   ];
+  # gen-assemble 42de540 → c15a910 (den-hoag-7gp66, the relock wave): `union` is renamed
+  # `unionContributions` (gen-assemble af0f5f1). It lost 1 top-level name(s) and gained 1; the lost
+  # lines are deleted, with no tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   assemble = [
     "assemble"
     "assemble.__contract"
@@ -204,10 +210,10 @@
     "separator"
     "structuralDecls"
     "substratePreconditions"
-    "union"
-    "union.__contract"
-    "union.__functionArgs"
-    "union.__functor"
+    "unionContributions"
+    "unionContributions.__contract"
+    "unionContributions.__functionArgs"
+    "unionContributions.__functor"
   ];
   bind = [
     "adaptArgs"
@@ -501,6 +507,9 @@
     "realize.__functionArgs"
     "realize.__functor"
   ];
+  # gen-dispatch e75c127 → 7d5e37b (den-hoag-7gp66, the relock wave): `mkRule` is renamed `mkProduction`
+  # and `restrict` `withCondition` (gen-dispatch f0ec8e2). It lost 2 top-level name(s) and gained 2; the
+  # lost lines are deleted, with no tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   dispatch = [
     "adapters"
     "adapters.select"
@@ -516,16 +525,16 @@
     "fromFunctionMatch"
     "groupOf"
     "mkActions"
-    "mkRule"
-    "mkRule.__contract"
-    "mkRule.__functionArgs"
-    "mkRule.__functor"
+    "mkProduction"
+    "mkProduction.__contract"
+    "mkProduction.__functionArgs"
+    "mkProduction.__functor"
     "override"
     "override.__contract"
     "override.__functionArgs"
     "override.__functor"
     "producesOf"
-    "restrict"
+    "withCondition"
   ];
   # gen-graph cfc2a90d7b → 00fe4bf4e9 (den-hoag-lock-currency-ruling-ez1yq, taken by the
   # lock-currency relock): the surface gained ONE name, `lowlink`, a third SCC-partition arm
@@ -802,6 +811,9 @@
   # interrogates a materialized graph. Its surface is 13 names — the IR construction and its
   # gen-graph wrapper, the three-route compile rule with its reserved set, the door, the copied
   # parser's two entry points, the executor's two, the selector API and the renderers.
+  # gen-inspect 5c9346f → 1f8ac7b (den-hoag-7gp66, the relock wave): `select` and `materialize` are
+  # renamed `selectIr` and `materializeIr` (gen-inspect 2a0e6c3). It lost 2 top-level name(s) and gained
+  # 2; the lost lines are deleted, with no tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   inspect = [
     "astToSelector"
     "checkQuery"
@@ -815,7 +827,7 @@
     "graphSubject.__contract"
     "graphSubject.__functionArgs"
     "graphSubject.__functor"
-    "materialize"
+    "materializeIr"
     "mkInspector"
     "parseSql"
     "render"
@@ -829,7 +841,7 @@
     "render.mermaid.__functionArgs"
     "render.mermaid.__functor"
     "reservedNames"
-    "select"
+    "selectIr"
     "tokenize"
   ];
   # gen-link 65a388c → 6fcf5a4 (den-hoag-7gp66 P4 L6, rule R): the surface lost THREE paths,
@@ -862,6 +874,9 @@
     "renderOrigin"
     "requiresOf"
   ];
+  # gen-memo b609962 → fae16e2 (den-hoag-7gp66, the relock wave): `override` is renamed `splice`
+  # (gen-memo 61dd8c5). It lost 1 top-level name(s) and gained 1; the lost lines are deleted, with no
+  # tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   memo = [
     "affected"
     "affectedSet"
@@ -884,12 +899,12 @@
     "needsEval.__contract"
     "needsEval.__functionArgs"
     "needsEval.__functor"
-    "override"
     "propagate"
     "propagateEager"
     "restabilize"
     "retract"
     "runScc"
+    "splice"
     "support"
     "supportDirect"
     "verify"
@@ -1128,6 +1143,9 @@
   # surface gained SIX names, izo7a's `absorb`, the quotient rule's one home, and b6nyh's
   # `applicability`, `applicableKindOf`, `applicableLevels`, `applicablePatternOf` and
   # `isApplicable`, the fuelled applicability walk. Nothing was removed.
+  # gen-prelude b525ff7 → 225c0ec (den-hoag-7gp66, the relock wave): `resolve` is renamed `identifierOf`
+  # (gen-prelude 928e84c). It lost 1 top-level name(s) and gained 1; the lost lines are deleted, with no
+  # tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   prelude = [
     "absorb"
     "all"
@@ -1168,6 +1186,10 @@
     "hasPrefix"
     "hasSuffix"
     "head"
+    "identifierOf"
+    "identifierOf.__contract"
+    "identifierOf.__functionArgs"
+    "identifierOf.__functor"
     "imap0"
     "indexOf"
     "init"
@@ -1208,10 +1230,6 @@
     "removePrefix"
     "removeSuffix"
     "renderValue"
-    "resolve"
-    "resolve.__contract"
-    "resolve.__functionArgs"
-    "resolve.__functor"
     "reverseList"
     "setAttrByPath"
     "sort"
@@ -1493,6 +1511,12 @@
   # `wellFormed`, `labelOrder`, `neron` and `wfl`; `resolve` names the calculus where it named the
   # D<I<P selector; `query`, `queryAll`, `ambiguous`, `visibleFrom` and `queryReverse` are
   # tombstones (`retirementEntries`).
+  # gen-scope 29ed80d → 71a0b90 (den-hoag-7gp66, the relock wave): the 21 algebraic-graph constructors
+  # moved under `graph` (gen-scope 2e47a98: `vertex`, `vertices`, `hasVertex` and `removeVertex` became
+  # `graph.node`, `graph.nodes`, `graph.hasNode` and `graph.removeNode`, the other 17 keep their names);
+  # it also gained `mkCandidates` and `ntaCandidatesMarker`, the candidate groups (gen-scope 7cd6265).
+  # It lost 21 top-level name(s) and gained 3; the lost lines are deleted, with no tombstone (ADR-0011's
+  # no-alias rider, den-hoag-ufv7b R1).
   scope = [
     "Pos"
     "acceptanceSignal"
@@ -1514,12 +1538,10 @@
     "childDepth"
     "children"
     "childrenIds"
-    "circuit"
     "circular"
     "circular.__contract"
     "circular.__functionArgs"
     "circular.__functor"
-    "clique"
     "coldDecision"
     "coldDecision.isClean"
     "coldDecision.reusable"
@@ -1534,25 +1556,13 @@
     "collectionAttr.__contract"
     "collectionAttr.__functionArgs"
     "collectionAttr.__functor"
-    "connect"
-    "connect.__contract"
-    "connect.__functionArgs"
-    "connect.__functor"
     "decisionFindings"
     "decisionFindings.__contract"
     "decisionFindings.__functionArgs"
     "decisionFindings.__functor"
     "decodeNta"
     "descendants"
-    "edge"
-    "edge.__contract"
-    "edge.__functionArgs"
-    "edge.__functor"
     "edgePrefix"
-    "edges"
-    "empty"
-    "empty.edges"
-    "empty.nodes"
     "eval"
     "eval.__contract"
     "eval.__functionArgs"
@@ -1583,11 +1593,36 @@
     "folds.typed"
     "followEdge"
     "forceFields"
-    "forest"
-    "gmap"
-    "hasEdge"
-    "hasVertex"
-    "induce"
+    "graph"
+    "graph.circuit"
+    "graph.clique"
+    "graph.connect"
+    "graph.connect.__contract"
+    "graph.connect.__functionArgs"
+    "graph.connect.__functor"
+    "graph.edge"
+    "graph.edge.__contract"
+    "graph.edge.__functionArgs"
+    "graph.edge.__functor"
+    "graph.edges"
+    "graph.empty"
+    "graph.empty.edges"
+    "graph.empty.nodes"
+    "graph.forest"
+    "graph.gmap"
+    "graph.hasEdge"
+    "graph.hasNode"
+    "graph.induce"
+    "graph.node"
+    "graph.nodes"
+    "graph.overlay"
+    "graph.overlays"
+    "graph.path"
+    "graph.removeEdge"
+    "graph.removeNode"
+    "graph.star"
+    "graph.transpose"
+    "graph.tree"
     "inherit'"
     "inherit'.__contract"
     "inherit'.__functionArgs"
@@ -1615,6 +1650,10 @@
     "mintNtaId.__functionArgs"
     "mintNtaId.__functor"
     "mintStrata"
+    "mkCandidates"
+    "mkCandidates.__contract"
+    "mkCandidates.__functionArgs"
+    "mkCandidates.__functor"
     "mkClaim"
     "mkDecision"
     "mkDecision.__contract"
@@ -1678,15 +1717,11 @@
     "neron.wf.term.tl.sz"
     "neron.wf.term.tl.t"
     "nodesByKind"
-    "overlay"
-    "overlays"
+    "ntaCandidatesMarker"
     "parent"
     "parseParent"
-    "path"
     "provenanceFor"
     "reduct"
-    "removeEdge"
-    "removeVertex"
     "resolutionalNames"
     "resolve"
     "resolve.__contract"
@@ -1707,7 +1742,6 @@
     "siblings"
     "signalNames"
     "solve"
-    "star"
     "stratify"
     "stratify.__contract"
     "stratify.__functionArgs"
@@ -1717,8 +1751,6 @@
     "subtypeOf.__contract"
     "subtypeOf.__functionArgs"
     "subtypeOf.__functor"
-    "transpose"
-    "tree"
     "verdictNames"
     "verifiedDepth"
     "verifiedDepth.depth"
@@ -1729,8 +1761,6 @@
     "verifiedDepth.environment.stackLimitKb"
     "verifiedDepth.fixtures"
     "verifiedDepth.reDerivationOwedOn"
-    "vertex"
-    "vertices"
     "wellFormed"
     "wellFormed.__contract"
     "wellFormed.__functionArgs"
@@ -1754,6 +1784,9 @@
   # the selector matching a kind or any subkind of it. Nothing was removed.
   # gen-select 96c3a97 → da73842 (den-hoag-7gp66 L1, grammar R10 rule 3): the surface gained ONE
   # name, `anyOf`; `any` became a registered tombstone. Nothing was removed.
+  # gen-select d56eb15 → 1eb22db (den-hoag-7gp66, the relock wave): `entity` is renamed `node`
+  # (gen-select 3b83a07). It lost 1 top-level name(s) and gained 1; the lost lines are deleted, with no
+  # tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
   select = [
     "adapters"
     "adapters.graph"
@@ -1774,11 +1807,11 @@
     "attrs"
     "child"
     "descendant"
-    "entity"
     "has"
     "isIdentified"
     "kind"
     "matches"
+    "node"
     "not"
     "parentMatches"
     "selectorEq"

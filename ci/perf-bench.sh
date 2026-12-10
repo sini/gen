@@ -633,9 +633,9 @@ KINDMATCH_BIG=1600
 # gen-schema's instance stamp carries the kind's minted identity beside the key values, so two
 # same-name kinds that are different declarations mint different identities. kindMatch cannot meter
 # that stamp: the registry adapter's `entryFor` tests the stamp's PRESENCE and never forces its value.
-# This row reads every node's stamp through `sel.entity`.
+# This row reads every node's stamp through `sel.node`.
 #
-# STACKS. The numerator is `entity` (`sel.entity kA hostsA.h0` through the LIVE gen-select over LIVE
+# STACKS. The numerator is `entity` (`sel.node kA hostsA.h0` through the LIVE gen-select over LIVE
 # gen-schema instances). The denominator is `attrs-ref`, and it runs NO library under test: the
 # frozen gen-schema (`gen-schema-orig`) on the pinned nixpkgs `lib.evalModules`, matched with
 # `sel.attrs` through the frozen gen-select (`gen-select-orig`). Both frozen pins are rev-pinned in
@@ -651,7 +651,7 @@ KINDMATCH_BIG=1600
 # marginal ratio must exceed MARG_MAX[entityMatch,migrated,entity,t].
 #
 # TWO FIXTURES (den-hoag-l0y (β); kindMatch's precedent). `migrated` (the kinds' sealed maps are
-# empty, so `sel.entity` decides on the stamp alone) and `sealed` (stacks `attrs-ref-sealed` /
+# empty, so `sel.node` decides on the stamp alone) and `sealed` (stacks `attrs-ref-sealed` /
 # `entity-sealed`: `addr` is typed by nixpkgs `lib.types.str`, so the one matching node reaches the
 # sealed arm, reading the node's kind key and deciding through `kindEq`). Without the second fixture a
 # cost confined to that arm is invisible here: a gen-select that reads every node's kind before the
@@ -672,7 +672,7 @@ ENTITYMATCH_DIGEST_ENTITY=6b6d42a882aa4068cc0009757746a29fd06a3ee757c08a55f179af
 ENTITYMATCH_DIGEST_REF=b4d8cf97c0d1bfa8fe91136ed4d1fe56610ae23dadb1a30ecfd6df7f31a796a1
 
 # ── coordMatch (the PRODUCT COORDINATE's identity decision at scale; den-hoag-8hqx0) ──
-# `adapters.product.coord dim kind entry` decides as `sel.entity` does: the stamp, then — at an equal
+# `adapters.product.coord dim kind entry` decides as `sel.node` does: the stamp, then — at an equal
 # stamp whose kind has sealed components — the context's per-dimension kind (`mkContext`'s `kinds`,
 # published once as the context field `coordKinds`) through `entityEq`. The node's kind is read ONLY
 # there, so the per-cell cost is unchanged from the bare-stamp arm it replaced (+0.000 thunks/cell and

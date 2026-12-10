@@ -1452,7 +1452,7 @@ let
   # ── entityMatch — INSTANCE identity at scale (den-hoag-l0y U2): the stack that FORCES `id_hash` ──
   # kindMatch never forces an instance's `id_hash` (the registry adapter's `entryFor` tests presence
   # only), so a per-instance cost in gen-schema's stamp is invisible there. This row reads every
-  # node's stamp through `sel.entity`. Two kinds share ONE name (`host`) and differ by a non-key
+  # node's stamp through `sel.node`. Two kinds share ONE name (`host`) and differ by a non-key
   # option, so `kindEq` calls them two kinds; registries A and B hold the SAME instance names
   # (`h0`..) at the SAME key values, so only the kind can separate the two halves.
   #
@@ -1463,7 +1463,7 @@ let
   #                  matcher. With the live gen-schema in the denominator, a cost both stacks pay in it
   #                  LOWERS a ratio above 1, so the one-sided gate reads a regression as an improvement.
   #                  No stamp is read. Projection: both halves, `[ "a:h0" "b:h0" ]`.
-  #   entity       : `sel.entity kA hostsA.h0` through the LIVE gen-select over LIVE gen-schema
+  #   entity       : `sel.node kA hostsA.h0` through the LIVE gen-select over LIVE gen-schema
   #                  instances: forces all n stamps. Projection: `[ "a:h0" ]`; a name-keyed stamp gives
   #                  both halves.
   #   entity-plant : `entity` with every node's instance evaluated under a kind RE-DERIVED for that
@@ -1472,7 +1472,7 @@ let
   #                  arming control, never as a gated arm.
   #   attrs-ref-sealed / entity-sealed : the SEALED fixture (den-hoag-l0y (β); kindMatch's precedent).
   #                  `addr` is typed by nixpkgs `lib.types.str`, so both kinds carry a sealed component
-  #                  and the one matching node reaches `sel.entity`'s sealed arm (the node's kind key,
+  #                  and the one matching node reaches `sel.node`'s sealed arm (the node's kind key,
   #                  then `kindEq`). Without it, a cost confined to that arm, such as reading every
   #                  node's kind before the stamp decides, is invisible here.
   #
@@ -1559,13 +1559,13 @@ let
             name = "h0";
           }
         else
-          sel.entity kA ev.config.hostsA.h0;
+          sel.node kA ev.config.hostsA.h0;
     in
     builtins.filter (id: sel.matches selector id ctx) nodes;
 
   # ── coordMatch — the PRODUCT COORDINATE's identity decision at scale (den-hoag-8hqx0) ──
   # `adapters.product.coord dim kind entry` decides an entity identity at one position, as
-  # `sel.entity` does: the stamp, then (equal stamp, kind with sealed components) the context's
+  # `sel.node` does: the stamp, then (equal stamp, kind with sealed components) the context's
   # per-dimension kind through `entityEq`. The node's kind is read ONLY there, so the per-cell cost
   # must not move; a gen-select that reads the context kind before the stamp decides, or that
   # projects the kind into every cell's `data` (construction A, +10 to +17 B/cell), is the class this
@@ -1661,7 +1661,7 @@ let
         children = _: _: { };
         marks = _: _: [ ];
         edges-peer = _: _: keys;
-      } (genScope.mkRoots { parentGraph = genScope.vertices keys; });
+      } (genScope.mkRoots { parentGraph = genScope.graph.nodes keys; });
       walk =
         mode:
         map (a: a.node)
