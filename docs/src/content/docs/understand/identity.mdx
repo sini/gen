@@ -89,9 +89,11 @@ relatum into a labelled edge, so the account appears in graph queries like any o
 
 ## What identity is for
 
-- **Reuse.** Equal definitions have equal identities, so an identity works as a cache key: a
-  result computed for one identity is valid wherever that identity appears, in this evaluation or
-  the next. See [Rebuilding Only What Changed](/understand/incremental/).
+- **Reuse.** Stable identity lets gen recognize the same declaration. Reusing its result also
+  requires that the inputs it depends on have not changed. A role can share work that depends only
+  on shared inputs; a result that reads host-specific configuration still needs to account for that
+  host. See [Incremental Rebuild](/features/incremental/) for a warm result checked against a cold
+  run.
 - **Error messages.** Nix's own errors point at a line of source code. An error from gen can
   also name the part of the configuration it concerns, such as the option that got a wrong value
   ([An Enhanced Module Type System](/understand/module-types/)) or the source of a bad argument
