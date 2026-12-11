@@ -1556,6 +1556,7 @@
     "collectionAttr.__contract"
     "collectionAttr.__functionArgs"
     "collectionAttr.__functor"
+    "containedAs"
     "decisionFindings"
     "decisionFindings.__contract"
     "decisionFindings.__functionArgs"
