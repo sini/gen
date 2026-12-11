@@ -338,7 +338,7 @@ GROWTH_MAX=5.5
 ANCHOR_EVALUATOR='nix-instantiate (Nix) 2.35.6'
 ANCHOR_ALLOCATOR='boehm-gc-8.2.12'
 ANCHOR_REFERENCE='gen-graph-orig=0db4e73708f356024121336fcad1230ba0aed8d4 gen-prelude-orig=c471c9a12ef5495be5c50911ff45e3efa16cc67f gen-schema-orig=2b7c2d39ad30f8fa5165d6861c01374f7c9cf3f6 gen-select-orig=9285b5b8264a779894dd79e00fa0fe7683a9ffaf nixpkgs-lib=db3f255737b94216eb71cce308e2912cf6bc2d7c'
-ANCHOR_MEMBERS='gen-algebra=bb69c2037785d0c4b2c18f24ceff3eb2500f59fd gen-aspects=ab81be274a14036a5d254c50df6bb1187f9c9170 gen-class=2dadef2c3180a0948513e4583964be7072f3e071 gen-graph=a9442961a66c6464807e49314bbb9e8f9d9b656e gen-identity=1dee237cac4f10f0ccffd142c1b6bc40a290e890 gen-memo=9f660744c8483ba13aaf984c7cf0eb43bd3fb7a0 gen-merge=3a780fa6b08860aa7300fb79fcbf776268ff7b81 gen-prelude=0eb5f8c0ee1c189d8f92b5bc77b52a75a1414bef gen-schema=047f82b0d5e67215404d9283bde60fd1d0d14dd7 gen-scope=3d7e966ad73c32d8eb4faa00d24dbe86418ca528 gen-select=267e001e5193e125e4083b8c695566b6ede93624 gen-types=899459237f5a9ee361deb60779ad5ec420e9a90a'
+ANCHOR_MEMBERS='gen-algebra=bb69c2037785d0c4b2c18f24ceff3eb2500f59fd gen-aspects=ab81be274a14036a5d254c50df6bb1187f9c9170 gen-class=2dadef2c3180a0948513e4583964be7072f3e071 gen-graph=a9442961a66c6464807e49314bbb9e8f9d9b656e gen-identity=1dee237cac4f10f0ccffd142c1b6bc40a290e890 gen-memo=9f660744c8483ba13aaf984c7cf0eb43bd3fb7a0 gen-merge=3a780fa6b08860aa7300fb79fcbf776268ff7b81 gen-prelude=0eb5f8c0ee1c189d8f92b5bc77b52a75a1414bef gen-schema=047f82b0d5e67215404d9283bde60fd1d0d14dd7 gen-scope=3d7e966ad73c32d8eb4faa00d24dbe86418ca528 gen-select=f79e0adbb49ce9c3afd37a979f0f7b7777979e63 gen-types=899459237f5a9ee361deb60779ad5ec420e9a90a'
 
 # ── marginal and load bounds, read at the anchor (den-hoag-r8y89) ──────────────────────────────
 # Every bound is the EXACT reading at the anchor identity above, an integer count or, on a ratio row,
@@ -460,13 +460,13 @@ MARG_MAX[coordMatch,migrated,coord,t]=1998000
 MARG_MAX[kindMatch,migrated,kind,a]=58963200
 MARG_MAX[entityMatch,migrated,entity,a]=73668000/91557600
 MARG_MAX[coordMatch,migrated,coord,a]=110386800
-LOAD_MAX[kindMatch,migrated,kind]=316517
+LOAD_MAX[kindMatch,migrated,kind]=316525
 LOADM[kindMatch,migrated,kind]=915600
 LOADA[kindMatch,migrated,kind]=affine
-LOAD_MAX[entityMatch,migrated,entity]=428259
+LOAD_MAX[entityMatch,migrated,entity]=428267
 LOADM[entityMatch,migrated,entity]=1249800
 LOADA[entityMatch,migrated,entity]=affine
-LOAD_MAX[coordMatch,migrated,coord]=674054
+LOAD_MAX[coordMatch,migrated,coord]=674062
 LOADM[coordMatch,migrated,coord]=1998000
 LOADA[coordMatch,migrated,coord]=affine
 MARG_MAX[kindMatch,sealed,kind,t]=915600
@@ -475,13 +475,13 @@ MARG_MAX[coordMatch,sealed,coord,t]=2011200
 MARG_MAX[kindMatch,sealed,kind,a]=58963200
 MARG_MAX[entityMatch,sealed,entity,a]=74666400/91557600
 MARG_MAX[coordMatch,sealed,coord,a]=111385200
-LOAD_MAX[kindMatch,sealed,kind]=317165
+LOAD_MAX[kindMatch,sealed,kind]=317173
 LOADM[kindMatch,sealed,kind]=915600
 LOADA[kindMatch,sealed,kind]=affine
-LOAD_MAX[entityMatch,sealed,entity]=433594
+LOAD_MAX[entityMatch,sealed,entity]=433602
 LOADM[entityMatch,sealed,entity]=1263000
 LOADA[entityMatch,sealed,entity]=affine
-LOAD_MAX[coordMatch,sealed,coord]=680837
+LOAD_MAX[coordMatch,sealed,coord]=680845
 LOADM[coordMatch,sealed,coord]=2011200
 LOADA[coordMatch,sealed,coord]=affine
 MARG_MAX[resolution,4-5,t]=125/196
@@ -514,8 +514,8 @@ LOAD_MAX[member,gen-schema,t]=539
 LOAD_MAX[member,gen-schema,a]=32298
 LOAD_MAX[member,gen-aspects,t]=671
 LOAD_MAX[member,gen-aspects,a]=36777
-LOAD_MAX[member,gen-select,t]=52
-LOAD_MAX[member,gen-select,a]=4814
+LOAD_MAX[member,gen-select,t]=60
+LOAD_MAX[member,gen-select,a]=5509
 LOAD_MAX[member,gen-class,t]=210
 LOAD_MAX[member,gen-class,a]=10089
 # END BOUNDS
