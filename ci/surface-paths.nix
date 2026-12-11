@@ -1788,7 +1788,7 @@
   # gen-select d56eb15 → 1eb22db (den-hoag-7gp66, the relock wave): `entity` is renamed `node`
   # (gen-select 3b83a07). It lost 1 top-level name(s) and gained 1; the lost lines are deleted, with no
   # tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
-  # gen-select bdc83bd → f77c8-u1b (den-hoag-f77c8 U1b): the surface gained THREE names,
+  # gen-select bdc83bd → 8de4f88 (den-hoag-f77c8 U1b): the surface gained THREE names,
   # `containedAs` (the label operator), `declaredOnly` (the declared-structure door) and `matching`
   # (the set form of `matches` under the label-path lever). Nothing was removed.
   select = [
