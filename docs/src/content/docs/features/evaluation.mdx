@@ -64,7 +64,7 @@ reads it, and once per node.
 | Evaluate | `eval { } attributes tree` → `get`, `nodesOfKind`, … | Compute attributes on demand, memoised per node |
 | Inherit down the tree | `inherit' { } select` | Take a value from the nearest ancestor that declares one |
 | Collect | `collect`, `collectByKind`, `collectByLabel`, `collectImports` | Gather values from related nodes |
-| Grow the tree | `spawns.<kind>` and `nta` on a kind | Let computed values create new nodes |
+| Grow the tree | `spawns.<label>` and `nta` on a kind | Let computed values create new nodes |
 | Fixpoints | `circular`, `ascend` | Attributes that depend on themselves, iterated until they stop changing |
 | Warm evaluation | `evalWarm` | Re-evaluate after an edit, reusing unchanged attributes |
 | Assemble node sets | `assemble.assemble`, `union`, `mkId`, `parseId`, `idsOf` | Build one node set from many layered contributions |
@@ -101,9 +101,15 @@ inside `inherit'`. `nodesOfKind "host"` lists the nodes of one kind.
 key fails with an error naming the node and the keys. New nodes are declared on the kind they grow
 from:
 
-- `spawns.<kind>` creates nodes of a kind listed in this kind's `below`. Every such expansion moves
-  down the kind order, so growth terminates.
+- `spawns.<label> = { produced = "<kind>"; builder = self: id: …; }` creates nodes of the kind
+  `produced`, which must be listed in this kind's `below`. Every such expansion moves down the kind
+  order, so growth terminates. One kind can declare several entries producing the same kind, each
+  under its own label.
 - `nta` grows nodes of the node's own kind from the node's computed values.
+
+`containedAs ev id` reads the label of the edge that contains a node: the label `mkRoots` gives a
+root through its `containedAs` option, the label of the `spawns` entry that grew a node, or the
+name of the `nta` that grew it. It returns `null` for a root that has no label.
 
 Grown nodes are evaluated like declared ones. `nodesOfKind` lists them with the rest.
 
