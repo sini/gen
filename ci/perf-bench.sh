@@ -338,7 +338,7 @@ GROWTH_MAX=5.5
 ANCHOR_EVALUATOR='nix-instantiate (Nix) 2.35.6'
 ANCHOR_ALLOCATOR='boehm-gc-8.2.12'
 ANCHOR_REFERENCE='gen-graph-orig=0db4e73708f356024121336fcad1230ba0aed8d4 gen-prelude-orig=c471c9a12ef5495be5c50911ff45e3efa16cc67f gen-schema-orig=2b7c2d39ad30f8fa5165d6861c01374f7c9cf3f6 gen-select-orig=9285b5b8264a779894dd79e00fa0fe7683a9ffaf nixpkgs-lib=db3f255737b94216eb71cce308e2912cf6bc2d7c'
-ANCHOR_MEMBERS='gen-algebra=a1e6fa54b597452fb43598aee8b20f95716ff62f gen-aspects=b1b524e5e5f7615fc0569126f63e3fbc8f2f9542 gen-class=24c00503e6c7844c53767d830df0c32199bc78aa gen-graph=f9424c2b23aeffad5f08f291be4de3b3d23e9ec4 gen-identity=7297992ddf9c251227ba9478fb341384376e3e50 gen-memo=362e572eb2aa19d3c22e1528def2f63f4adbcd40 gen-merge=267ccddd0a0d50f36f20bf3b469688fd3e888375 gen-prelude=9de75f513dad151056bdbc8a290fd96913a49f7b gen-schema=c5416c3ef4edc9c847b3cccea937257a7d915fd9 gen-scope=5486f2915683c98609307dd7f4a1df151490bb6b gen-select=0d5d3925d085adb612c63a71adff9aa68033f9ec gen-types=05ae02b6d66a5bf90d4b1d838ad402cd0d99e389'
+ANCHOR_MEMBERS='gen-algebra=a1e6fa54b597452fb43598aee8b20f95716ff62f gen-aspects=10cf457ae7982052971f92366f69cae758ed6592 gen-class=e3be76b8232e8e3f9f019ca132445b347f4c5e59 gen-graph=f9424c2b23aeffad5f08f291be4de3b3d23e9ec4 gen-identity=7297992ddf9c251227ba9478fb341384376e3e50 gen-memo=362e572eb2aa19d3c22e1528def2f63f4adbcd40 gen-merge=d3a79633d53b9ee4465526a37a4136dbefc7aae9 gen-prelude=9de75f513dad151056bdbc8a290fd96913a49f7b gen-schema=768990777c27723030c3185a590dea3946d284ce gen-scope=5486f2915683c98609307dd7f4a1df151490bb6b gen-select=32572a8edee55773f3dcf1400485607fbb593ef6 gen-types=4f631f45a81700eba6294ffc93804c1cd95e66cc'
 
 # ── marginal and load bounds, read at the anchor (den-hoag-r8y89) ──────────────────────────────
 # Every bound is the EXACT reading at the anchor identity above, an integer count or, on a ratio row,
@@ -382,12 +382,12 @@ LOADM[lazyRegistry]=753000
 LOADA[lazyRegistry]=affine
 MARG_MAX[threadedRegistry,t]=921750/1632750
 MARG_MAX[threadedRegistry,a]=49893000/87727000
-LOAD_MAX[threadedRegistry]=312539
+LOAD_MAX[threadedRegistry]=312540
 LOADM[threadedRegistry]=921750
 LOADA[threadedRegistry]=affine
 MARG_MAX[wrappedRegistry,t]=742500/1632750
 MARG_MAX[wrappedRegistry,a]=39128000/87727000
-LOAD_MAX[wrappedRegistry]=252950
+LOAD_MAX[wrappedRegistry]=252951
 LOADM[wrappedRegistry]=742500
 LOADA[wrappedRegistry]=affine
 MARG_MAX[steppedRegistry,t]=625239/1417923
