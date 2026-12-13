@@ -808,17 +808,20 @@
     "hashIdentity"
   ];
   # gen-inspect, the roster's 22nd member and the 4th at `framework`: the library that
-  # interrogates a materialized graph. Its surface is 13 names — the IR construction and its
+  # interrogates a materialized graph. Its surface is 14 names — the IR construction and its
   # gen-graph wrapper, the three-route compile rule with its reserved set, the door, the copied
-  # parser's two entry points, the executor's two, the selector API and the renderers.
+  # parser's two entry points, the executor's three, the selector API and the renderers.
   # gen-inspect 5c9346f → 1f8ac7b (den-hoag-7gp66, the relock wave): `select` and `materialize` are
   # renamed `selectIr` and `materializeIr` (gen-inspect 2a0e6c3). It lost 2 top-level name(s) and gained
   # 2; the lost lines are deleted, with no tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
+  # gen-inspect 35358a0 → 30122ac (the witness-bearing query): the surface gained ONE name,
+  # `evalWitnessed`, the executor entry whose rows carry their minimal why-provenance. Nothing was removed.
   inspect = [
     "astToSelector"
     "checkQuery"
     "compile"
     "evalQuery"
+    "evalWitnessed"
     "fromGraph"
     "fromGraph.__contract"
     "fromGraph.__functionArgs"
@@ -1517,6 +1520,9 @@
   # it also gained `mkCandidates` and `ntaCandidatesMarker`, the candidate groups (gen-scope 7cd6265).
   # It lost 21 top-level name(s) and gained 3; the lost lines are deleted, with no tombstone (ADR-0011's
   # no-alias rider, den-hoag-ufv7b R1).
+  #
+  # gen-scope 53f8e7d → c5dbb5d (the least model with why-provenance): the surface gained ONE name,
+  # `whyModel`, the least model annotated with minimal why-provenance, Irr(K_Why). Nothing was removed.
   scope = [
     "Pos"
     "acceptanceSignal"
@@ -1780,6 +1786,7 @@
     "wfl.plus"
     "wfl.seq"
     "wfl.star"
+    "whyModel"
   ];
   # gen-select 8ab4b1d → 37eccfc (relock 48, den-hoag-l0y U3): the surface gained ONE name, `subkind`,
   # the selector matching a kind or any subkind of it. Nothing was removed.

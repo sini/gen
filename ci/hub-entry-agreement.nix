@@ -63,10 +63,21 @@ let
     if r.success then { ok = r.value; } else { threw = true; };
 
   theQuery = "SELECT src, dst FROM edge WHERE label = 'rings'";
+  # Each `query` row carries its `witness`, the row's minimal why-provenance, so the two paths must
+  # agree on provenance as well as on the selected columns.
   expected.ok = [
     {
       src = "hemony";
       dst = "bourdon";
+      witness = [
+        [
+          {
+            edge = "rings";
+            from = "hemony";
+            to = "bourdon";
+          }
+        ]
+      ];
     }
   ];
   # A well-formed query over a known column whose value nothing carries: `[]` is an ANSWER, and the
@@ -74,8 +85,28 @@ let
   negControl = "SELECT name FROM tocsin WHERE weight = 'NEGCTL'";
   liveControl = "SELECT name FROM tocsin WHERE weight = 'heavy'";
   liveExpected.ok = [
-    { name = "angelus"; }
-    { name = "bourdon"; }
+    {
+      name = "angelus";
+      witness = [
+        [
+          {
+            id = "angelus";
+            kind = "tocsin";
+          }
+        ]
+      ];
+    }
+    {
+      name = "bourdon";
+      witness = [
+        [
+          {
+            id = "bourdon";
+            kind = "tocsin";
+          }
+        ]
+      ];
+    }
   ];
 
   readingOn =
