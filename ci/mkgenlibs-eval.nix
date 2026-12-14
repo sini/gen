@@ -526,13 +526,14 @@ let
   # drift names the paths that moved, at any depth, and a nested rename (`show.cell` → `show.node`) is a
   # drift where the top-level hash it replaced was blind to it.
   #
-  # ★ A LOST PATH IS NOT RE-PINNED AWAY. C9 (law batch v1; ADR-0011's rider): a renamed or retired export
-  # keeps a refused-by-name alias, a registered tombstone, which is still a published path. So a pinned
-  # path the live surface no longer publishes is an unaliased loss, and `surface-kept` refuses it by
-  # name. The one regeneration route, `surfaceRepin`, writes the UNION of the pin and the live paths:
-  # it adds what a bump gained and never drops what it lost, so the routine re-pin cannot accept a loss
-  # (the hash re-pin did, at gen-aspects 84400bf, `includeSitesOfEntry`). A path leaves the pin only by
-  # a hand deletion of its line, the act that retires its tombstone and its register entry with it. A
+  # ★ A LOST PATH IS NOT RE-PINNED AWAY. A pinned path the live surface no longer publishes is a loss,
+  # and `surface-kept` refuses it by name. The one regeneration route, `surfaceRepin`, writes the UNION
+  # of the pin and the live paths: it adds what a bump gained and never drops what it lost, so the
+  # routine re-pin cannot accept a loss (the hash re-pin did, at gen-aspects 84400bf,
+  # `includeSitesOfEntry`). A path leaves the pin only by a hand deletion of its line, with a ledger
+  # comment naming the bump. ADR-0011 closed the migration window, so a renamed or retired gen name keeps
+  # no alias: the deletion is the whole act, and a path that once carried a tombstone retires the
+  # tombstone and its register entry with it. A
   # `__` path has no tombstone (the walk's header says why): its deliberate removal is admitted by a
   # register entry with `tombstone = false`, and its pin line stays as the record.
   # Regenerate one member through THIS flake, which resolves every member from the root `flake.lock`:
