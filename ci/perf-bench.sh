@@ -338,7 +338,7 @@ GROWTH_MAX=5.5
 ANCHOR_EVALUATOR='nix-instantiate (Nix) 2.35.6'
 ANCHOR_ALLOCATOR='boehm-gc-8.2.12'
 ANCHOR_REFERENCE='gen-graph-orig=0db4e73708f356024121336fcad1230ba0aed8d4 gen-prelude-orig=c471c9a12ef5495be5c50911ff45e3efa16cc67f gen-schema-orig=2b7c2d39ad30f8fa5165d6861c01374f7c9cf3f6 gen-select-orig=9285b5b8264a779894dd79e00fa0fe7683a9ffaf nixpkgs-lib=db3f255737b94216eb71cce308e2912cf6bc2d7c'
-ANCHOR_MEMBERS='gen-algebra=bb69c2037785d0c4b2c18f24ceff3eb2500f59fd gen-aspects=b5fc540b5d563db4bb30b9d2ed72eaa48830a726 gen-class=32ef52db33b7e32bd84f099c387b00db7f289f70 gen-graph=a9442961a66c6464807e49314bbb9e8f9d9b656e gen-identity=1dee237cac4f10f0ccffd142c1b6bc40a290e890 gen-memo=e5c4ea7ba185c8ed7382b7379cd1b92c91258dc7 gen-merge=04c36a18ae85a68a653bad866d5674b09692d9ce gen-prelude=0eb5f8c0ee1c189d8f92b5bc77b52a75a1414bef gen-schema=1ae54d7c8875b5a6147adb78b74e51258c43e003 gen-scope=c5dbb5dcad1c9ee9ecb3a5a18866702a5614c7e9 gen-select=07ade745d8d5d9efcc44166e2ad778da9d5c1196 gen-types=899459237f5a9ee361deb60779ad5ec420e9a90a'
+ANCHOR_MEMBERS='gen-algebra=03aacd9e90fed70fe26b45803daf0ab7c42ec578 gen-aspects=b5fc540b5d563db4bb30b9d2ed72eaa48830a726 gen-class=1f8743f6947d05209dabf3e56efc5cdd711f8453 gen-graph=514f79e8c05b98688e1a2f1806fa6370b729b43b gen-identity=1dee237cac4f10f0ccffd142c1b6bc40a290e890 gen-memo=721f5b63c6a877c003c3a07cda2664354368ae85 gen-merge=04c36a18ae85a68a653bad866d5674b09692d9ce gen-prelude=3638aa5af5bbe40b34cb16d807ad1e48162eb2a1 gen-schema=1ae54d7c8875b5a6147adb78b74e51258c43e003 gen-scope=c5dbb5dcad1c9ee9ecb3a5a18866702a5614c7e9 gen-select=07ade745d8d5d9efcc44166e2ad778da9d5c1196 gen-types=899459237f5a9ee361deb60779ad5ec420e9a90a'
 
 # ── marginal and load bounds, read at the anchor (den-hoag-r8y89) ──────────────────────────────
 # Every bound is the EXACT reading at the anchor identity above, an integer count or, on a ratio row,
@@ -441,17 +441,17 @@ LOAD_MAX[openNested]=498319
 LOADM[openNested]=1486500
 LOADA[openNested]=affine
 MARG_MAX[classShare,fixed,t]=596400
-LOAD_MAX[classShare,fixed]=205103
+LOAD_MAX[classShare,fixed]=205099
 LOADM[classShare,fixed]=596400
 LOADA[classShare,fixed]=affine
 MARG_MAX[overrideCount,warm,t]=8271
 MARG_MAX[overrideCount,warm,a]=458784
-LOAD_MAX[overrideCount,warm]=221130
+LOAD_MAX[overrideCount,warm]=221128
 LOADM[overrideCount,warm]=8271
 LOADA[overrideCount,warm]=affine
 MARG_MAX[overrideWarm,warm,t]=640800
 MARG_MAX[overrideWarm,warm,a]=33730800
-LOAD_MAX[overrideWarm,warm]=223887
+LOAD_MAX[overrideWarm,warm]=223885
 LOADM[overrideWarm,warm]=640800
 LOADA[overrideWarm,warm]=affine
 MARG_MAX[kindMatch,migrated,kind,t]=915600
@@ -506,8 +506,8 @@ LOAD_MAX[member,gen-types,t]=491
 LOAD_MAX[member,gen-types,a]=29837
 LOAD_MAX[member,gen-scope,t]=1550
 LOAD_MAX[member,gen-scope,a]=78360
-LOAD_MAX[member,gen-memo,t]=412
-LOAD_MAX[member,gen-memo,a]=24046
+LOAD_MAX[member,gen-memo,t]=410
+LOAD_MAX[member,gen-memo,a]=23951
 LOAD_MAX[member,gen-merge,t]=947
 LOAD_MAX[member,gen-merge,a]=58556
 LOAD_MAX[member,gen-schema,t]=539
@@ -516,8 +516,8 @@ LOAD_MAX[member,gen-aspects,t]=671
 LOAD_MAX[member,gen-aspects,a]=36777
 LOAD_MAX[member,gen-select,t]=60
 LOAD_MAX[member,gen-select,a]=5509
-LOAD_MAX[member,gen-class,t]=210
-LOAD_MAX[member,gen-class,a]=10089
+LOAD_MAX[member,gen-class,t]=206
+LOAD_MAX[member,gen-class,a]=10016
 # END BOUNDS
 
 # ── the fleetHost row's ceiling and anchor (ADR-0032), OUTSIDE the BOUNDS block ─────────────────

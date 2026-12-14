@@ -122,9 +122,11 @@ settled before this program runs. A relatum missing from `frozen` fails with an 
 ### From atoms to edges
 
 A rule with a `label` denotes the edge `{ from = relata[0]; to = relata[1]; label; }`.
-`ruleEdges model declarations` returns two edge lists (and two promotion lists, below): `candidates`, the edge of every labelled
-rule, and `reached`, the candidates whose head the model includes. That is how `allowed` above is
-built. `reached` fails with an error on an undefined head rather than dropping the edge:
+`ruleEdges model declarations` returns three edge lists (and two promotion lists, below): `candidates`, the edge of every labelled
+rule; `reached`, the candidates whose head the model includes; and `declined`, the candidates whose
+every head the model resolves false. `reached` and `declined` partition the labelled edges, and
+`declined` explains an absence: it is listed, never folded, counted or ordered over. `reached` is how
+`allowed` above is built. Both fail with an error on an undefined head rather than dropping the edge:
 
 ```nix
 (gen.program.ruleEdges model declarations).reached

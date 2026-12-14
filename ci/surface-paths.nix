@@ -2116,6 +2116,9 @@
   # `labelWellFormedness` and `labelOrder`. E and < are the resolution calculus's own parameters
   # and gen-scope builds them (`wellFormed`, `labelOrder`); they are removed, not re-exported.
   # Nothing was added.
+  # gen-view 2053d14 → b78b6a4 (the trace fingerprint retired): the surface lost ONE name,
+  # `hashTrace`. Topologies compare by the trace's canonical JSON image (ADR-0034), and a retired gen
+  # name keeps no alias (ADR-0011), so the line is deleted by hand. Nothing was added.
   view = [
     "accumulatorOrder"
     "accumulatorRelation"
@@ -2165,7 +2168,6 @@
     "directions"
     "edgeLabels"
     "edgeSortKey"
-    "hashTrace"
     "headPositions"
     "joinedTrace"
     "neededBy"
