@@ -249,11 +249,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796997792,
-        "narHash": "sha256-NfBua5Uq1Dye7ACqgK0TB4IRrQwc+WjBVxvW8qE249g=",
+        "lastModified": 1797292515,
+        "narHash": "sha256-NeU+XdXzJoWOAvjPO0wRaI3WIGHCn0Z2kwYrwz5e1ys=",
         "owner": "sini",
         "repo": "gen-harness",
-        "rev": "9ef865d9caf6efc5cd09a1bd7992783e685e15d5",
+        "rev": "57153bade3cc58e0660c4f3faf24063f1d477883",
         "type": "github"
       },
       "original": {
@@ -705,11 +705,11 @@
     },
     "nixpkgs-release": {
       "locked": {
-        "lastModified": 1797089183,
-        "narHash": "sha256-xnDxh/L4PLj+cYEfC4Otfi7O0VabGMHUmFxlcRqAgJc=",
-        "rev": "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+        "lastModified": 1797125402,
+        "narHash": "sha256-zthlNohAiYfM/EOSXtqqRsLdQXLPrEfDPJIWmUe1lFk=",
+        "rev": "93e159b2eb4521db5e8710e175eec9cbbe4043c5",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.2320.ff8c1669a92f/nixexprs.tar.xz"
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.2421.93e159b2eb45/nixexprs.tar.xz"
       },
       "original": {
         "type": "tarball",
