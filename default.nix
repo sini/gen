@@ -73,8 +73,10 @@ let
   fetch = {
     inherit resolve;
     node = resolve lock;
-    # A locked node's store path through the FIXED-OUTPUT form: upstream Nix returns a valid path without
-    # consulting its git tarball cache. `github` only, over its exact key set; anything else refuses by
+    # A locked node's store path through the FIXED-OUTPUT form: once that path is valid, upstream Nix
+    # returns it without consulting its git tarball cache. `builtins.path` is what makes it valid:
+    # upstream Nix leaves a bare `fetchTarball` result unregistered, so after `tarball-ttl` it re-checks
+    # the URL on every eval (den #808). `github` only, over its exact key set; anything else refuses by
     # name rather than falling back to `fetchTree`.
     locked =
       locked:
@@ -89,9 +91,13 @@ let
         ]
         && locked.type == "github"
       then
-        builtins.fetchTarball {
-          url = "https://github.com/${locked.owner}/${locked.repo}/archive/${locked.rev}.tar.gz";
+        builtins.path {
+          name = "source";
           sha256 = locked.narHash;
+          path = builtins.fetchTarball {
+            url = "https://github.com/${locked.owner}/${locked.repo}/archive/${locked.rev}.tar.gz";
+            sha256 = locked.narHash;
+          };
         }
       else
         throw "gen: a locked node of type `${toString (locked.type or null)}` with attributes ${toString (builtins.attrNames locked)} has no fixed-output form here; refusing rather than falling back to fetchTree";
