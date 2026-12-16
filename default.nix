@@ -73,11 +73,13 @@ let
   fetch = {
     inherit resolve;
     node = resolve lock;
-    # A locked node's store path through the FIXED-OUTPUT form: once that path is valid, upstream Nix
-    # returns it without consulting its git tarball cache. `builtins.path` is what makes it valid:
-    # upstream Nix leaves a bare `fetchTarball` result unregistered, so after `tarball-ttl` it re-checks
-    # the URL on every eval (den #808). `github` only, over its exact key set; anything else refuses by
-    # name rather than falling back to `fetchTree`.
+    # A locked node's store path through the FIXED-OUTPUT form: once that path is valid, Nix returns it
+    # without consulting its tarball cache. In a READ-WRITE evaluation `builtins.path` makes it valid:
+    # upstream Nix, and Determinate with lazy trees on, leave a bare `fetchTarball` result unregistered,
+    # so after `tarball-ttl` they re-check the URL on every eval (den #808). The fetch's own result is
+    # what is returned: a read-only evaluation (`nix-instantiate --eval`) registers nothing, and
+    # Determinate refuses to read the unregistered path `builtins.path` names there. `github` only, over
+    # its exact key set; anything else refuses by name rather than falling back to `fetchTree`.
     locked =
       locked:
       if
@@ -91,14 +93,17 @@ let
         ]
         && locked.type == "github"
       then
-        builtins.path {
-          name = "source";
-          sha256 = locked.narHash;
-          path = builtins.fetchTarball {
+        let
+          tarball = builtins.fetchTarball {
             url = "https://github.com/${locked.owner}/${locked.repo}/archive/${locked.rev}.tar.gz";
             sha256 = locked.narHash;
           };
-        }
+        in
+        builtins.seq (builtins.path {
+          name = "source";
+          sha256 = locked.narHash;
+          path = tarball;
+        }) tarball
       else
         throw "gen: a locked node of type `${toString (locked.type or null)}` with attributes ${toString (builtins.attrNames locked)} has no fixed-output form here; refusing rather than falling back to fetchTree";
   };
