@@ -34,6 +34,9 @@ jobs:
           exit 1
         fi
         grep -q 'stack overflow' overflow.err || { cat overflow.err >&2; exit 1; }
+        # The fetch rule's result is registered in the store: a warm eval past tarball-ttl reads it
+        # with the server stopped (den #808). Per column, because it is an evaluator property.
+        bash ci/fetch-registration.sh
 
   # Performance: perf-regression gates on deterministic evaluator counters (parity at scale +
   # thunk/alloc ratios + linearity). cpu is reported but gated by nothing — see ci/README.md.

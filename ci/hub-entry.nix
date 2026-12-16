@@ -23,9 +23,11 @@
 # `pin-coherence` takes and for the same reason: a cell that fetches 21
 # repositories to answer a question about wiring has bought nothing and made the gate non-hermetic.
 # What that leaves outside: this cell does not force a member, so it is silent about whether a
-# resolved node BUILDS. ONE CELL IS NOT HERMETIC, by spec (den-hoag-idhzc §2.3, tyh4b C4):
+# resolved node BUILDS. TWO CELLS ARE NOT HERMETIC. One by spec (den-hoag-idhzc §2.3, tyh4b C4):
 # `fetch-locked-is-fetchTree-on-every-reached-node` fetches every reached node both ways, because path
-# identity of the fixed-output form is a property only a fetch can read. The planted-lock cells fetch
+# identity of the fixed-output form is a property only a fetch can read. The other,
+# `member-shims-carry-the-fetch-rule`, reads each member's `default.nix` at this lock's pins (den #808).
+# The planted-lock cells fetch
 # nothing: their `src` is a fixture member, or an uncatchable abort where the refusal must come first. The flake path's force is `mkgenlibs-eval`'s, which `deepSeq`s every roster
 # member under `nix flake check ./ci` (den-hoag-ydm94 R7 retired the root's own forcing output,
 # `roster`, once this check was confirmed to force the same key set more deeply).
@@ -215,8 +217,9 @@ let
   # line here: a line-wise comment strip cuts at the first `#` and would truncate live code there.
   commentMarker = builtins.fromJSON ''"#"'';
   fetchSrcLine = "src ? segs: fetch.locked lock.nodes.\${fetch.node segs}.locked,";
-  countFetch =
-    text:
+  countFetch = countFetchWith fetchRule;
+  countFetchWith =
+    rule: text:
     let
       dense =
         s:
@@ -235,7 +238,7 @@ let
     in
     {
       fetchTree = occurrences "builtins.fetchTree" d;
-      rule = occurrences (dense fetchRule) d;
+      rule = occurrences (dense rule) d;
       src = occurrences (dense fetchSrcLine) d;
       # `fetch` is a record: applying it (`fetch segs`, `fetch [`) is an evaluator error on exactly the
       # inputs the named refusals exist for, so each reads 0 against `fetch.node`'s live reads.
@@ -293,6 +296,27 @@ let
         copied (seam.fetch.locked lock.nodes.${n}.locked)
         == copied (builtins.fetchTree lock.nodes.${n}.locked);
     }) reachedNodes
+  );
+
+  # ── EVERY MEMBER SHIM CARRIES THIS RULE (den #808) ──
+  # Each non-leaf member's `default.nix` carries the same rule with its own repository name in the
+  # refusal, so a member left on an older rule (the bare `fetchTarball` that upstream Nix re-checks
+  # after `tarball-ttl`) reds here instead of drifting. A LEAF has no lock edges and so no shim. NOT
+  # HERMETIC: it reads the member sources at this lock's pins, which the fetch-identity cell fetches.
+  memberRule = k: builtins.replaceStrings [ ''throw "gen: '' ] [ ''throw "gen-${k}: '' ] fetchRule;
+  shimMembers = builtins.filter (
+    k: (lock.nodes.${entryResolve lock [ "gen-${k}" ]}.inputs or { }) != { }
+  ) rosterKeys;
+  memberShimRule = builtins.listToAttrs (
+    map (k: {
+      name = k;
+      value =
+        (countFetchWith (memberRule k) (
+          builtins.readFile "${
+            seam.fetch.locked lock.nodes.${entryResolve lock [ "gen-${k}" ]}.locked
+          }/default.nix"
+        )).rule;
+    }) shimMembers
   );
 
   # ── ONE VALUE PER LOCK NODE: THE PLANTED-LOCK CELLS (den-hoag-idhzc §3a A9, P6) ──
@@ -556,6 +580,27 @@ let
       builtins.all (n: fetchIdentity.${n}) reachedNodes
       && builtins.all (k: builtins.elem (entryResolve lock [ "gen-${k}" ]) reachedNodes) rosterKeys;
 
+    # NOT HERMETIC (it reads the members' sources). Every non-leaf member carries the rule exactly
+    # once, under its own name. Armed: the same reading counts 0 for the old bare-fetch rule, and for
+    # the rule under another member's name.
+    member-shims-carry-the-fetch-rule =
+      shimMembers != [ ]
+      && builtins.all (k: memberShimRule.${k} == 1) shimMembers
+      &&
+        (countFetchWith (memberRule "x") (
+          builtins.replaceStrings
+            [
+              ''builtins.path { name = "source"; sha256 = locked.narHash; path = builtins.fetchTarball''
+              "sha256 = locked.narHash; }; }"
+            ]
+            [
+              "builtins.fetchTarball"
+              "sha256 = locked.narHash; }"
+            ]
+            (memberRule "x")
+        )).rule == 0
+      && (countFetchWith (memberRule "x") (memberRule "y")).rule == 0;
+
     # ── one value per lock node: the planted-lock refusals, each beside the live control ──
     standalone-entry-refuses-a-member-cycle-by-name =
       cyclePrecondition && cycleRefusedBeforeAnyFetch && liveBuilds;
@@ -571,7 +616,7 @@ in
     governs = "the hub's standalone entry (`default.nix`): which roster members it wires, and which repository's node each default resolves to";
     property = "the entry wires EVERY roster member, and each one defaults to a node of its own repository, at the member-scoped path [ <member> ]";
     observable = "the member-to-path record the entry hands `wire`, resolved through the entry's OWN `resolve` binding against the ROOT `flake.lock`, compared on the repository gen-harness `lockedRepo` reads from each node's `locked` (`repo`, or a `git` node's last `url` segment)";
-    direction = "HERMETIC and EXACT over wiring, except the fetch-identity cell, which fetches every reached node both ways; SILENT about building a real member. No member is forced, so a member that resolves correctly and then fails to evaluate is invisible here — that force is `mkgenlibs-eval`'s, which deepSeqs every roster member under `nix flake check ./ci`";
+    direction = "HERMETIC and EXACT over wiring, except the fetch-identity cell, which fetches every reached node both ways, and the member-shim cell, which reads each member's `default.nix`; SILENT about building a real member. No member is forced, so a member that resolves correctly and then fails to evaluate is invisible here — that force is `mkgenlibs-eval`'s, which deepSeqs every roster member under `nix flake check ./ci`";
     domainSource = "`gen.lib.roster`'s member keys minus `strata` — ADR-0015's roster of record — intersected with nothing and counted from nowhere else";
     ceiling = "the repository name is neither `owner` nor node/revision identity: a member repointed to a DIFFERENT node of the RIGHT repository passes here. The entry's declared path is the only statement of intent, so there is no independent expectation to compare a node against";
 
@@ -590,6 +635,7 @@ in
       reading = fetchReading;
       inherit reachedNodes;
       identity = fetchIdentity;
+      members = memberShimRule;
     };
     oneValuePerNode = {
       inherit
