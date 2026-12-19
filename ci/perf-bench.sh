@@ -338,7 +338,7 @@ GROWTH_MAX=5.5
 ANCHOR_EVALUATOR='nix-instantiate (Nix) 2.35.6'
 ANCHOR_ALLOCATOR='boehm-gc-8.2.12'
 ANCHOR_REFERENCE='gen-graph-orig=0db4e73708f356024121336fcad1230ba0aed8d4 gen-prelude-orig=c471c9a12ef5495be5c50911ff45e3efa16cc67f gen-schema-orig=2b7c2d39ad30f8fa5165d6861c01374f7c9cf3f6 gen-select-orig=9285b5b8264a779894dd79e00fa0fe7683a9ffaf nixpkgs-lib=db3f255737b94216eb71cce308e2912cf6bc2d7c'
-ANCHOR_MEMBERS='gen-algebra=da16a44abebb9d2d9d5344b66547cafae4f750fd gen-aspects=587e95a3ee0772ec8267fafd7ac194dc03974afa gen-class=b2969daf5a29cc7b39c02b1f77965f25b8bb6423 gen-graph=c2dd5b448296daff9719e842ee4654a026f0065d gen-identity=a2757dbf2ec6392d46db7f5c3c21d0d4a2b3b071 gen-memo=3ada4ebd7aa75508e004ce939a734b307126d82e gen-merge=e40ae0a8762a64e36fdb66794f574de7dbfe2f15 gen-prelude=43b4994df4d27c93a82a83816cd4fc905cdd0f76 gen-schema=ec98b75d676fb2e3cd84bdb6afcb1da7a4754dad gen-scope=e141b4f1ef75c14d9012aa2ea2072317dded137a gen-select=4e5a707fc70175525e68fa93a521a83f5c462e28 gen-types=0868164c2f0d4c510579d1df9dc32ce8bc46ab83'
+ANCHOR_MEMBERS='gen-algebra=da16a44abebb9d2d9d5344b66547cafae4f750fd gen-aspects=b3100da17150d091cb8a9f80e8e6a77a11c213fc gen-class=0716b0d5719ed6661cf0e7d87a90c8a621fa88ae gen-graph=c2dd5b448296daff9719e842ee4654a026f0065d gen-identity=a2757dbf2ec6392d46db7f5c3c21d0d4a2b3b071 gen-memo=3ada4ebd7aa75508e004ce939a734b307126d82e gen-merge=ada641a159164d0ddf9212fa6d884d7b0fb57089 gen-prelude=43b4994df4d27c93a82a83816cd4fc905cdd0f76 gen-schema=8e4a53f4f50332f8f61746ffa0bf2edf3222f272 gen-scope=e141b4f1ef75c14d9012aa2ea2072317dded137a gen-select=1385c7a7c66dba5c05406419425ea59182385bf8 gen-types=0868164c2f0d4c510579d1df9dc32ce8bc46ab83'
 
 # ── marginal and load bounds, read at the anchor (den-hoag-r8y89) ──────────────────────────────
 # Every bound is the EXACT reading at the anchor identity above, an integer count or, on a ratio row,
@@ -493,7 +493,7 @@ LOAD_MAX[resolution,resolve]=1583
 LOADM[resolution,resolve]=123
 LOADA[resolution,resolve]=-
 LOAD_MAX[startup,t]=2326
-LOAD_MAX[startup,a]=130640
+LOAD_MAX[startup,a]=130627
 LOAD_MAX[member,gen-prelude,t]=198
 LOAD_MAX[member,gen-prelude,a]=18949
 LOAD_MAX[member,gen-algebra,t]=99
@@ -509,7 +509,7 @@ LOAD_MAX[member,gen-scope,a]=78364
 LOAD_MAX[member,gen-memo,t]=410
 LOAD_MAX[member,gen-memo,a]=23951
 LOAD_MAX[member,gen-merge,t]=947
-LOAD_MAX[member,gen-merge,a]=58551
+LOAD_MAX[member,gen-merge,a]=58538
 LOAD_MAX[member,gen-schema,t]=539
 LOAD_MAX[member,gen-schema,a]=32242
 LOAD_MAX[member,gen-aspects,t]=671
