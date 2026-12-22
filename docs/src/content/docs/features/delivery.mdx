@@ -284,8 +284,8 @@ terminal declares `relayed.web` as a submodule, which is also why `web-1` shows 
 `relayed.web`. `importsAt = [ ]` places the content at the target's own level.
 
 A placement is structural: each `importsAt` segment is a string, or a record reading a string from
-the source's bindings (`captured`, `scope`), the target (`dest`), or whichever binds the name
-(`ref`), each with an optional `path` into it. A function, conditional or default segment fails:
+the node the content came from (`captured`), the source node (`scope`), the target (`dest`), or
+whichever binds the name (`ref`), each with an optional `path` into it. A function, conditional or default segment fails:
 
 ```
 gen-delivery: forward: route example/motd: placement segment is a function; a placement is structural (no function, conditional or default segment in this slice)
