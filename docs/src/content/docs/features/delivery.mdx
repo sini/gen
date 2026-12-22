@@ -73,6 +73,7 @@ values: the node's modules and its bindings. Here `node` is injected into each m
 |---|---|---|
 | Project | `delivery.project { selectNodes; deliveryClasses ? {}; instances ? {}; } cnf values` | Collect each node's modules per class from its aspects, keyed under the delivery class `deliveryClasses` names for a node's authored class (identity when absent); a reached parametric aspect through its `instances` |
 | Realise | `delivery.realize { bindings?; refinements?; layerOrder?; extraModules?; } terminals projected` | Call one terminal per class per node, and return `{ <class>.<node> = result; }` |
+| Forward | `delivery.forward { routes?; unresolved?; } terminals projected` | Place content from one node's class into another node's class at a structural path, between `project` and `realize` |
 | Terminals | `bind.crossing.mkHostedTerminal`, `bind.crossing.mkOutputsTerminal` | Ready-made terminals for NixOS-style systems and for flake outputs |
 | Move content | `view.compositions.movement`, `carrier`, `scopeGraph`, `viewRelation` | Carry values along chosen edge labels, nearest source first |
 | See what lost | `.contributions`, `.shadowed`, `.withheld`, `.dropped` | Every value a view considered, and why each did or did not win |
@@ -87,6 +88,7 @@ values: the node's modules and its bindings. Here `node` is injected into each m
 | Configure a NixOS host for a feature | an aspect's `nixos` key | the `nixos` terminal, to every host that lists the aspect |
 | Emit content for another tool, such as terranix or Kubernetes | an aspect key declared as a `class` | a terminal you supply for that class |
 | Add a module to one class at one node | `realize`'s `extraModules.<class>.<node>` | that class's terminal at that node only |
+| Deliver one node's content into another node's class | a route in `forward`'s `routes.<class>.<node>` | that node's terminal, at the route's `importsAt` path |
 | Add one host's hardware file | `gen.extraModules.<host>` | the `nixos` terminal, for that host only |
 | Pass the same argument to every node | `realize`'s `bindings` | every terminal, as `bindings` |
 | Pass an argument to one node | `realize`'s `refinements.<node>` | that node's terminals, over the global bindings |
@@ -213,6 +215,85 @@ A node-keyed set such as `{ db-1 = [ module ]; }` fails with an error naming the
 Derive the addresses from the projection, never from `realize`'s own output: the addresses are
 checked before the output exists, so a set read back from it recurses forever.
 
+### Forwarding
+
+`forward` moves content between nodes before realisation: `project`, then `forward`, then
+`realize`. It returns the projection with the routed content placed, for an unchanged `realize`,
+and beside it `diagnostics`, `check` and `openRoutes`. Here `web-1`'s `nixos` content is delivered
+into `db-1`'s `nixos` class under `relayed.web`:
+
+```nix title="forward-motd.nix"
+let
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
+  inherit (gen.merge) evalModuleTree mkOption types;
+
+  cnf.keySemantics.nixos.category = "class";
+
+  declared = evalModuleTree { } [
+      ((gen.aspects.mkAspectSchema cnf).mkAspectModule { })
+      { options.hosts = mkOption { type = types.attrsOf types.raw; default = { }; }; }
+      {
+        aspects.motd.nixos = { motd.text = "hello from web-1"; };
+        aspects.base.nixos = { };
+        hosts.web-1.aspects = [ "motd" ];
+        hosts.db-1.aspects = [ "base" ];
+      }
+    ];
+
+  projected = gen.delivery.project { selectNodes = values: values.hosts; } cnf declared.config;
+
+  # web-1's declared nixos content, placed under `relayed.web` in db-1's nixos class
+  forwarded = gen.delivery.forward {
+    routes.nixos.db-1 = [
+      {
+        name = "motd";
+        producer = "example";
+        site = "forward-motd.nix";
+        order = [ 0 ];
+        from = { class = "nixos"; node = "web-1"; select = "declared"; };
+        recipe.importsAt = [ "relayed" "web" ];
+      }
+    ];
+  } { nixos = toData; } projected;
+
+  # A data terminal whose `relayed.web` is a submodule: a forwarded placement is a module at a path.
+  open = { freeformType = types.lazyAttrsOf types.anything; };
+  toData = { modules, ... }:
+    (evalModuleTree { } ([ open { options.relayed.web = mkOption { type = types.submodule open; default = { }; }; } ] ++ modules)).config;
+in
+builtins.seq forwarded.check (gen.delivery.realize { } { nixos = toData; } forwarded.projected)
+```
+
+```console
+$ nix eval --impure --json --file forward-motd.nix
+{
+  "nixos": {
+    "db-1": { "relayed": { "web": { "motd": { "text": "hello from web-1" } } } },
+    "web-1": { "motd": { "text": "hello from web-1" }, "relayed": { "web": {} } }
+  }
+}
+```
+
+`routes` is addressed by target class, then target node, as `extraModules` is. A route names itself
+(`name`, `producer`), says where it was declared (`site`), states its declaration `order`, and reads
+its source with `from = { class; node; select; }`, where `select` is `"cell"`, `"declared"` or one
+`occurrence`. Two routes into one target with the same `order` fail by name.
+
+The content arrives as a module at the `importsAt` path, so the target reads a module there: this
+terminal declares `relayed.web` as a submodule, which is also why `web-1` shows an empty
+`relayed.web`. `importsAt = [ ]` places the content at the target's own level.
+
+A placement is structural: each `importsAt` segment is a string, or a record reading a string from
+the source's bindings (`captured`, `scope`), the target (`dest`), or whichever binds the name
+(`ref`), each with an optional `path` into it. A function, conditional or default segment fails:
+
+```
+gen-delivery: forward: route example/motd: placement segment is a function; a placement is structural (no function, conditional or default segment in this slice)
+```
+
+That error is raised when the target is read, so the other targets still realise. Evaluating
+`check` raises one error listing every failing route, and every target to read for its reason.
+
 ### Movement views
 
 A movement view carries values along edges with a declared precedence. Here `web-1` sits in
@@ -312,5 +393,5 @@ named. A path that stops at the wrong place fails at the segment that does not m
 
 ---
 
-**Provided by** gen-delivery (projection and realisation), gen-view (movement views, reference
+**Provided by** gen-delivery (projection, forwarding and realisation), gen-view (movement views, reference
 resolution, traces), gen-bind (terminals) and the gen hub (the flake module).
