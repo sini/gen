@@ -51,8 +51,15 @@ gen.inspect.mkInspector {
 ```console
 $ nix eval --impure --json --file platform-inspector.nix \
     --apply 'i: i.query "SELECT src, dst FROM edge WHERE label = '\''reaches'\''"'
-[{"dst":"db-1","src":"web-1"}]
+[{
+  "dst": "db-1",
+  "src": "web-1",
+  "witness": [[{"edge":"reaches","from":"web-1","to":"db-1"}]]
+}]
 ```
+
+The `witness` field lists the minimal sets of nodes and edges that support the row, here just the
+`reaches` edge from `web-1` to `db-1`.
 
 `web-2` does not reach `db-2`, because `db-2` is in maintenance. The same inspector answers why the
 one derived edge exists:
@@ -88,7 +95,8 @@ The rule fired because both positive conditions are true and the negative one is
 |---|---|---|
 | Load a graph | `inspect.mkInspector { register; relations; declarations; model; minted; }` | One set of facts from nodes, declared edges and solved rules |
 | Read the facts | `.facts` | Nodes, edges with their origin, tables per kind, and a gen-graph value |
-| Query with SQL | `.query "SELECT …"` | Filter, join, sort and limit over `edge`, `reaches` and one table per kind |
+| Query with SQL | `.query "SELECT …"` | Filter and join rows from `edge`, `reaches` and one table per kind. Each distinct result carries a witness. |
+| Display SQL results | `.show "SELECT …"` | Return selected columns without witnesses. Use this for `ORDER BY`, `LIMIT` and `LEFT JOIN`, which `.query` rejects. |
 | Query with selectors | `.select selector` | The same filters as data; the result is again a set of facts |
 | Explain | `.why atom` | The rule and conditions behind a derived edge or a reachability row |
 | Render | `.render.mermaid { } facts`, `.render.dot { } facts` | A diagram, with derived edges dashed; options set the direction, shapes, labels and nesting |
@@ -131,7 +139,7 @@ from `src` along edges labelled `via`. `via = '*'` means any label, and every no
 
 ```console
 $ nix eval --impure --json --file platform-inspector.nix \
-    --apply 'i: i.query "SELECT dst FROM reaches WHERE src = '\''web-1'\'' AND via = '\''*'\'' ORDER BY dst"'
+    --apply 'i: i.show "SELECT dst FROM reaches WHERE src = '\''web-1'\'' AND via = '\''*'\'' ORDER BY dst"'
 [{"dst":"db-1"},{"dst":"prod"},{"dst":"web-1"}]
 ```
 
