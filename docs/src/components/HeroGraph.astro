@@ -13,7 +13,18 @@
  * Positions are hand-placed rather than generated into columns. A tiered layout
  * reads as a pipeline, and the claim here is the opposite: these concepts are
  * one graph, and the edges cross wherever the real relationships do.
+ *
+ * It renders in the hero's right column (Hero.astro passes `hero`), so the
+ * hand-placed layout is narrowed to about half its width there. Without `hero`
+ * it renders nothing: the homepage body still carries a bare <HeroGraph />
+ * from when the graph was a band under the hero.
  */
+
+interface Props {
+  hero?: boolean;
+}
+
+const { hero = false } = Astro.props;
 
 type Node = { x: number; y: number; label?: string; hue: string };
 
@@ -23,7 +34,8 @@ const green = 'var(--sl-color-green)';
 const purple = 'var(--sl-color-purple)';
 const orange = 'var(--sl-color-orange)';
 
-const nodes: Node[] = [
+// The layout as placed, on a 760-wide canvas; `narrow` maps it into the column.
+const placed: Node[] = [
   { x: 60, y: 168, label: 'package', hue: purple },
   { x: 132, y: 74, hue: purple },
   { x: 148, y: 246, hue: purple },
@@ -41,6 +53,9 @@ const nodes: Node[] = [
   { x: 676, y: 118, label: 'fleet', hue: accent },
   { x: 700, y: 208, hue: orange },
 ];
+
+const narrow = ({ x, y, ...rest }: Node): Node => ({ ...rest, x: 30 + (x - 60) * 0.52, y: y - 20 });
+const nodes = placed.map(narrow);
 
 // Explicit pairs, so the web is a shape somebody chose rather than a product of
 // tier arithmetic.
@@ -67,8 +82,9 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
 };
 ---
 
+{hero && (
 <div class="hero-graph" aria-hidden="true">
-  <svg viewBox="0 0 760 310" role="presentation" preserveAspectRatio="xMidYMid meet">
+  <svg viewBox="0 0 395 270" role="presentation" preserveAspectRatio="xMidYMid meet">
     {edges.map((e, i) => <path class="edge" d={path(e)} style={`--i:${i}`} />)}
     {edges.map((e, i) => <path class="pulse" d={path(e)} style={`--i:${i}`} />)}
     {
@@ -93,12 +109,11 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
     }
   </svg>
 </div>
+)}
 
 <style>
-  /* No max-width of its own: it takes the content container, so it cannot drift
-     out of alignment with the header and hero above it. */
+  /* Hero.astro sizes and places it. */
   .hero-graph {
-    margin: 0 0 1.5rem;
     width: 100%;
   }
 
@@ -153,8 +168,8 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
   .label {
     fill: var(--sl-color-gray-3);
     font-family: var(--sl-font-mono, var(--__sl-font-mono));
-    font-size: 12px;
-    letter-spacing: 0.04em;
+    font-size: 13px;
+    letter-spacing: 0.02em;
     opacity: 0;
     animation: fade 0.6s ease-out forwards;
     animation-delay: calc(0.9s + var(--i) * 42ms);
