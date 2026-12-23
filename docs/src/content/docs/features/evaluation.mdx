@@ -14,9 +14,9 @@ let
   tree = scope.mkRoots {
     kinds = scope.mkKinds [ (scope.mkKind { } "env") (scope.mkKind { } "host") ];
     kindById = { prod = "env"; dev = "env"; web-1 = "host"; db-1 = "host"; web-2 = "host"; };
-    parentGraph = scope.overlay
-      (scope.star "prod" [ "web-1" "db-1" ])
-      (scope.star "dev" [ "web-2" ]);
+    parentGraph = scope.graph.overlay
+      (scope.graph.star "prod" [ "web-1" "db-1" ])
+      (scope.graph.star "dev" [ "web-2" ]);
     decls = {
       prod  = { region = "us-east"; logLevel = "warn"; };
       dev   = { region = "us-west"; logLevel = "debug"; };
@@ -28,6 +28,7 @@ let
 
   result = scope.eval { } {
     children = _self: _id: { };
+    marks = _: _: [ ];  # No boundary marks restrict which edges this example can follow.
     region = scope.inherit' { } (node: node.decls.region or null);
     logLevel = scope.inherit' { } (node: node.decls.logLevel or null);
     motd = self: id: "${id} (${self.get id "region"}, log ${self.get id "logLevel"})";
@@ -60,7 +61,7 @@ reads it, and once per node.
 |---|---|---|
 | Declare kinds | `mkKind`, `mkKinds` | Name the node types a tree may contain |
 | Build a tree | `mkRoots { kinds; kindById; parentGraph; decls; }` | Turn declarations and a containment graph into a node set |
-| Shape the tree | `vertices`, `star`, `overlay`, `connect`, `edge` | Combine containment graphs from small pieces |
+| Shape the tree | `graph.nodes`, `graph.star`, `graph.overlay`, `graph.connect`, `graph.edge` | Combine containment graphs from small pieces |
 | Evaluate | `eval { } attributes tree` → `get`, `nodesOfKind`, … | Compute attributes on demand, memoised per node |
 | Inherit down the tree | `inherit' { } select` | Take a value from the nearest ancestor that declares one |
 | Collect | `collect`, `collectByKind`, `collectByLabel`, `collectImports` | Gather values from related nodes |
@@ -92,7 +93,7 @@ proportion to the tree.
 ### Kinds and the tree
 
 `mkRoots` needs a kind for every node (`kindById`), and a containment graph (`parentGraph`) built
-from `star`, `vertices` and `overlay`. `decls` is each node's own data, readable as `node.decls`
+from `graph.star`, `graph.nodes` and `graph.overlay`. `decls` is each node's own data, readable as `node.decls`
 inside `inherit'`. `nodesOfKind "host"` lists the nodes of one kind.
 
 ### Growing the tree
