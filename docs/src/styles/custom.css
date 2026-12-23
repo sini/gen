@@ -49,3 +49,92 @@
   padding: 0.125rem 0.55rem;
   vertical-align: 0.05em;
 }
+
+/* ── Code ─────────────────────────────────────────────────────────────── */
+
+/*
+ * Code panels stay dark in every palette. gen and gen-light use den's panel
+ * colours; any other palette darkens its own page colour (dark palettes) or
+ * its own text colour (light palettes), so the panel sits in that palette's
+ * hue family.
+ */
+:root {
+  --sl-color-code-bg: color-mix(in srgb, var(--sl-color-black) 65%, #000);
+  --sl-color-code-fg: #d6dce8;
+  --sl-color-code-line: color-mix(in srgb, var(--sl-color-gray-5) 70%, var(--sl-color-code-bg));
+}
+
+:root[data-theme='light'] {
+  --sl-color-code-bg: color-mix(in srgb, var(--sl-color-white) 85%, #000);
+  --sl-color-code-line: color-mix(in srgb, var(--sl-color-white) 80%, var(--sl-color-gray-4));
+}
+
+:root[data-palette='gen'] {
+  --sl-color-code-bg: #080b11;
+  --sl-color-code-line: #192131;
+}
+
+:root[data-palette='gen-light'] {
+  --sl-color-code-bg: #0e1420;
+  --sl-color-code-line: #1c2536;
+}
+
+.expressive-code {
+  --ec-codeBg: var(--sl-color-code-bg);
+  --ec-codeFg: var(--sl-color-code-fg);
+  --ec-frm-edBg: var(--sl-color-code-bg);
+  --ec-frm-edTabBarBg: var(--sl-color-code-bg);
+  --ec-frm-edActTabBg: var(--sl-color-code-bg);
+  --ec-frm-edActTabFg: var(--sl-color-code-fg);
+  --ec-frm-trmBg: var(--sl-color-code-bg);
+  --ec-frm-trmTtbBg: var(--sl-color-code-bg);
+  --ec-frm-inlBtnFg: var(--sl-color-code-fg);
+}
+
+.expressive-code .frame {
+  border: 1px solid var(--sl-color-code-line) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+
+.expressive-code .frame pre {
+  background-color: var(--sl-color-code-bg) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.expressive-code .frame.has-title .header {
+  background: var(--sl-color-code-bg) !important;
+  color: var(--sl-color-code-fg);
+  border-color: var(--sl-color-code-line) !important;
+}
+
+/* Mermaid diagrams render into a bare <pre>; give it the same hairline frame
+   as a code panel, on the page colour, so the diagram follows the palette. */
+.sl-markdown-content pre:not(.expressive-code pre) {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 0.75rem;
+}
+
+/*
+ * Expressive Code text markers. These are authored deliberately in the code
+ * fence meta (`\`\`\`console "_nixos"` wraps that text in <mark>), but Expressive
+ * Code derives their colour from the syntax theme rather than the palette, so
+ * they land as a flat grey box and read as an accident rather than a highlight.
+ *
+ * Declared at both :root and .expressive-code. In dark mode Expressive Code
+ * sets these on :root, but its light-mode rules re-declare them on the
+ * .expressive-code element itself — a nearer ancestor than :root, which wins
+ * for descendants whatever the layer, so a :root-only override silently
+ * reverted to grey on light palettes.
+ */
+:root,
+.expressive-code {
+  --ec-tm-markBg: color-mix(in srgb, var(--sl-color-accent) 18%, transparent);
+  --ec-tm-markBrdCol: color-mix(in srgb, var(--sl-color-accent) 55%, transparent);
+  --ec-tm-insBg: color-mix(in srgb, var(--sl-color-green) 16%, transparent);
+  --ec-tm-insBrdCol: color-mix(in srgb, var(--sl-color-green) 50%, transparent);
+  --ec-tm-delBg: color-mix(in srgb, var(--sl-color-red) 16%, transparent);
+  --ec-tm-delBrdCol: color-mix(in srgb, var(--sl-color-red) 50%, transparent);
+}
