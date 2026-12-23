@@ -3,18 +3,18 @@ title: gen
 head:
   - tag: title
     content: gen | The standard library Nix never had
-description: gen is the standard library Nix never had, and a framework on top that turns everything you run, from one machine to a fleet of any size, into a graph you can query.
+description: gen brings typed data, module composition, graph queries, logic rules and incremental computation to Nix. Build your own libraries and frameworks from a common foundation.
 template: splash
 editUrl: false
 prev: false
 next: false
 hero:
   title: Declare it once. Ask it <em>anything</em>.
-  tagline: "gen is the standard library Nix never had: types that explain their errors, a full module system, data classes with validation, graphs, logic rules and incremental computation. On top of it sits a framework that turns everything you run, from one machine to a fleet of any size, into a graph you can query. Take one library, or the whole set."
+  tagline: gen is the standard library Nix never had. A full module system, types that explain their errors, validated data classes, graphs, logic rules and incremental computation. Build with any one of these libraries, or bring them together to describe your infrastructure as a graph you can query, from a single machine to a whole fleet.
   actions:
     - text: Build with gen
       link: /guides/getting-started/
-    - text: What is gen?
+    - text: Explore gen
       link: /overview/
       variant: minimal
 ---
@@ -26,33 +26,36 @@ import Stack from '../../components/home/Stack.astro';
 import QuickStep from '../../components/home/QuickStep.astro';
 import LinkRow from '../../components/home/LinkRow.astro';
 
-<Section kicker="What you can build" title="From one library to a whole fleet" first>
+<Section kicker="Built to compose" title="One foundation. A world of possibilities." first>
+<Fragment slot="lede">
+gen gives you the primitives to build the tools you need. Each library has a precise job, and together they form the foundation for expressive Nix frameworks.
+</Fragment>
 <Tiles>
-  <Tile title="Your own configuration framework" href="/guides/den-on-gen/" tinted>
-    Den, the Nix configuration framework, already runs on four of gen's libraries.
+  <Tile title="Build a configuration framework" href="/guides/den-on-gen/" tinted>
+    Compose features, entities and relationships into a system of your own. Den already uses four of gen's libraries.
   </Tile>
-  <Tile title="Typed libraries with real errors" href="/features/configuration/" tinted>
-    Options that explain a type mistake, merge by priority, and record which definitions set each value.
+  <Tile title="Configuration that explains itself" href="/features/configuration/" tinted>
+    Declare typed options, merge definitions by priority, and see which definitions contributed to a value.
   </Tile>
-  <Tile title="A fleet as one graph" href="/features/graphs/" tinted>
-    Machines, users and services as nodes. Ask what runs where and what depends on what, at any scale.
+  <Tile title="See your infrastructure as a graph" href="/features/graphs/" tinted>
+    Describe machines, users and services as connected entities. Explore their relationships and understand what depends on what.
   </Tile>
-  <Tile title="Data checked at the door" href="/features/registries/" tinted>
-    Kinds with typed options and registries of their instances. An undeclared key is refused, not ignored.
+  <Tile title="Model your own domain" href="/features/registries/" tinted>
+    Define the kinds of data your software works with, validate instances, and catch undeclared keys where they occur.
   </Tile>
 </Tiles>
 </Section>
 
-<Section kicker="What gen provides" title="The whole stack, top to bottom">
+<Section kicker="The architecture" title="Small libraries. One coherent system.">
 <Fragment slot="lede">
-Twenty-three libraries in five layers. Each library builds on peers in its layer or on the layers below, and each is its own flake.
+Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each is its own flake.
 </Fragment>
 <Stack />
 </Section>
 
-<Section kicker="Take what you need" title="One library, or the whole set">
+<Section kicker="Make it yours" title="Take one library, or build with the whole set.">
 <Fragment slot="lede">
-Depend on one library for one job, such as typed records from `gen-schema`, or on the hub for all of them under one name. A flake that reads `inputs.gen-graph.lib` never touches the hub.
+Add `gen-schema` to a flake that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own.
 </Fragment>
 
 ```nix title="One library"
@@ -65,18 +68,18 @@ inputs.gen.url = "github:sini/gen";
 # then, in outputs: inputs.gen.lib.roster.schema, .graph, .merge, …
 ```
 
-Five libraries take the libraries they build on as arguments, and the hub makes that call for you. [Libraries](/reference/libraries/) lists every one, with its docs and a runnable example, and [Add gen to a flake](/guides/flake/) shows both routes.
+The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
 </Section>
 
-<Section kicker="Quick start" title="Two machines, one graph, three steps">
+<Section kicker="In practice" title="Two machines. One graph.">
 <Fragment slot="lede">
-`web` serves traffic and `db` holds the data. The whole file runs as it is, with no flake and no nixpkgs; it's below the steps.
+Start with a web server and a database. Write their features once, describe which machines need them, then evaluate the graph to see what each machine receives.
 </Fragment>
 
 <ol class="not-content qwalk">
-<QuickStep n="01" title="Write each feature once">
+<QuickStep n="01" title="Declare the features">
 
-Each feature is an *aspect*. An include is an edge in the graph, and an aspect that needs to know its machine takes `node` as an argument.
+In gen, an *aspect* describes a capability. SSH takes the current node as an argument, so each machine gets its own allowed users. Monitoring includes SSH as an explicit relationship.
 
 ```nix
 aspects.ssh.nixos = { node, ... }: {
@@ -91,9 +94,9 @@ aspects.monitoring.nixos = { node, ... }: {
 ```
 
 </QuickStep>
-<QuickStep n="02" title="Declare the machines">
+<QuickStep n="02" title="Describe the machines">
 
-`db` lists only `monitoring`, and SSH arrives through the include edge. In plain NixOS that need lives in your head: a machine that lists monitoring and forgets SSH still evaluates.
+The web server needs nginx and SSH; the database needs monitoring. Because monitoring includes SSH, the database gets it too. That relationship lives in the model, not in a comment or a second list to keep in sync.
 
 ```nix
 hosts.web = {
@@ -109,9 +112,9 @@ hosts.db = {
 ```
 
 </QuickStep>
-<QuickStep n="03" title="Ask what each machine gets">
+<QuickStep n="03" title="Evaluate the graph">
 
-Save the whole file below as `machines.nix` and run it. Each host comes out with the service settings projected for it, filled in with its own address and users (output formatted for reading).
+Run the complete `machines.nix` example below. It produces the configuration for each machine and the include relationships, so you can see both what was delivered and why.
 
 ```console
 $ nix eval --file machines.nix
@@ -134,8 +137,7 @@ $ nix eval --file machines.nix
 <details>
 <summary>The whole of `machines.nix`</summary>
 
-This file runs as it is, with no flake and no nixpkgs. The last step evaluates each machine's modules
-with gen's own module system. In a real flake that step is NixOS's system builder.
+This is a complete Nix expression using gen's module system, without nixpkgs. It demonstrates projection and realization; a terminal such as NixOS's system builder turns realized modules into a system.
 
 ```nix
 let
@@ -201,42 +203,44 @@ in
 
 </Section>
 
-<Section kicker="Get started" title="Start from where you are">
-<Tiles cols={3}>
-  <Tile who="Building a framework" title="Pick your layers" href="/reference/libraries/" more="See every library">
-    Take the module system, the graph or the rule solver alone, or assemble the whole stack under your own names.
-  </Tile>
-  <Tile who="Writing a library" title="Typed configuration" href="/features/configuration/" more="Read the guide">
-    Types with readable errors, a module system with provenance, and settings resolved against layers.
-  </Tile>
-  <Tile who="Running a fleet" title="Build with gen" href="/guides/getting-started/" more="Get started">
-    Add gen to a flake and answer a question about your own machines.
-  </Tile>
-</Tiles>
-</Section>
-
-<Section kicker="How it's made" title="First principles and settled theory, every day">
+<Section kicker="The ideas behind gen" title="Designed around the semantics of composition.">
 <Fragment slot="lede">
-gen has had attention almost every day since May 2026: more than 9,000 commits across the hub and its 23 libraries. That time went into the foundations other functional languages take for granted and Nix never had. Each piece starts from published computer science and a specification with a check that holds it, not from trial and error until something seems to work. The libraries are small and composable on purpose, and assembled they add up to more than their parts: a fleet you can ask questions of, built from a module system, a graph and a rule solver.
+Building a system from independent pieces is more than merging attribute sets. You need to resolve relationships, express rules, understand why a value exists, and determine what has to change when an input changes. gen treats these as distinct computational problems, with libraries built around precise interfaces and established research. Scope graphs give name resolution a formal model; well-founded logic gives recursive rules a meaning; demand-driven evaluation and early cutoff let computation follow what actually changes.
+
+The project began with an independently developed aspect system in [sini/nix-config](https://github.com/sini/nix-config), which became part of Den. As Den grew, the challenges of maintaining one intertwined engine made a more general architecture necessary. gen is that architecture: the machinery of composition separated from the framework that uses it.
 </Fragment>
 <Tiles cols={3}>
-  <Tile title="Built on settled results" href="/reference/reading-list/" more="The reading list">
-    Scope graphs resolve names, rules are Datalog under the well-founded semantics, and values are computed on demand, with early cutoff on rebuilds. An unresolved cycle through negation yields an explicit undefined, never a guess.
+  <Tile title="Scope graphs and logic" href="/reference/reading-list/" more="The research behind gen">
+    Model scope, relationships and rule consequences explicitly. An unresolved cycle through negation yields an undefined result.
   </Tile>
-  <Tile title="Promises you can check" href="/trust/" more="Trust">
-    No gen library depends on nixpkgs.lib, and each library tests its own source for uses of it. Every suite runs on each push to main under upstream Nix, Determinate Nix and Lix.
+  <Tile title="A foundation you can build on" href="/trust/" more="Architecture and guarantees">
+    Independent of nixpkgs.lib, with a shared set of contracts and tests across upstream Nix, Determinate Nix and Lix.
   </Tile>
-  <Tile title="Built with gen" href="/guides/den-on-gen/" more="Den on gen">
-    Den, the Nix configuration framework, is moving onto gen. It uses four of gen's libraries today.
+  <Tile title="From primitives to frameworks" href="/guides/den-on-gen/" more="Den on gen">
+    Den puts gen's primitives to work in an aspect-oriented configuration framework. Build your own framework or use individual libraries wherever they fit.
   </Tile>
 </Tiles>
 </Section>
 
-<Section kicker="Go deeper" title="Ideas, features and reference">
+<Section kicker="Start here" title="Build what you need.">
+<Tiles cols={3}>
+  <Tile who="Building a framework" title="Explore the architecture" href="/reference/libraries/" more="See every library">
+    Combine the libraries into your own system, with the abstractions your domain needs.
+  </Tile>
+  <Tile who="Writing a library" title="Model your data" href="/features/configuration/" more="Read the guide">
+    Define types, validate records, compose typed options and explain configuration results.
+  </Tile>
+  <Tile who="Running a fleet" title="Try the aspect model" href="/guides/getting-started/" more="Get started">
+    Describe your existing machines and features, then follow their relationships through the graph.
+  </Tile>
+</Tiles>
+</Section>
+
+<Section kicker="Explore" title="Learn the ideas. Follow the code.">
 <LinkRow links={[
-  { title: 'Overview', body: 'What gen is and what it gets you', href: '/overview/' },
-  { title: 'Understand gen', body: 'The ideas, in reading order', href: '/understand/core-concepts/' },
-  { title: 'Features', body: 'One domain per page', href: '/features/graphs/' },
-  { title: 'Roadmap', body: "What's shipped and what's next", href: '/roadmap/' },
+  { title: 'Overview', body: "Understand gen's purpose and its place in Nix", href: '/overview/' },
+  { title: 'Understand gen', body: 'Explore the concepts behind the architecture', href: '/understand/core-concepts/' },
+  { title: 'Features', body: 'Take a closer look at each capability', href: '/features/graphs/' },
+  { title: 'Roadmap', body: 'See where gen is going', href: '/roadmap/' },
 ]} />
 </Section>
