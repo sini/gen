@@ -1,5 +1,6 @@
 ---
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import FooterLinks from './FooterLinks.astro';
 import PaletteOverlay from './PaletteOverlay.astro';
 import { attributions } from '../palettes.mjs';
 
@@ -10,6 +11,7 @@ const credits = attributions();
 ---
 
 <DefaultFooter />
+<FooterLinks />
 <PaletteOverlay />
 
 {
@@ -30,6 +32,7 @@ const credits = attributions();
 <style>
   .palette-credits {
     margin-top: 1rem;
+    text-align: center;
     color: var(--sl-color-gray-3);
     font-size: var(--sl-text-2xs);
     line-height: 1.6;
