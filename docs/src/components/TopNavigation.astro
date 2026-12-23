@@ -1,0 +1,70 @@
+---
+/* Documentation shortcuts in the header, adapted from den's docs site (MIT). */
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const slug = entry.id;
+
+const links = [
+	{ label: 'Docs', href: '/overview/', section: 'docs' },
+	{ label: 'Features', href: '/features/graphs/', section: 'features' },
+	{ label: 'Reference', href: '/reference/libraries/', section: 'reference' },
+	{ label: 'Trust', href: '/trust/', section: 'trust' },
+];
+
+// Highlight the shortcut for the sidebar group you're in. Anything else is docs.
+const sectionByGroup: Record<string, string> = {
+	Features: 'features',
+	Reference: 'reference',
+	Trust: 'trust',
+};
+
+type Entry = StarlightRouteData['sidebar'][number];
+// Paper Summaries nests inside Reference, so a group holds the current page if
+// any descendant does.
+const holdsCurrent = (item: Entry): boolean =>
+	item.type === 'link' ? item.isCurrent : item.entries.some(holdsCurrent);
+const group = sidebar.find((item) => item.type === 'group' && holdsCurrent(item))?.label;
+const section = !slug ? null : (sectionByGroup[group ?? ''] ?? 'docs');
+const current = `/${slug}/`;
+---
+
+<nav aria-label="Documentation shortcuts" class="top-navigation">
+	{
+		links.map(({ label, href, section: target }) => (
+			<a {href} aria-current={target === section ? (href === current ? 'page' : 'location') : undefined}>
+				{label}
+			</a>
+		))
+	}
+</nav>
+
+<style>
+	.top-navigation {
+		display: none;
+		align-items: center;
+		gap: 18px;
+		font-size: 14px;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+
+	a {
+		color: var(--sl-color-gray-3);
+		text-decoration: none;
+	}
+
+	a:hover {
+		color: var(--sl-color-white);
+	}
+
+	a[aria-current] {
+		color: var(--sl-color-text-accent);
+	}
+
+	@media (min-width: 50rem) {
+		.top-navigation {
+			display: flex;
+		}
+	}
+</style>

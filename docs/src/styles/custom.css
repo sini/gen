@@ -30,6 +30,47 @@
   outline-offset: 2px;
 }
 
+/* ── Header ───────────────────────────────────────────────────────────── */
+
+.mnav .site-title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--sl-color-white);
+}
+
+/* gen keeps Starlight's 50rem sidebar breakpoint, so the shortcuts and the
+   compact search button switch on there rather than at den's 72rem. */
+@media (min-width: 50rem) {
+  .mnav.header {
+    gap: 1rem;
+  }
+
+  .mnav .header-search {
+    margin-inline-start: auto;
+  }
+
+  .mnav site-search button[data-open-modal] {
+    width: auto;
+    min-width: 0;
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (min-width: 72rem) {
+  /* On the homepage the header shares the content's centred column. */
+  :root:not([data-has-sidebar]) .mnav.header {
+    width: min(100%, 67.5rem);
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+}
+
+/* On the homepage the header uses the content's side padding at every width,
+   so the site name lines up with the page's left edge. */
+:root:not([data-has-sidebar]) {
+  --sl-nav-pad-x: var(--sl-content-pad-x);
+}
+
 /* ── Badges ───────────────────────────────────────────────────────────── */
 
 /* An accent pill for every badge, instead of Starlight's solid blocks. */
