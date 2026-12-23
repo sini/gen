@@ -1,50 +1,86 @@
-(function(){
-  window.setTimeout(function() {
-    document.querySelectorAll("svg").forEach(svgZoom);
-  },1000);
+(function () {
+  const SELECTOR = 'pre.mermaid svg';
+  const states = new WeakMap();
+  let active = null;
+
+  function updateTransform(svg, state) {
+    svg.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
+  }
+
+  window.addEventListener('mousemove', function (e) {
+    if (!active) return;
+    active.state.panX = e.clientX - active.startX;
+    active.state.panY = e.clientY - active.startY;
+    updateTransform(active.svg, active.state);
+  });
+
+  window.addEventListener('mouseup', function () {
+    if (!active) return;
+    active.svg.style.cursor = 'grab';
+    active = null;
+  });
+
+  function attachAll() {
+    document.querySelectorAll(SELECTOR).forEach(svgZoom);
+  }
+
+  function observeMermaid() {
+    attachAll();
+    const containers = document.querySelectorAll('pre.mermaid');
+    if (containers.length === 0 || typeof MutationObserver === 'undefined') return;
+    containers.forEach(function (pre) {
+      const observer = new MutationObserver(attachAll);
+      observer.observe(pre, { childList: true, subtree: true });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', observeMermaid, { once: true });
+  } else {
+    observeMermaid();
+  }
+  document.addEventListener('astro:after-swap', observeMermaid);
 
   function svgZoom(svgContainer) {
-    let panX = 0;
-    let panY = 0;
-    let scale = 1;
+    if (states.has(svgContainer)) return;
+    const state = { panX: 0, panY: 0, scale: 1 };
+    states.set(svgContainer, state);
 
-    let isDragging = false;
-    let startX, startY;
+    svgContainer.style.cursor = 'grab';
 
     svgContainer.addEventListener('mousedown', function (e) {
-        isDragging = true;
-        startX = e.clientX - panX;
-        startY = e.clientY - panY;
-        svgContainer.style.cursor = 'grabbing';
+      if (e.button !== 0) return;
+      e.preventDefault();
+      active = {
+        svg: svgContainer,
+        state: state,
+        startX: e.clientX - state.panX,
+        startY: e.clientY - state.panY,
+      };
+      svgContainer.style.cursor = 'grabbing';
     });
 
-    svgContainer.addEventListener('mousemove', function (e) {
-        if (isDragging) {
-            panX = e.clientX - startX;
-            panY = e.clientY - startY;
-            updateTransform();
-        }
+    svgContainer.addEventListener('dblclick', function () {
+      state.panX = 0;
+      state.panY = 0;
+      state.scale = 1;
+      updateTransform(svgContainer, state);
     });
 
-    svgContainer.addEventListener('mouseup', function () {
-        isDragging = false;
-        svgContainer.style.cursor = 'grab';
-    });
-
-    svgContainer.addEventListener('wheel', function (e) {
+    svgContainer.addEventListener(
+      'wheel',
+      function (e) {
+        if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
         const zoomAmount = 1.05;
         if (e.deltaY < 0) {
-            scale *= zoomAmount;
+          state.scale = Math.min(5, state.scale * zoomAmount);
         } else {
-            scale /= zoomAmount;
+          state.scale = Math.max(0.5, state.scale / zoomAmount);
         }
-      updateTransform();
-    });
-
-    function updateTransform() {
-      svgContainer.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
-    }
-    
+        updateTransform(svgContainer, state);
+      },
+      { passive: false }
+    );
   }
 })();
