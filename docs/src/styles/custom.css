@@ -1,10 +1,31 @@
 /*
- * Fonts and site chrome.
+ * Fonts, surface tokens and site chrome.
  *
  * Inter carries body text, headings and chrome; JetBrains Mono carries code.
+ * The colour ramp itself comes from the active palette (palettes.mjs); this
+ * file only maps Starlight's surface tokens onto it, the way den does, so every
+ * palette gets the same flat page: header and sidebar on the page colour, one
+ * hairline grey for every rule.
  */
 
 :root {
   --sl-font: var(--font-inter);
   --sl-font-mono: var(--font-jetbrains-mono);
+
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--sl-color-black);
+  --sl-color-bg: var(--sl-color-black);
+  --sl-color-bg-nav: var(--sl-color-black);
+  --sl-color-bg-sidebar: var(--sl-color-black);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+  --sl-color-bg-accent: var(--sl-color-accent-high);
+  --sl-color-hairline: var(--sl-color-gray-5);
+  --sl-color-hairline-light: var(--sl-color-gray-5);
+  --sl-color-hairline-shade: var(--sl-color-gray-5);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
 }

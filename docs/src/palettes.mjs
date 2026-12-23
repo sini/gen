@@ -34,29 +34,55 @@
 /** @type {Palette[]} */
 export const palettes = [
   {
-    // The project's own palette. The neutral ramp is the shared house scale;
-    // the three accent tokens are what make it gen's rather than den's, and are
-    // the knob to turn if the hue should move. `accent` is the one colour the
-    // reader meets on every page, so `accentLow` (a background tint) and
-    // `accentHigh` (a foreground) have to be re-derived alongside it.
+    // The project's own palette. The neutral ramp is den's navy scale, so the
+    // two sites read as siblings; the three accent tokens are what make it
+    // gen's rather than den's, and are the knob to turn if the hue should move.
+    // `accent` is the one colour the reader meets on every page, so `accentLow`
+    // (a background tint) and `accentHigh` (a foreground) have to be re-derived
+    // alongside it. Both accent foregrounds clear 4.5:1 on black, gray-7 and
+    // gray-6.
     id: 'gen',
     label: 'gen',
     mode: 'dark',
     origin: { kind: 'original' },
     semantic: { blue: '#7ebae4', purple: '#b3a0e8', orange: '#e8b174', green: '#86c9a0', red: '#e08585' },
     tokens: {
-      white: '#f2f5fa',
-      gray1: '#d7dde7',
-      gray2: '#b4bccb',
-      gray3: '#8892a6',
-      gray4: '#5b6478',
-      gray5: '#333947',
-      gray6: '#22262f',
-      gray7: '#191c23',
-      black: '#14161c',
-      accentLow: '#173a36',
-      accent: '#5fbfae',
-      accentHigh: '#a9e0d6',
+      white: '#ffffff',
+      gray1: '#e5e9f0',
+      gray2: '#c3cad6',
+      gray3: '#98a2b3',
+      gray4: '#5d687b',
+      gray5: '#232b39',
+      gray6: '#151b26',
+      gray7: '#151b26',
+      black: '#11161f',
+      accentLow: '#12302c',
+      accent: '#3cbea8',
+      accentHigh: '#74dcc8',
+    },
+  },
+  {
+    // The light twin of `gen`: den's light ramp with the same teal hue, darkened
+    // until it clears 4.5:1 on white and on the gray-6 and gray-7 surfaces. The
+    // semantic hues are gen's, darkened for the same reason.
+    id: 'gen-light',
+    label: 'gen light',
+    mode: 'light',
+    origin: { kind: 'original' },
+    semantic: { blue: '#226ba0', purple: '#5e3db8', orange: '#a0590d', green: '#227743', red: '#ae2929' },
+    tokens: {
+      white: '#111827',
+      gray1: '#1b2230',
+      gray2: '#2d3545',
+      gray3: '#5a6475',
+      gray4: '#8d96a6',
+      gray5: '#e1e5ec',
+      gray6: '#f3f5f8',
+      gray7: '#f7f8fb',
+      black: '#ffffff',
+      accentLow: '#e7f8f5',
+      accent: '#0c7968',
+      accentHigh: '#086357',
     },
   },
   {
@@ -199,13 +225,12 @@ export const palettes = [
 /**
  * Palette applied when the reader has expressed no preference.
  *
- * The dark default is the project's own palette — it is the one a first-time
- * reader sees. There is no original light palette, so light falls to an
- * upstream one.
+ * Both defaults are the project's own palettes, the ones a first-time reader
+ * sees: `gen` for a dark system preference, `gen-light` for a light one.
  */
 export const defaults = {
   dark: 'gen',
-  light: 'catppuccin-latte',
+  light: 'gen-light',
 };
 
 /** `localStorage` key holding the reader's chosen palette id. */
