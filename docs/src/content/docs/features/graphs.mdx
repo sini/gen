@@ -29,10 +29,10 @@ let
   fleet = scope.eval { parseParent = _: null; } {
     children = _: _: { };
     imports = _: _: [ ];
-    marks = _: _: [ ];
+    marks = _: _: [ ];  # No boundary marks restrict which edges this example can follow.
     edges-contains = _: targets "contains";
     edges-connects = _: targets "connects";
-  } (scope.mkRoots { parentGraph = scope.overlays (map scope.vertex nodes); decls = { }; });
+  } (scope.mkRoots { parentGraph = scope.graph.nodes nodes; decls = { }; });
 in
 {
   machines = graph.leaves contains;
