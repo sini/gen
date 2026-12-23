@@ -1,0 +1,60 @@
+---
+// One homepage section: a small accent label, a heading, an optional lede,
+// then whatever the page puts inside. Markdown children keep their own styles.
+interface Props {
+	kicker?: string;
+	title: string;
+	id?: string;
+	first?: boolean;
+}
+const { kicker, title, id, first = false } = Astro.props;
+---
+
+<section class:list={['gen-sec', { first }]} id={id}>
+	<header class="not-content sechead">
+		{kicker && <span class="kicker">{kicker}</span>}
+		<h2 set:html={title} />
+		{Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
+	</header>
+	<slot />
+</section>
+
+<style>
+	.gen-sec {
+		padding-block: clamp(2.5rem, 6vw, 4.5rem);
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	.gen-sec.first {
+		padding-top: 0.5rem;
+		border-top: 0;
+	}
+	.sechead {
+		display: grid;
+		gap: 0.5rem;
+		margin-bottom: 1.75rem;
+	}
+	.kicker {
+		display: block;
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--sl-color-text-accent);
+	}
+	h2 {
+		margin: 0;
+		font-size: clamp(1.375rem, 2.6vw, 1.75rem);
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		font-weight: 700;
+		color: var(--sl-color-white);
+		text-wrap: balance;
+	}
+	.lede {
+		color: var(--sl-color-gray-3);
+		max-width: 62ch;
+	}
+	.lede :global(p) {
+		margin: 0;
+	}
+</style>
