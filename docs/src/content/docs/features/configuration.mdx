@@ -33,9 +33,9 @@ $ nix eval --impure --json --file ssh-port.nix
   "config": { "ssh": { "allowUsers": ["dba", "deploy"], "port": 22022 } },
   "port": {
     "defs": [
+      { "file": "<default>", "priority": 1500 },
       { "file": "/modules/web-1.nix", "priority": 100 },
-      { "file": "/modules/hardening.nix", "priority": 1000 },
-      { "file": "<default>", "priority": 1500 }
+      { "file": "/modules/hardening.nix", "priority": 1000 }
     ],
     "priority": 100,
     "winners": [ { "file": "/modules/web-1.nix" } ]
