@@ -17,11 +17,6 @@
   --sl-text-h2: clamp(1.5rem, 3vw, 2rem);
   --sl-text-h3: clamp(1.2rem, 2.2vw, 1.5rem);
   --sl-line-height-headings: 1.15;
-
-  /* Starlight points this at gray-5, which reads as a filled block in running
-     prose. gray-6 sits at the hairline level, so the chip reads as a bordered
-     inline span rather than a highlight. */
-  --sl-color-bg-inline-code: var(--sl-color-gray-6);
 }
 
 /* ── Headings ─────────────────────────────────────────────────────────── */
