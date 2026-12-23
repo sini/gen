@@ -74,8 +74,16 @@ options.forEach(function(o,i){
 });
 document.addEventListener("keydown",function(e){
   if((e.key==="t"||e.key==="/")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(e.repeat)return;
     var el=document.activeElement,t=el&&el.tagName;
     if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT"||(el&&el.isContentEditable))return;
+    if(e.key==="/"){
+      if(overlay.open||document.body.hasAttribute("data-search-modal-open"))return;
+      var btn=document.querySelector("site-search button[data-open-modal]");
+      if(btn&&!btn.disabled){e.preventDefault();btn.click()}
+      return;
+    }
+    if(document.body.hasAttribute("data-search-modal-open"))return;
     e.preventDefault();toggle();return;
   }
   if(!overlay.open)return;
