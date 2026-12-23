@@ -49,21 +49,20 @@ export default defineConfig({
 	},
 	// Weights must cover every weight the stylesheets actually request. Without
 	// them only 400 is fetched and the browser synthesises the rest by thickening
-	// the 400 glyphs, which reads as blur — most visibly on the sidebar, which
-	// renders Victor Mono at 600.
+	// the 400 glyphs, which reads as blur, most visibly in the sidebar.
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: "Victor Mono",
-			cssVariable: "--font-victor-mono",
-			weights: [400, 600, 700],
-			styles: ["normal", "italic"],
+			name: "Inter",
+			cssVariable: "--font-inter",
+			weights: [400, 500, 600, 700, 800],
+			styles: ["normal"],
 		},
 		{
 			provider: fontProviders.google(),
 			name: "JetBrains Mono",
 			cssVariable: "--font-jetbrains-mono",
-			weights: [400, 600],
+			weights: [400, 500, 600],
 			styles: ["normal", "italic"],
 		},
 	],
