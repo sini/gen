@@ -92,7 +92,7 @@ aspect with key `hardware/cpu/intel`. Two aspects share a key only when they sit
 | `parentOf` | each aspect's enclosing aspect, `null` for a top-level one |
 | `includesOf` | the includes that resolve to aspects in this set, and an edge to each anonymous declaration's node |
 | `foreignIncludesOf` | `keyRef` references to aspects in another flake, left for federation to resolve |
-| `unresolvedIncludesOf` | positions in `includes` holding inline content that is no node: content past the depth budget, a guard record, a function, a deferred member |
+| `unresolvedIncludesOf` | positions in `includes` holding inline content that is no node: content past the depth budget, a guard record, a module function, a deferred member |
 | `nodeData` | each aspect's value |
 
 A name in `includes` that matches no aspect fails with an error naming the aspect and the position:
@@ -103,18 +103,27 @@ gen-aspects.includes (aspect 'webserver', include position 0): reference 'sshd' 
 
 ### Includes and delivery
 
-`includes` states edges between aspects. A consumer that wants a host to receive the content of
-every included aspect computes the include closure, as `webserverNeeds` does above.
-[Delivery](/features/delivery/) shows the full route from aspects to a built host.
+`includes` states edges between aspects, and delivery follows them: `project` gives a node the
+content of the aspects it lists and of everything they include. A consumer that
+needs the closure itself, to answer a question rather than to build, computes it as
+`webserverNeeds` does above. [Delivery](/features/delivery/) shows the full route from aspects to a
+built host.
 
 ### Guards
 
-A guard includes content only in contexts that satisfy a predicate. gen-aspects has two forms. A
-function aspect such as `{ host, ... }: { nixos = ...; }` stays unevaluated until a host is known.
-A guard record built from the `mkGuardVocab` vocabulary is plain data: its condition and its body are
-terms of gen-algebra's first-order algebra, checked against the declared names, `applyGuard`
-evaluates it, and `guardKey` gives it an identity minted over the two, so two identical guards count
-as one.
+A guard includes content only in contexts that satisfy a predicate. It is written as a guard
+record, such as `guard (pred.has "host") { … }`, built from the `mkGuardVocab` vocabulary. A guard
+record is plain data: its condition and its body are terms of gen-algebra's first-order algebra,
+checked against the declared names, and `applyGuard` evaluates it. `guardKey` identifies the
+guard's condition and body, leaving out class content such as `nixos`. A guard declared in the
+aspect tree is identified by its path, like any aspect, so two guards at two paths are two aspects.
+Declare a guard as an aspect and include it by name. `project` delivers it through its instances,
+which you pass to `project`; without them it refuses by name.
+
+A context closure such as `{ host, ... }: { nixos = ...; }` is not a guard. gen-aspects tells it
+apart from a module function by its arguments and refuses it by name. A framework that accepts
+closures lowers them through [gen-rules](/reference/libraries/) before they reach gen-aspects;
+otherwise, write the aspect as a guard record.
 
 ### Federation
 
