@@ -1,0 +1,121 @@
+---
+// Only the homepage sets `hero`, so this replaces Starlight's hero with the
+// homepage one. Layout adapted from den's docs site (MIT).
+import Arrow from './Arrow.astro';
+import HeroGraph from './HeroGraph.astro';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+---
+
+<div class="gen-hero not-content">
+	<h1 id="_top" data-page-title set:html={title} />
+	{tagline && <p class="lede" set:html={tagline} />}
+	<div class="gen-actions">
+		{
+			actions.map(({ link: href, text, variant }, i) => (
+				<a
+					class:list={[
+						'gen-btn',
+						i === 0 && variant !== 'minimal' && variant !== 'secondary' ? 'primary' : 'quiet',
+					]}
+					{href}
+				>
+					{text}
+					<Arrow />
+				</a>
+			))
+		}
+	</div>
+	<HeroGraph hero />
+</div>
+
+<style>
+	/* The graph sits beside the title and tagline together and is centred on
+	   them, so a short title doesn't leave a gap the height of the graph. */
+	.gen-hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: clamp(1rem, 4vw, 3rem);
+		row-gap: 1.375rem;
+		padding-block: clamp(2rem, 5vw, 4.5rem) clamp(1.5rem, 3vw, 2.5rem);
+	}
+	h1 {
+		grid-column: 1;
+		align-self: center;
+		margin: 0;
+		min-width: 0;
+		max-width: 20ch;
+		font-size: clamp(2rem, 5.2vw, 3.5rem);
+		line-height: 1.04;
+		letter-spacing: -0.035em;
+		font-weight: 800;
+		color: var(--gen-fg);
+		text-wrap: balance;
+	}
+	h1 :global(em) {
+		font-style: normal;
+		color: var(--gen-accent);
+	}
+	.lede {
+		grid-column: 1;
+		margin: 0;
+		max-width: 60ch;
+		font-size: clamp(1rem, 1.7vw, 1.125rem);
+		line-height: 1.6;
+		color: var(--gen-muted);
+	}
+	.gen-actions {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.625rem;
+		align-items: center;
+	}
+	.gen-hero :global(.hero-graph) {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+		width: clamp(240px, 30vw, 400px);
+		margin: 0;
+	}
+	/* Narrow screens: the graph is too wide to sit beside the title, so it
+	   takes its own row under the actions. */
+	@media (max-width: 50rem) {
+		.gen-hero {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.gen-hero :global(.hero-graph) {
+			grid-column: 1;
+			grid-row: auto;
+			justify-self: center;
+			width: min(100%, 24rem);
+		}
+	}
+	.gen-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font: 600 0.9rem/1 var(--__sl-font);
+		padding: 0.7rem 1rem;
+		border-radius: 0.55rem;
+		border: 1px solid var(--gen-line);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.gen-btn.primary {
+		background: var(--gen-btn-bg);
+		color: var(--gen-btn-fg);
+		border-color: var(--gen-btn-bg);
+	}
+	/* A secondary action: text and arrow, no box. */
+	.gen-btn.quiet {
+		background: none;
+		border-color: transparent;
+		color: var(--gen-fg);
+		padding-inline: 0.5rem;
+	}
+	.gen-btn.quiet:hover {
+		color: var(--gen-accent);
+	}
+</style>
