@@ -32,7 +32,7 @@ import LinkRow from '../../components/home/LinkRow.astro';
     Den, the Nix configuration framework, already runs on four of gen's libraries.
   </Tile>
   <Tile title="Typed libraries with real errors" href="/features/configuration/" tinted>
-    Options that explain a type mistake, merge by priority, and record which definition set each value.
+    Options that explain a type mistake, merge by priority, and record which definitions set each value.
   </Tile>
   <Tile title="A fleet as one graph" href="/features/graphs/" tinted>
     Machines, users and services as nodes. Ask what runs where and what depends on what, at any scale.
@@ -45,7 +45,7 @@ import LinkRow from '../../components/home/LinkRow.astro';
 
 <Section kicker="What gen provides" title="The whole stack, top to bottom">
 <Fragment slot="lede">
-Twenty-three libraries in five layers. Each layer builds on the ones beneath it, and each library is its own flake.
+Twenty-three libraries in five layers. Each library builds on peers in its layer or on the layers below, and each is its own flake.
 </Fragment>
 <Stack />
 </Section>
@@ -221,10 +221,10 @@ gen has had attention almost every day since May 2026: more than 9,000 commits a
 </Fragment>
 <Tiles cols={3}>
   <Tile title="Built on settled results" href="/reference/reading-list/" more="The reading list">
-    Settings resolve over a scope graph, rules are Datalog under the well-founded semantics, and rebuilds are demand-driven with early cutoff. A cycle through negation comes out as an explicit undefined, never a guess.
+    Scope graphs resolve names, rules are Datalog under the well-founded semantics, and values are computed on demand, with early cutoff on rebuilds. An unresolved cycle through negation yields an explicit undefined, never a guess.
   </Tile>
   <Tile title="Promises you can check" href="/trust/" more="Trust">
-    No gen library uses nixpkgs.lib, and a purity test in each library's suite fails the moment one does. Every suite runs on each push to main under upstream Nix, Determinate Nix and Lix.
+    No gen library depends on nixpkgs.lib, and each library tests its own source for uses of it. Every suite runs on each push to main under upstream Nix, Determinate Nix and Lix.
   </Tile>
   <Tile title="Built with gen" href="/guides/den-on-gen/" more="Den on gen">
     Den, the Nix configuration framework, is moving onto gen. It uses four of gen's libraries today.

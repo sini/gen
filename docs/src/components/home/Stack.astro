@@ -1,53 +1,55 @@
 ---
 import Arrow from './Arrow.astro';
-// gen's libraries grouped by role, top layer first. Each line paraphrases the
-// library's row on /reference/libraries/; keep the two in step.
+// gen's libraries, top layer first. Every library depends only on peers in its
+// own layer or on layers below (checked against each flake's inputs); keep it
+// so when a library gains an input. Each line paraphrases the library's row on
+// /reference/libraries/.
 const layers = [
 	{
 		name: 'Framework',
-		line: 'Describe everything you run as aspects, deliver each to its destination, and ask the graph why.',
+		line: 'Describe your systems as aspects, deliver their configuration to each destination, and ask why any edge exists.',
 		href: '/features/aspects/',
 		libs: [
 			['aspects', 'aspects, key categories, guards and graph facts'],
 			['delivery', "each node's content, projected and realised through terminals"],
 			['link', 'aspect graphs federated from several flakes'],
 			['inspect', 'queries, explanations and diagrams over a built graph'],
-		],
-	},
-	{
-		name: 'Logic',
-		line: 'Rules that add relationships, solved together, with negation that stays honest.',
-		href: '/features/rules/',
-		libs: [
-			['program', 'logic programs from rule declarations, and their models'],
-			['dispatch', 'rules applied step by step as typed actions'],
 			['rules', 'closures lowered to first-order nodes and rules'],
 		],
 	},
 	{
-		name: 'Graphs and evaluation',
-		line: 'Your data as a graph: query it, combine it, compute it on demand and rebuild only what changed.',
+		name: 'Logic',
+		line: 'Rules that add relationships, solved together under the well-founded semantics.',
+		href: '/features/rules/',
+		libs: [
+			['program', 'logic programs from rule declarations, and their models'],
+			['dispatch', 'rules applied in order, as tagged actions'],
+		],
+	},
+	{
+		name: 'Selection and composition',
+		line: 'Pick nodes out, combine graphs, move content along edges and assemble one node set from many.',
 		href: '/features/graphs/',
 		libs: [
-			['scope', 'node trees, attributes computed on demand, path queries'],
-			['graph', 'reachability, ordering and cycles over your own data'],
 			['select', 'selectors by kind, attribute and position'],
 			['product', 'graph products, such as hosts × users'],
 			['view', 'views that move content along edges'],
-			['memo', 'incremental rebuild with early cutoff'],
-			['class', 'one computed core shared by nodes of the same shape'],
+			['class', 'a common core shared across a group of nodes'],
 			['assemble', 'one node set from many contributions'],
 		],
 	},
 	{
-		name: 'Modules and data',
-		line: 'A full module system and a dataclass library, with priorities, provenance and readable errors.',
+		name: 'Modules, data and evaluation',
+		line: 'A full module system and a dataclass library, graph queries, values computed on demand, and earlier work reused after an edit.',
 		href: '/features/configuration/',
 		libs: [
 			['merge', 'the module system: priorities, submodules, provenance'],
 			['schema', 'kinds with typed options, and registries of them'],
 			['settings', 'settings resolved against ordered override layers'],
 			['bind', 'argument injection, and the terminals content goes to'],
+			['graph', 'reachability, ordering and cycles over your own data'],
+			['scope', 'node trees, attributes computed on demand, path queries'],
+			['memo', 'reuse of earlier work, with early cutoff'],
 		],
 	},
 	{
@@ -58,7 +60,7 @@ const layers = [
 			['prelude', 'the shared utility functions'],
 			['types', 'type checkers that each give a readable error'],
 			['algebra', 'layered records, comparable functions, either'],
-			['identity', 'the content-derived identity every node gets'],
+			['identity', 'content-derived identities for typed instances'],
 		],
 	},
 ];
