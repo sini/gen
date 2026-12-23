@@ -29,3 +29,23 @@
   outline: 2px solid var(--sl-color-accent);
   outline-offset: 2px;
 }
+
+/* ── Badges ───────────────────────────────────────────────────────────── */
+
+/* An accent pill for every badge, instead of Starlight's solid blocks. */
+.sl-badge {
+  --sl-color-bg-badge: var(--sl-color-accent-low);
+  --sl-color-border-badge: color-mix(in srgb, var(--sl-color-accent-high) 35%, transparent);
+  --sl-color-text-badge: var(--sl-color-accent-high);
+  font-family: var(--__sl-font);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+}
+
+.sidebar-content .sl-badge {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  padding: 0.125rem 0.55rem;
+  vertical-align: 0.05em;
+}
