@@ -23,6 +23,25 @@ const codeImportPlugin = /** @type {import('@astrojs/markdown-remark').RemarkPlu
 	/** @type {unknown} */ (codeImport)
 );
 
+// Code panels stay dark in both page modes, as on den's site. The light theme
+// differs only in its type, so Expressive Code picks it on light palettes and
+// the panel colours below still come from custom.css.
+const codeThemes = /** @type {const} */ (['dark', 'light']).map((type) => ({
+	name: `gen-${type}`,
+	type,
+	colors: {
+		'editor.background': type === 'dark' ? '#080b11' : '#0e1420',
+		'editor.foreground': '#d6dce8',
+	},
+	settings: [
+		{ scope: ['keyword', 'storage', 'constant'], settings: { foreground: '#8fb0ff' } },
+		{ scope: ['variable', 'entity.name.function'], settings: { foreground: '#7dd3c0' } },
+		{ scope: ['string'], settings: { foreground: '#a6d189' } },
+		{ scope: ['comment'], settings: { foreground: '#747e92', fontStyle: 'italic' } },
+		{ scope: ['punctuation'], settings: { foreground: '#9aa4b6' } },
+	],
+}));
+
 // https://astro.build/config
 export default defineConfig({
 	// Served from an apex domain, so no `base` path. This is what canonical URLs,
@@ -96,7 +115,15 @@ export default defineConfig({
 		starlight({
 			title: 'gen',
 			expressiveCode: {
+				themes: codeThemes,
 				plugins: [wholeTokenTextMarkers()],
+				styleOverrides: {
+					frames: {
+						// The light code theme would draw the dots dark on the dark title bar.
+						terminalTitlebarDotsForeground: '#d6dce8',
+						terminalTitlebarDotsOpacity: '0.4',
+					},
+				},
 			},
 			// A broken cross-reference is the failure this site is most exposed to:
 			// it renders as ordinary text, so nothing about the page says the link
