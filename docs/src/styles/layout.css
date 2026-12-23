@@ -1,5 +1,5 @@
 /*
- * Typographic and surface layer.
+ * Reading styles for docs pages: type, sidebar, callouts and content blocks.
  *
  * Every colour here resolves through `--sl-color-*`, so the whole layer follows
  * whichever palette is active. Nothing in this file may hardcode a hex value.
@@ -13,36 +13,38 @@
      the heading font-size, and their end-of-line padding and negative margin
      are both `em`-relative to it; sizing the heading element directly desyncs
      those two `em` bases and the icon overlaps the text. */
-  --sl-text-h1: clamp(2rem, 4.5vw, 3rem);
-  --sl-text-h2: clamp(1.5rem, 3vw, 2rem);
-  --sl-text-h3: clamp(1.2rem, 2.2vw, 1.5rem);
-  --sl-line-height-headings: 1.15;
+  --sl-text-h1: clamp(2rem, 4.5vw, 2.75rem);
+  --sl-text-h2: clamp(1.5rem, 3vw, 1.875rem);
+  --sl-text-h3: clamp(1.2rem, 2.2vw, 1.375rem);
+  --sl-line-height-headings: 1.2;
 }
 
 /* ── Headings ─────────────────────────────────────────────────────────── */
 
-.sl-markdown-content :is(h1, h2, h3, h4),
-.hero h1 {
-  font-weight: 400;
+h1#_top,
+.sl-markdown-content :is(h1, h2, h3, h4):not(:where(.not-content *)) {
+  font-weight: 700;
+  color: var(--sl-color-white);
 }
 
-.sl-markdown-content h1,
-.hero h1 {
+h1#_top,
+.sl-markdown-content h1:not(:where(.not-content *)) {
   letter-spacing: -0.03em;
 }
 
-.sl-markdown-content h2 {
+.sl-markdown-content h2:not(:where(.not-content *)) {
   letter-spacing: -0.02em;
 }
 
-.sl-markdown-content h3 {
+.sl-markdown-content :is(h3, h4):not(:where(.not-content *)) {
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 /* Section breathing room. Applied to the anchor wrapper as well as the bare
    heading: when a heading is wrapped it is `display: inline`, so margin set on
    the element itself does nothing. Kept in `em` so it tracks the heading size. */
-.sl-markdown-content :is(h2, .sl-heading-wrapper.level-h2) {
+.sl-markdown-content :is(h2, .sl-heading-wrapper.level-h2):not(:where(.not-content *)) {
   margin-top: 2em;
 }
 
@@ -62,17 +64,225 @@
   color: var(--sl-color-gray-1);
 }
 
-/* ── Surfaces ─────────────────────────────────────────────────────────── */
+/* Anchor links appear on hover, so headings read as plain text. */
+.sl-markdown-content .sl-anchor-link {
+  color: var(--sl-color-accent-high);
+  opacity: 0;
+}
 
-/* Inline code is the densest repeated element in these pages, so its border
-   carries only a trace of accent — enough to warm it against the surrounding
-   greys without turning every identifier into a highlight. */
+.sl-markdown-content .sl-heading-wrapper:hover .sl-anchor-link,
+.sl-markdown-content .sl-anchor-link:focus-visible {
+  opacity: 1;
+}
+
+/* ── Top navigation and sidebar ───────────────────────────────────────── */
+
+.top-navigation a {
+  color: var(--sl-color-gray-3);
+}
+
+.top-navigation a:hover,
+.top-navigation a[aria-current] {
+  color: var(--sl-color-white);
+  text-decoration: none;
+}
+
+.top-navigation a[aria-current] {
+  color: var(--sl-color-text-accent);
+}
+
+#starlight__sidebar .large {
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+
+#starlight__sidebar a {
+  color: var(--sl-color-gray-3);
+}
+
+#starlight__sidebar a:hover {
+  color: var(--sl-color-white);
+}
+
+/* The current page is marked with accent text and a side rule, not a fill. */
+#starlight__sidebar a[aria-current='page'],
+#starlight__sidebar a[aria-current='page']:hover,
+#starlight__sidebar a[aria-current='page']:focus {
+  background: transparent;
+  color: var(--sl-color-text-accent);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--sl-color-text-accent);
+  border-radius: 0;
+}
+
+/* Table of contents: mark position the same way. */
+.right-sidebar-panel a[aria-current='true'] {
+  color: var(--sl-color-text-accent);
+  box-shadow: inset 2px 0 0 var(--sl-color-text-accent);
+}
+
+/* ── Callouts ─────────────────────────────────────────────────────────── */
+
+/* A neutral panel with a coloured edge and title, rather than a coloured fill. */
+.starlight-aside {
+  background-color: var(--sl-color-gray-7);
+  border: 1px solid var(--sl-color-gray-5);
+  border-inline-start-width: 0.25rem;
+  border-inline-start-color: var(--sl-color-asides-border);
+  border-radius: 0.6rem;
+  color: var(--sl-color-gray-2);
+}
+
+.starlight-aside--note {
+  --sl-color-asides-text-accent: var(--sl-color-accent-high);
+  --sl-color-asides-border: var(--sl-color-accent-high);
+}
+
+/* ── Content blocks ───────────────────────────────────────────────────── */
+
 .sl-markdown-content code:not(:where(.not-content *)) {
-  border: 1px solid color-mix(in srgb, var(--sl-color-accent) 22%, var(--sl-color-hairline));
-  border-radius: 2px;
-  padding: 0.1em 0.3em;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.3rem;
+  padding: 0.1em 0.35em;
   font-size: 0.875em;
 }
+
+.sl-markdown-content .card,
+.sl-markdown-content .sl-link-card {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  background: var(--sl-color-gray-7);
+}
+
+.sl-markdown-content .sl-link-card:hover {
+  border-color: var(--sl-color-accent-high);
+}
+
+/* Card titles wrap to three lines at the inherited heading size. */
+.sl-markdown-content .card .title {
+  font-size: var(--sl-text-lg);
+  line-height: 1.25;
+  color: var(--sl-color-white);
+}
+
+/* Numbered steps: the bullet is the eye's anchor when following a tutorial. */
+.sl-markdown-content .sl-steps > li::before {
+  color: var(--sl-color-accent-high);
+  background-color: var(--sl-color-accent-low);
+  box-shadow: none;
+}
+
+.sl-markdown-content .sl-steps > li::after {
+  background-color: var(--sl-color-gray-5);
+}
+
+/* Tabs move onto a second row when they run out of room, so on a phone none
+   of them hide off the edge of a strip that doesn't look scrollable. */
+.sl-markdown-content starlight-tabs [role='tablist'] {
+  flex-wrap: wrap;
+}
+
+.sl-markdown-content starlight-tabs [role='tab'] {
+  white-space: nowrap;
+  padding-inline: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .sl-markdown-content starlight-tabs [role='tab'] {
+    padding-inline: 0.75rem;
+  }
+}
+
+/* The copy button normally sits over the first lines of code, where it hides
+   text on phones. A block with a title bar gets the button in the bar instead.
+   --button-spacing is the bar's height there. */
+.expressive-code :is(.frame.has-title, .frame.is-terminal) .copy {
+  inset-block-start: calc(var(--ec-brdWd) + (var(--button-spacing) - 1.75rem) / 2);
+}
+
+.expressive-code :is(.frame.has-title, .frame.is-terminal) .copy button {
+  width: 1.75rem;
+  height: 1.75rem;
+  background: transparent;
+}
+
+.expressive-code :is(.frame.has-title, .frame.is-terminal) .copy button::after {
+  margin: 0.3rem;
+}
+
+/* Without a title bar, the button stays over the first two lines. Give them
+   room at the end, so a long line can scroll clear of it. */
+.expressive-code .frame:not(.has-title, .is-terminal):has(.copy) .ec-line:nth-child(-n + 2) .code::after {
+  content: '';
+  display: inline-block;
+  width: 2.75rem;
+}
+
+.sl-markdown-content :is(ul, ol):not(:where(.not-content *, .sl-steps)) > li::marker {
+  color: var(--sl-color-gray-4);
+}
+
+.sl-markdown-content hr:not(:where(.not-content *)) {
+  border: 0;
+  height: 1px;
+  background: var(--sl-color-gray-5);
+}
+
+/* Blocks of reasoning are quoted throughout these pages; here a blockquote is
+   usually the evidence, so it reads as a panel rather than an aside. */
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+  border-inline-start: 0.25rem solid var(--sl-color-gray-5);
+  background: var(--sl-color-gray-7);
+  color: var(--sl-color-gray-1);
+  padding: 0.75rem 1rem;
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+
+/* Dense reference tables: let them breathe and keep the header legible when a
+   long row wraps. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  font-size: 0.9em;
+}
+
+.sl-markdown-content :is(td, th):not(:where(.not-content *)) {
+  padding: 0.5em 0.75em;
+  border-color: var(--sl-color-gray-5);
+}
+
+.sl-markdown-content th:not(:where(.not-content *)) {
+  color: var(--sl-color-white);
+  font-weight: 600;
+  border-block-end: 1px solid var(--sl-color-gray-4);
+}
+
+.sl-markdown-content kbd:not(:where(.not-content *)) {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.25rem;
+  background: var(--sl-color-gray-7);
+}
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--sl-color-accent) 28%, transparent);
+}
+
+/* ── Long-form reading ────────────────────────────────────────────────── */
+
+/* The paper readings run to several thousand words of dense technical prose.
+   They consistently open a paragraph with a bold lead-in naming what it is
+   about, so promoting that to a visible entry point gives the page a scannable
+   structure it would otherwise lack — without touching the prose itself. */
+.sl-markdown-content p > strong:first-child {
+  color: var(--sl-color-white);
+  font-weight: 600;
+}
+
+/* ── Code ─────────────────────────────────────────────────────────────── */
 
 .sl-markdown-content pre {
   border: 1px solid var(--sl-color-hairline-light);
@@ -96,47 +306,6 @@
   border-color: var(--sl-color-hairline-light) !important;
 }
 
-.sl-markdown-content .card {
-  border-color: var(--sl-color-hairline-light);
-  border-radius: 4px;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--sl-color-accent) 5%, transparent),
-      transparent 60%
-    ),
-    var(--sl-color-bg);
-}
-
-/* Card titles wrap to three lines at the inherited heading size. */
-.sl-markdown-content .card .title {
-  font-size: var(--sl-text-lg);
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  color: var(--sl-color-white);
-}
-
-/* ── Sidebar ──────────────────────────────────────────────────────────── */
-
-/* Starlight fills the current entry solid. A tint plus a leading accent rule
-   marks position without dominating the column. */
-#starlight__sidebar a[aria-current='page'],
-#starlight__sidebar a[aria-current='page']:hover {
-  background: color-mix(in srgb, var(--sl-color-accent) 10%, transparent);
-  color: var(--sl-color-accent-high);
-  box-shadow: inset 2px 0 0 var(--sl-color-accent);
-}
-
-/* ── Accent usage ─────────────────────────────────────────────────────── */
-
-/* Places that were uniformly grey and read as chrome rather than content.
-   All of these resolve through --sl-color-accent, so they follow the palette;
-   kept to tints and 2px rules so the accent stays a highlight, not a fill. */
-
-::selection {
-  background: color-mix(in srgb, var(--sl-color-accent) 28%, transparent);
-}
-
 /*
  * Expressive Code text markers. These are authored deliberately in the code
  * fence meta (`\`\`\`console "_nixos"` wraps that text in <mark>), but Expressive
@@ -157,93 +326,4 @@
   --ec-tm-insBrdCol: color-mix(in srgb, var(--sl-color-green) 50%, transparent);
   --ec-tm-delBg: color-mix(in srgb, var(--sl-color-red) 16%, transparent);
   --ec-tm-delBrdCol: color-mix(in srgb, var(--sl-color-red) 50%, transparent);
-}
-
-
-/* Numbered steps: the bullet is the eye's anchor when following a tutorial. */
-.sl-markdown-content .sl-steps > li::before {
-  color: var(--sl-color-accent-high);
-  background-color: color-mix(in srgb, var(--sl-color-accent) 16%, var(--sl-color-bg));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-color-accent) 45%, transparent);
-}
-
-.sl-markdown-content .sl-steps > li::after {
-  background-color: color-mix(in srgb, var(--sl-color-accent) 22%, var(--sl-color-hairline));
-}
-
-/* List markers, kept well below text contrast so they punctuate rather than compete. */
-.sl-markdown-content :is(ul, ol):not(:where(.not-content *, .sl-steps)) > li::marker {
-  color: color-mix(in srgb, var(--sl-color-accent) 70%, transparent);
-}
-
-.sl-markdown-content hr:not(:where(.not-content *)) {
-  border: 0;
-  height: 1px;
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--sl-color-accent) 55%, transparent),
-    var(--sl-color-hairline) 55%,
-    transparent
-  );
-}
-
-/* Table of contents: mark position the same way the sidebar does. */
-.right-sidebar-panel a[aria-current='true'] {
-  color: var(--sl-color-accent-high);
-  box-shadow: inset 2px 0 0 var(--sl-color-accent);
-}
-
-.sl-markdown-content blockquote:not(:where(.not-content *)) {
-  border-inline-start-color: var(--sl-color-accent);
-  color: var(--sl-color-gray-1);
-}
-
-.sl-markdown-content th:not(:where(.not-content *)) {
-  color: var(--sl-color-white);
-  border-block-end: 2px solid color-mix(in srgb, var(--sl-color-accent) 55%, transparent);
-}
-
-.sl-markdown-content kbd:not(:where(.not-content *)) {
-  border: 1px solid color-mix(in srgb, var(--sl-color-accent) 40%, transparent);
-  background: color-mix(in srgb, var(--sl-color-accent) 8%, var(--sl-color-bg-inline-code));
-}
-
-.sl-markdown-content .sl-anchor-link {
-  color: var(--sl-color-accent);
-}
-
-/* ── Links ────────────────────────────────────────────────────────────── */
-
-.sl-markdown-content a:not(:where(.not-content *)) {
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-}
-
-/* ── Long-form reading ────────────────────────────────────────────────── */
-
-/* The paper readings run to several thousand words of dense technical prose.
-   They consistently open a paragraph with a bold lead-in naming what it is
-   about, so promoting that to a visible entry point gives the page a scannable
-   structure it would otherwise lack — without touching the prose itself. */
-.sl-markdown-content p > strong:first-child {
-  color: var(--sl-color-white);
-  font-weight: 600;
-}
-
-/* Blocks of reasoning are quoted throughout these pages. Starlight's default
-   blockquote reads as an aside; here it is usually the evidence. */
-.sl-markdown-content blockquote:not(:where(.not-content *)) {
-  background: color-mix(in srgb, var(--sl-color-accent) 4%, transparent);
-  padding: 0.75rem 1rem;
-  border-radius: 0 4px 4px 0;
-}
-
-/* Dense reference tables: let them breathe and keep the header legible when a
-   long row wraps. */
-.sl-markdown-content table:not(:where(.not-content *)) {
-  font-size: 0.9em;
-}
-
-.sl-markdown-content :is(td, th):not(:where(.not-content *)) {
-  padding: 0.4em 0.7em;
 }
