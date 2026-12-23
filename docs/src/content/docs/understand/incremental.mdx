@@ -1,6 +1,6 @@
 ---
 title: Rebuilding Only What Changed
-description: After an edit, gen reuses every result the edit cannot affect and returns exactly what a full run returns (incremental computation, as in build systems and self-adjusting computation).
+description: After an edit, gen reuses earlier results where it can, aiming for exactly what a full run returns (incremental computation, as in build systems and self-adjusting computation).
 ---
 
 A configuration sets the ssh port of a web server and the retention period of a database's
@@ -44,8 +44,14 @@ A **cold** run evaluates everything from scratch. A **warm** run starts from a p
 an edit. `override` appends the edit's modules to the originals, decides which options the edit
 can affect, merges those again, and carries every other value over unchanged.
 
-The result is always the value a cold run over the same modules gives. The example checks this
-directly: `warm.values` equals `cold.values`. Reuse changes only how much work is done.
+A warm run is meant to give exactly the values a cold run over the same modules gives, and the
+example checks this directly: `warm.values` equals `cold.values`.
+
+**Current limits.** Some edits can still leave an old value in a warm result, or stop with an error
+where a cold run succeeds. Known cases: a module written as a function imports a set whose content
+uses `config`; an edit makes such a module stop setting an option; an edit adds an option inside a
+submodule; an edit changes undeclared (freeform) keys. There may be others. Where the result must
+match exactly, composing the full module list is the reference.
 
 The trace says what happened. `mode` is `"warm"` when the previous result was used. `reused`
 lists the options carried over, and `remerged` lists the options merged again with the reason for

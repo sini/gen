@@ -93,7 +93,7 @@ Adapton stores edges in both directions: an ordered outgoing list for propagatio
 | `memo` (S5.1) | gen-scope's `_eval` memoisation |
 | Weak-table GC (S5.1-5.2) | No counterpart within a pure evaluation |
 | Inner and outer layers (S1, S3) | Node equations are inner and read only. `applyDelta`, `override` and `retract` are outer operations |
-| Soundness (Thm. 4.3) | gen-memo's contract: the incremental result is byte-identical to a cold run |
+| Soundness (Thm. 4.3) | gen-memo's contract: the incremental result is meant to be byte-identical to a cold run |
 
 The paper's lesson for gen is that demand-driven rebuilding is more general than eager cone recomputation. It comes from separating invalidation from revalidation and from checking value equality at each edge during the demand-ordered walk. gen-memo has the first separation. The second needs state across evaluations.
 

@@ -18,7 +18,7 @@ each one, so you can decide whether to build on it.
 | No library imports `nixpkgs.lib` | A source scan in every library's test suite |
 | gen's module system agrees with nixpkgs' `lib.evalModules` on the grammar they share | A differential test suite in gen-merge |
 | Every merged value records which file set it, and at what priority | gen-merge's test suite |
-| An incremental rebuild gives the same output as a full one | Byte-identity checks in gen-memo's suite and in the benchmark harness |
+| On the tested edits, an incremental rebuild gives the same output as a full one | Byte-identity checks in gen-memo's suite and in the benchmark harness |
 | A faster change cannot ship with a wrong result | Every benchmark checks byte-identical output before it compares cost |
 
 ## Three evaluators
@@ -57,8 +57,8 @@ provenance never forces the values it describes.
 
 ## Incremental rebuilds
 
-A warm run reuses results from an earlier run after an edit. gen-memo's suite requires the warm
-output to be byte-identical to a cold run of the same input, and the warm trace says whether
+A warm run reuses results from an earlier run after an edit. gen-memo's suite compares warm
+output with a cold run on small examples, after one edit, and the warm trace says whether
 anything was reused. [Benchmarks](/benchmarks/) shows how much work reuse saves.
 
 ## Running the checks yourself

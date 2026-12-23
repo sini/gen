@@ -50,18 +50,20 @@ flowchart LR
 3. Attributes on each node are computed when something reads them, and at most once.
 4. Delivery collects each node's content for each class and hands it to the terminal for that
    class.
-5. After an edit, gen reuses every result the edit did not affect. The output is always identical
-   to a full rebuild.
+5. After an edit, gen can reuse earlier results where it finds the edit does not affect them. A
+   full run is the reference; see the [current limits](/understand/incremental/).
 
 ## What you get
 
 **Identity pays for itself three times.** Every machine, user and feature gets an identity computed
-from its content, so two things with the same content always get the same identity.
+from its kind and its declared identity fields, so the same declaration always gets the same
+identity.
 
-- *Reuse.* After an edit, gen reuses every result the edit did not affect, and the output is
-  identical to a full rebuild. Re-evaluating six edits against earlier work costs a quarter of
-  evaluating each from scratch, and on a real set of three NixOS machines an edit to one skips two
-  thirds of the composition work for all three. [Benchmarks](/benchmarks/) has the figures.
+- *Reuse.* After an edit, gen can reuse earlier results where it finds the edit does not affect
+  them, with [current limits](/understand/incremental/). Re-evaluating six edits against earlier
+  work costs a quarter of evaluating each from scratch, and in the archived gen-rebuild benchmark,
+  on a real set of three NixOS machines, an edit to one skipped two thirds of the composition work
+  for all three. [Benchmarks](/benchmarks/) has the figures.
 - *Errors with a cause.* Every declared option records which file set it, at which priority, and
   which definitions it replaced. Reporting a failure against the node and feature that caused it
   builds on the same identity, and is on the [Roadmap](/roadmap/).

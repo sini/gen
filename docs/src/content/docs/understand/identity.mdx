@@ -89,9 +89,13 @@ relatum into a labelled edge, so the account appears in graph queries like any o
 
 ## What identity is for
 
-- **Reuse.** Equal definitions have equal identities, so an identity works as a cache key: a
-  result computed for one identity is valid wherever that identity appears, in this evaluation or
-  the next. See [Rebuilding Only What Changed](/understand/incremental/).
+- **Reuse and lookup.** An identity is computed from a kind's name and its declared identity
+  fields, so the same declaration gives the same identity each time. gen uses it to find a node, to
+  tell that two references mean the same one, and to report a conflict. It can also be part of a
+  cache key, together with a record of the inputs and dependencies a result used. It is not enough
+  on its own: two values with one identity can still differ in ways it does not cover, such as the
+  packages a string refers to. Identity guards against mistakes; it is not a cryptographic
+  guarantee. See [Rebuilding Only What Changed](/understand/incremental/).
 - **Error messages.** Nix's own errors point at a line of source code. An error from gen can
   also name the part of the configuration it concerns, such as the option that got a wrong value
   ([An Enhanced Module Type System](/understand/module-types/)) or the source of a bad argument

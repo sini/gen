@@ -5,7 +5,7 @@ description: Re-compose after an edit, reuse what did not change, read what was 
 
 A deployed module tree gets one edit: the monitoring retention changes from 7 to 30 days. gen
 re-composes from the previous result, reuses the option the edit did not touch, and reports what it
-did. The warm result equals a cold run.
+did. In this example the warm result equals a cold run.
 
 ```nix title="warm-edit.nix"
 let
@@ -44,8 +44,9 @@ $ nix eval --impure --json --file warm-edit.nix
 }
 ```
 
-`override` appends modules to the original composition. The result is the same value a cold
-composition of all the modules gives. Only the work differs: `ssh.port` was reused, and
+`override` appends modules to the original composition. Here the result is the same value a cold
+composition of all the modules gives; see the [current limits](/understand/incremental/). Only the
+work differs: `ssh.port` was reused, and
 `monitoring.retention` was merged again because the edit defined it.
 
 ## What you can do
@@ -77,7 +78,7 @@ A result reached through `override` carries `trace`. A first composition carries
 | `inert` | `true` when a warm pass had nothing to reuse, `null` when the evaluator does not say |
 
 A warm pass is allowed only when the edit changes `modules` alone. An edit that also changes
-`specialArgs` runs cold, with `mode = "cold"` and a `reason`. The value is the same either way.
+`specialArgs` runs cold, with `mode = "cold"` and a `reason`. A cold pass is always the reference.
 
 `override` has three merge rules. `modules` are appended to the originals. `specialArgs` and
 `engineArgs` are merged over the originals, with the edit winning per key. To retract a definition,

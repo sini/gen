@@ -56,7 +56,10 @@ no dependency on nixpkgs. Every definition has a priority, and a lower number wi
 definition has priority 100, `mkDefault` has 1000, and an option's `default` has 1500. So the
 server's `2222` beats the hardening module's `2200`, which beats the built-in `22`. List options
 merge instead: `allowUsers` combines the users from both files. `mkIf`, `mkForce`, `mkMerge` and
-submodules work as they do in NixOS.
+submodules are built to work as they do in NixOS, and are tested against nixpkgs. One known
+difference applies to any types: `mkForce` around a whole `config = mkMerge [ ... ]` whose parts set
+the same option. A few of gen's own types also differ in corner cases; gen-merge keeps the
+[list](https://github.com/sini/gen-merge#known-open-defects).
 
 **Compat mode.** The engine also accepts nixpkgs' own `lib.mkOption`, `lib.types` and
 `lib.mkDefault`, because nixpkgs option types use the same merge contract. An option declared with

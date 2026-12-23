@@ -586,7 +586,7 @@ without re-measuring in the lab.
 
 - **Claim:** the three dedup findings stay sound and un-eroded — (a) **Arm R** (gen-rebuild
   incremental rebuild): a localized single-host edit is byte-identical to a full rebuild
-  (`resultEqualsFullRebuild`) and skips **≥ 60%** of the fleet composition (measured 66.7%);
+  (`resultEqualsFullRebuild`) and skips **≥ 60%** of the fleet composition (measured 66.7%; gen-rebuild is archived, so the figure is historical);
   (b) **Arm C** (den s2 class-share): the composition digest *and* terminal drvPath stay
   byte-identical under s2 on all three hosts — a resolution-only optimization, recorded as a
   +4.6% overhead, never floored as a win; (c) **Task 7b** (realization-plane class-share): the

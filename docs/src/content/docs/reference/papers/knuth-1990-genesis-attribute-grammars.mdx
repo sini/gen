@@ -88,7 +88,7 @@ A framework built on gen expresses its configuration as a demand-driven attribut
 
 **Static cycle detection for scope graphs.** Knuth's circularity problem carries over to scope graphs: can a configuration be shown free of dependency cycles before evaluation? The exponential lower bound (Jazayeri et al. 1975) applies to arbitrary grammars, and the restricted structure of configuration graphs (bounded depth, regular topology from entity kinds) may admit polynomial checks. gen-schema's kind topology (`_topology`, `_roots`) gives the structural metadata such an analysis needs.
 
-**Incremental re-evaluation.** Knuth assumes evaluation from scratch. JastAdd added demand-driven evaluation, and the next step is re-evaluating only what a changed definition affects. gen-memo decides which keys must be recomputed after a change and reuses the rest, with a byte-identical result to a cold run.
+**Incremental re-evaluation.** Knuth assumes evaluation from scratch. JastAdd added demand-driven evaluation, and the next step is re-evaluating only what a changed definition affects. gen-memo decides which keys must be recomputed after a change and reuses the rest, with a result meant to be byte-identical to a cold run.
 
 **Composition of grammar fragments.** Knuth defines a grammar as one monolithic unit. Silver introduced modular composition of fragments. An algebra of fragment composition with proven conditions under which composition preserves non-circularity would give aspect composition a firmer basis.
 

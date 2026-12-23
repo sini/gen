@@ -137,9 +137,9 @@ genMerge.evalModuleTree { specialArgs = { inherit (inputs.nixpkgs) lib; }; } [
 # .config ⇒ { services.ssh = { banner = "authorised use only"; port = 2222; }; }
 ```
 
-The result is identical to `lib.evalModules` over the same modules. gen's benchmark corpus,
-run this way, produces byte-identical output. Leaf types such as `port` and `lines` add no
-merge work of their own, because gen-merge does the merging. A nixpkgs `submodule` type runs
+The result matches `lib.evalModules` over the same modules, apart from a
+[few known differences](/understand/module-types/). gen's benchmark corpus, run this way, produces
+byte-identical output. Leaf types such as `port` and `lines` add no merge work of their own, because gen-merge does the merging. A nixpkgs `submodule` type runs
 `lib.evalModules` for every instance, so it gives back the speed gen-merge gains on nested
 records. Use this mode to carry custom nixpkgs types through a port. See
 [Benchmarks](/benchmarks/) for the figures.

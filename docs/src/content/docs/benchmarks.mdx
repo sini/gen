@@ -40,8 +40,9 @@ fails if any workload grows faster than 5.5× for a 4× step, which catches quad
 
 Both produce byte-identical output to the full path. CI fails if either ratio rises above 0.30.
 
-On a real three-host NixOS fleet, an edit to one host skips 66.7% of the fleet's composition work
-and gives a result identical to a full rebuild. The measurement lives in
+An earlier rebuild library, gen-rebuild, now archived, skipped 66.7% of the composition work on a
+three-host NixOS fleet after an edit to one host, with a result identical to a full rebuild. This
+has not been measured again with the current library. The measurement lives in
 [hola](https://github.com/sini/hola) at `d643a8d`, a separate public repository, where a gate fails if the saving
 drops below 60%.
 
