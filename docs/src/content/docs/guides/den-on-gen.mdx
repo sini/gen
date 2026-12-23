@@ -14,25 +14,36 @@ itself has no hosts, users or homes. Those are den's names for kinds it declares
 
 ## What den uses today
 
-den declares its entity kinds through gen-schema. `den.schema` is a gen-schema option, so
-`den.schema.host` and `den.schema.user` are gen kinds, and gen-schema merges them with
-gen-merge. den reaches gen-schema through the hub, `inputs.gen.lib.roster`, so every
-gen library it uses comes from one revision.
+den today runs on its own nix-effects kernel and uses four of gen's libraries. It reaches them
+through the hub: your `gen` input if you declare one, otherwise the revision den pins. Either way,
+every gen library it uses comes from one revision.
+
+- **gen-schema** declares den's entity kinds and instances. `den.schema` is a gen-schema option, so
+  `den.schema.host` and `den.schema.user` are gen kinds, and each host, home and user is an instance
+  of its kind, built with `mkInstanceType`, with a content-derived identity.
+- **gen-merge** folds the values of `den.attributes` declared with gen types. Values declared with
+  nixpkgs types keep nixpkgs' fold.
+- **gen-algebra** and **gen-identity** supply the terms behind `den.lib.cond`, the conditions that
+  `den.users.<name>.hosts` uses.
+
+The rows marked planned in the table below describe how den on gen's full toolkit will
+sit, and they are not shipped.
 
 ## den's concepts on gen's constructs
 
-| den concept | the gen construct it sits on | read more |
-|---|---|---|
-| `den.schema.<kind>` | a kind, declared with gen-schema's `evalSchema` or `mkSchemaOption` | [Kinds, Registries and Identity](/features/registries/) |
-| `den.hosts`, `den.homes` | instances in a registry (`mkInstanceRegistry`), each with a content-derived `id_hash` | [Stable Identity for Everything](/understand/identity/) |
-| `den.aspects` | gen-aspects aspects, with `includes` and one key per class | [Aspects](/features/aspects/) |
-| a Nix class: `nixos`, `darwin`, `homeManager` | an aspect key declared `category = "class"` and built by a terminal | [Delivery](/features/delivery/) |
-| a parametric aspect, `{ host, user }: { … }` | argument injection: gen-bind binds `node` and other named arguments into a module function | [Automatic Argument Injection](/understand/argument-injection/) |
-| the host → users → homes pipeline | edges in one graph, walked by queries | [Your Configuration as a Graph](/understand/graph/) |
-| `den.policies` | rules in a logic program (gen-program), whose results the framework turns into edges | [Rules That Add Relationships](/understand/rules/) |
-| quirks and pipes | a channel key on an aspect (`category = "channel"`), moved between nodes by a view | [Delivery](/features/delivery/) |
-| den's diagrams and debugging | gen-inspect: SQL and selector queries over the graph, "why does this edge exist", mermaid rendering | [Inspection](/features/inspection/) |
-| batteries | framework content, which den provides itself | |
+| den concept | the gen construct it sits on | status | read more |
+|---|---|---|---|
+| `den.schema.<kind>` | a kind, declared with gen-schema's `evalSchema` or `mkSchemaOption` | today | [Kinds, Registries and Identity](/features/registries/) |
+| `den.hosts`, `den.homes` | instances of a kind (`mkInstanceType`), each with a content-derived identity | today | [Stable Identity for Everything](/understand/identity/) |
+| `den.aspects` | gen-aspects aspects, with `includes` and one key per class | planned | [Aspects](/features/aspects/) |
+| a Nix class: `nixos`, `darwin`, `homeManager` | an aspect key declared `category = "class"` and built by a terminal | planned | [Delivery](/features/delivery/) |
+| a parametric aspect, `{ host, user }: { … }` | a guard record; gen-rules turns the function into data at the framework's loader | planned | [Aspects](/features/aspects/) |
+| a class module that takes `host`, `nixos = { host, ... }: { … }` | argument injection: gen-bind binds the named arguments | planned | [Automatic Argument Injection](/understand/argument-injection/) |
+| the host → users → homes pipeline | edges in one graph, walked by queries | planned | [Your Configuration as a Graph](/understand/graph/) |
+| `den.policies` | rules, whose results the framework turns into edges | planned | [Rules That Add Relationships](/understand/rules/) |
+| quirks and pipes | a channel key on an aspect (`category = "channel"`), moved between nodes by a view | planned | [Delivery](/features/delivery/) |
+| den's diagrams and debugging | gen-inspect: SQL and selector queries over the graph, "why does this edge exist", mermaid rendering | planned | [Inspection](/features/inspection/) |
+| batteries | framework content, which den provides itself | today | |
 
 ## One host, two layers
 
@@ -47,8 +58,9 @@ den.aspects.web-1 = {
 };
 ```
 
-The gen layer underneath holds the same facts in gen's terms. The host is an instance of a
-`host` kind, and the aspect's `nixos` module takes the host as `node`:
+In den on gen's full toolkit, which is planned, the gen layer underneath holds the same facts in
+gen's terms. The host is an instance of a `host` kind, and the aspect's `nixos` module takes the
+host as `node`:
 
 ```nix
 hosts.web-1.aspects = [ "base" "ssh" ];
@@ -57,8 +69,9 @@ aspects.base.nixos = { node, ... }: { networking.hostName = node.name; };
 aspects.ssh.includes = [ "base" ];
 ```
 
-den supplies the kinds, the registry names, the context argument names and the pipeline.
-gen supplies the merge, the identity, the graph and delivery. [From an Aspect to a NixOS
+In that design, den supplies the kinds, the registry names, the context argument names and the
+pipeline, and gen supplies the merge, the identity, the graph and delivery. Today den uses the four
+libraries listed above. [From an Aspect to a NixOS
 System](/guides/aspects-to-nixos/) builds the gen layer in full.
 
 ## Calling gen from a den configuration
