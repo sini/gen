@@ -3,6 +3,9 @@ title: gen
 description: Declare it once. Ask it anything. gen weaves every layer of what you run, from the code you build on to the machines, clusters and clouds you ship to, into one living graph.
 template: splash
 editUrl: false
+head:
+  - tag: title
+    content: "gen: Nix libraries for configuration you can ask questions of"
 hero:
   title: Declare it once. Ask it anything.
   tagline: |
@@ -10,14 +13,14 @@ hero:
     and clouds you ship to, into one living graph. It works the same on a single laptop as on
     thousands of servers.
   actions:
-    - text: Overview
-      link: /overview/
-      icon: right-arrow
-    - text: Understand gen
-      link: /understand/core-concepts/
-      icon: document
     - text: Build with gen
       link: /guides/getting-started/
+      icon: right-arrow
+    - text: Overview
+      link: /overview/
+      variant: secondary
+    - text: Understand gen
+      link: /understand/core-concepts/
       variant: minimal
 ---
 
@@ -26,25 +29,13 @@ import HeroGraph from '../../components/HeroGraph.astro';
 
 <HeroGraph />
 
-## You already work with graphs
+## You already wire graphs by hand
 
-A package and the libraries it depends on form a graph. So does a machine's configuration, and the
-network that machine sits on, and the services that call each other across it, and the clusters and
-cloud accounts those services are deployed to. Every layer of what you run has the same shape:
-things that need other things.
-
-Each layer is described in its own language, by its own tool. You tie them together by hand, at
-the seams between tools, and the seams are where things go wrong.
-
-## Every tool asks you to assemble
-
-You write the modules and wire them together. You remember which machine needs which user, which
-user needs which shell, which service needs which port opened in which firewall, and you encode all
-of it by hand, in the order each tool happens to need it. Each relationship lives in the shape of
-the code: a feature reaches a machine because a file sits in its `imports` list, a value reaches a
-module because three others pass it along, a setting applies because an `mkIf` somewhere tests the
-right flag. Move an entry, rename an argument or reorder a list, and the relationship changes with
-no error to say so. The relationships are the interesting part, and the evening goes on plumbing.
+A machine's configuration, the services on it and the network between them all have the same shape:
+things that need other things. You encode each of those needs by hand, in the shape of the code. A
+feature reaches a machine because a file sits in its `imports` list, and a value reaches a module
+because three others pass it along. Say a monitoring module needs SSH: nothing records that, so a
+machine that lists monitoring and forgets SSH still evaluates, with no error to say so.
 
 ## Declare the relationships instead
 
@@ -52,111 +43,14 @@ gen gathers every layer into one graph. Machines, users, services and features b
 every relationship between them becomes an edge you can follow. You write a feature once, and every
 place that uses it receives its own tailored copy. Rules draw new connections from the ones you
 wrote. Then you ask the graph a question, and it answers: what runs where, what depends on what,
-and which file decided each value. One machine and a thousand machines are the same question,
-asked of a bigger graph.
+and which definitions set each option, and at which priority.
 
-gen is one evaluation plane for every system you run. One graph, evaluated once, hands each
-ecosystem its finished configuration, and that ecosystem's own builder takes it from there:
-NixOS's system builder, or a terranix or nixidy terminal you supply.
+Each destination's own builder takes the configuration from there. When nixpkgs is available,
+gen's flake-parts module supplies a default NixOS terminal; terminals for tools such as terranix
+and nixidy are ones you supply today.
 
 gen is built on Nix, which already describes software and machines as code and builds them the same
 way every time. gen gives that code a shape you can reason about.
-
-## Who it's for
-
-Anyone who has to know what a change will touch before it ships.
-
-<CardGrid>
-  <Card title="For AI agents" icon="rocket">
-    Check a change against every system it touches before it lands. A type mistake fails with
-    an error that names the option.
-  </Card>
-  <Card title="For operations engineers" icon="magnifier">
-    See what each machine is declared to run, and why: which features it selected, which
-    features those include, and which rule added a relationship.
-  </Card>
-  <Card title="For developers" icon="seti:config">
-    See what gets built for each machine, and which file set each declared option, at which priority.
-  </Card>
-</CardGrid>
-
-## The ideas
-
-Four ideas carry the rest of gen. Each has its own page.
-
-<CardGrid>
-  <Card title="Relationships are edges" icon="puzzle">
-    Machines, users and features are nodes. What relates them is a labelled edge you can query.
-    [Your Configuration as a Graph](/understand/graph/)
-  </Card>
-  <Card title="Features are written once" icon="pen">
-    A feature takes its machine as an argument, and gen passes the machine in.
-    [Reusable Features](/understand/features/)
-  </Card>
-  <Card title="Rules add relationships" icon="random">
-    A rule relates nodes when its conditions hold. gen solves all rules together.
-    [Rules That Add Relationships](/understand/rules/)
-  </Card>
-  <Card title="Everything has an identity" icon="approve-check">
-    Every node gets an identity computed from its content, which gen uses to reuse work.
-    [Stable Identity for Everything](/understand/identity/)
-  </Card>
-</CardGrid>
-
-## One graph, many destinations
-
-A feature can carry configuration for more than one destination at once: a machine's operating
-system, a user's home directory, a cluster, a cloud account. gen calls each destination a *class*,
-and hands each class's configuration to a *terminal*, the builder for that destination. The same
-graph feeds all of them, so a connection you declare once reaches every layer it touches.
-
-The graph reaches down to the code you build on, too. Hand gen's graph library the inputs recorded
-in a flake's `flake.lock`, and it tells you every input that depends on a given library. Pointed
-at gen's own lock file, it finds that 18 of gen's 24 inputs are built on `gen-prelude`.
-
-| Destination | What gen does there |
-|---|---|
-| Linux servers, with NixOS | Hands each machine's configuration to NixOS's system builder. gen's flake-parts module provides this terminal. |
-| Macs and home directories, with nix-darwin and home-manager | Hands `darwin` and `home-manager` configuration to a terminal you register for that class, built from gen-bind's hosted terminal over the tool's own builder. |
-| Kubernetes, with nixidy | nixidy turns Nix into Kubernetes deployments for Argo CD. With a nixidy terminal you supply, gen hands it a service's manifests, from the same graph that places the service on its machines. |
-| Cloud infrastructure, with terranix | terranix writes Terraform in Nix. With a terranix terminal you supply, gen hands it firewall rules and cloud resources, drawn from the same edges that connect the services behind them. |
-| Any other Nix module system | gen-bind passes graph values into any module written as a function of named arguments, and an outputs terminal hands configuration to any builder you supply. |
-
-## Built on settled results
-
-gen stands on decades of published work, and each part of it has a proof behind it. Finding a
-setting is name resolution over a *scope graph*, the same technique language tools use to resolve
-imports. Rules form a Datalog program with stratified negation, solved under the well-founded
-semantics, so a rule can depend on another being false and every answer stays well defined.
-Rebuilding after an edit is demand-driven recomputation with early cutoff: work stops as soon as a
-result comes out unchanged. When you ask why gen behaves a certain way, the answer leads back to the
-literature as well as the source.
-
-## Take only what you need
-
-Each of gen's libraries is its own flake, and you can depend on any one of them alone. Take the
-graph library for your own data, with no module system attached, or take the module system without
-aspects. A flake that reads `inputs.gen-graph.lib` never touches the gen hub. The hub is a
-convenience that gathers every library under one name.
-
-## Promises you can check
-
-Every guarantee gen makes names the check that holds it. None of gen's libraries uses `nixpkgs.lib`,
-and a purity test in each library's own suite fails the moment one does. Every library's suite runs
-on each push under upstream Nix, Determinate Nix and Lix. Full nixpkgs comes in at the edge you
-choose: gen's flake-parts module builds each NixOS system with `gen.nixpkgs`, which defaults to your
-flake's own nixpkgs input.
-
-<CardGrid>
-  <LinkCard title="The reading list" href="/reference/reading-list/"
-    description="The papers behind each part of gen." />
-  <LinkCard title="Trust" href="/trust/"
-    description="Every guarantee gen makes, and the check that holds it." />
-  <LinkCard title="Libraries" href="/reference/libraries/"
-    description="Every library, and the features it provides." />
-  <LinkCard title="Add gen to a flake" href="/guides/flake/"
-    description="Depend on one library directly, or wire in the whole set." />
-</CardGrid>
 
 ## One destination, shown concretely
 
@@ -210,8 +104,9 @@ hosts.web = { addr = "10.0.0.2"; users = [ "deploy" ]; aspects = [ "nginx" "ssh"
 hosts.db = { addr = "10.0.0.1"; users = [ "deploy" "dba" ]; aspects = [ "monitoring" ]; };
 ```
 
-`db` lists only `monitoring`, and SSH arrives through the include edge. Each machine's NixOS
-configuration comes out filled in with its own address and users (output formatted for reading):
+`db` lists only `monitoring`, and SSH arrives through the include edge. Expand the file below, save
+it as `machines.nix` and run it. The result is the service settings projected for each host, each
+filled in with its own address and users (output formatted for reading):
 
 ```console
 $ nix eval --file machines.nix
@@ -296,15 +191,113 @@ in
 
 </details>
 
+## Who it's for
+
+Anyone who has to know what a change will touch before it ships.
+
+<CardGrid>
+  <Card title="For framework authors" icon="puzzle">
+    Build a configuration framework from libraries you can take one at a time: a graph, a module
+    system, aspects, rules and delivery to each destination.
+  </Card>
+  <Card title="For AI agents" icon="rocket">
+    Check a change against every system it touches before it lands. A type mistake fails with
+    an error that names the option.
+  </Card>
+  <Card title="For operations engineers" icon="magnifier">
+    See what each machine is declared to run, and why: which features it selected, which
+    features those include, and which rule added a relationship.
+  </Card>
+  <Card title="For developers" icon="seti:config">
+    See what gets built for each machine, and which file set each declared option, at which priority.
+  </Card>
+</CardGrid>
+
+## The ideas
+
+Four of gen's ideas, each with its own page.
+
+<CardGrid>
+  <Card title="Relationships are edges" icon="puzzle">
+    Machines, users and features are nodes. What relates them is a labelled edge you can query.
+    [Your Configuration as a Graph](/understand/graph/)
+  </Card>
+  <Card title="Features are written once" icon="pen">
+    A feature takes its machine as an argument, and gen passes the machine in.
+    [Reusable Features](/understand/features/)
+  </Card>
+  <Card title="Rules add relationships" icon="random">
+    A rule relates nodes when its conditions hold. gen solves all rules together.
+    [Rules That Add Relationships](/understand/rules/)
+  </Card>
+  <Card title="Everything has an identity" icon="approve-check">
+    Every node gets an identity computed from its content, and some edits can reuse earlier work
+    ([within known limits](/understand/incremental/)).
+    [Stable Identity for Everything](/understand/identity/)
+  </Card>
+</CardGrid>
+
+## One graph, many destinations
+
+A feature can carry configuration for more than one destination at once: a machine's operating
+system, a user's home directory, a cluster, a cloud account. gen calls each destination a *class*,
+and hands each class's configuration to a *terminal*, the builder for that destination. The same
+graph feeds all of them, so a connection you declare once reaches every layer it touches.
+
+The graph reaches down to the code you build on, too. Hand gen's graph library the inputs recorded
+in a flake's `flake.lock`, and it tells you every input that depends on a given library. Pointed
+at gen's own lock file at this revision, it finds that 18 of the hub's 24 inputs (23 libraries and
+`import-tree`) depend directly on `gen-prelude`.
+
+| Destination | What gen does there |
+|---|---|
+| Linux servers, with NixOS | Hands each machine's configuration to NixOS's system builder. gen's flake-parts module provides this terminal. |
+| Macs and home directories, with nix-darwin and home-manager | Hands `darwin` and `home-manager` configuration to a terminal you register for that class, built from gen-bind's hosted terminal over the tool's own builder. |
+| Kubernetes, with nixidy | nixidy turns Nix into Kubernetes deployments for Argo CD. With a nixidy terminal you supply, gen hands it a service's manifests, from the same graph that places the service on its machines. |
+| Cloud infrastructure, with terranix | terranix writes Terraform in Nix. With a terranix terminal you supply, gen hands it firewall rules and cloud resources, drawn from the same edges that connect the services behind them. |
+| Any other Nix module system | gen-bind passes graph values into compatible modules written as functions of named arguments, and an outputs terminal hands configuration to a compatible builder you supply. |
+
+## Built on settled results
+
+gen stands on decades of published work. Finding a
+setting is name resolution over a *scope graph*, the same technique language tools use to resolve
+imports. Rules form a Datalog program with stratified negation, solved under the well-founded
+semantics, so a rule can depend on another being false; where negation runs in a cycle, the answer
+is an explicit *undefined* rather than a guess. Rebuilding after an edit is demand-driven
+recomputation with early cutoff, so work can stop early when a result comes out unchanged
+([the limits](/understand/incremental/)). When you ask why gen behaves a certain way, the answer leads back to the
+literature as well as the source.
+
+## Take only what you need
+
+Each of gen's libraries is its own flake, and you can depend on any one of them alone. Take the
+graph library for your own data, with no module system attached, or take the module system without
+aspects. A flake that reads `inputs.gen-graph.lib` never touches the gen hub. The hub is a
+convenience that gathers every library under one name. [Libraries](/reference/libraries/) lists
+each one and what it provides, and [Add gen to a flake](/guides/flake/) shows both routes.
+
+## Promises you can check
+
+Each guarantee on the [Trust](/trust/) page names the check that holds it. None of gen's libraries uses `nixpkgs.lib`,
+and a purity test in each library's own suite fails the moment one does. Every library's suite runs
+on each push to main under upstream Nix, Determinate Nix and Lix. Full nixpkgs comes in at the edge you
+choose: gen's flake-parts module builds each NixOS system with `gen.nixpkgs`, which defaults to your
+flake's own nixpkgs input.
+
+
 ## Where to next
 
 <CardGrid>
+  <LinkCard title="Build with gen" href="/guides/getting-started/"
+    description="Add gen to a project and answer a question about your own data." />
   <LinkCard title="Overview" href="/overview/"
     description="What gen is, what it gets you, and which page to read next." />
   <LinkCard title="Understand gen" href="/understand/core-concepts/"
     description="The ideas gen is built from, in reading order." />
-  <LinkCard title="Features" href="/features/graphs/"
-    description="Everything gen does, one domain per page, each with a runnable example." />
-  <LinkCard title="Building with gen" href="/guides/getting-started/"
-    description="Add gen to a project and answer a question about your own data." />
+  <LinkCard title="Graphs, then every feature" href="/features/graphs/"
+    description="Start with the graph library; each Features page covers one domain of what gen does." />
+  <LinkCard title="Trust" href="/trust/"
+    description="Every guarantee gen makes, and the check that holds it." />
+  <LinkCard title="The reading list" href="/reference/reading-list/"
+    description="The papers behind each part of gen." />
 </CardGrid>
