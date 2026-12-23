@@ -1,0 +1,174 @@
+---
+import Arrow from './Arrow.astro';
+// gen's libraries grouped by role, top layer first. Each line paraphrases the
+// library's row on /reference/libraries/; keep the two in step.
+const layers = [
+	{
+		name: 'Framework',
+		line: 'Describe everything you run as aspects, deliver each to its destination, and ask the graph why.',
+		href: '/features/aspects/',
+		libs: [
+			['aspects', 'aspects, key categories, guards and graph facts'],
+			['delivery', "each node's content, projected and realised through terminals"],
+			['link', 'aspect graphs federated from several flakes'],
+			['inspect', 'queries, explanations and diagrams over a built graph'],
+		],
+	},
+	{
+		name: 'Logic',
+		line: 'Rules that add relationships, solved together, with negation that stays honest.',
+		href: '/features/rules/',
+		libs: [
+			['program', 'logic programs from rule declarations, and their models'],
+			['dispatch', 'rules applied step by step as typed actions'],
+			['rules', 'closures lowered to first-order nodes and rules'],
+		],
+	},
+	{
+		name: 'Graphs and evaluation',
+		line: 'Your data as a graph: query it, combine it, compute it on demand and rebuild only what changed.',
+		href: '/features/graphs/',
+		libs: [
+			['scope', 'node trees, attributes computed on demand, path queries'],
+			['graph', 'reachability, ordering and cycles over your own data'],
+			['select', 'selectors by kind, attribute and position'],
+			['product', 'graph products, such as hosts × users'],
+			['view', 'views that move content along edges'],
+			['memo', 'incremental rebuild with early cutoff'],
+			['class', 'one computed core shared by nodes of the same shape'],
+			['assemble', 'one node set from many contributions'],
+		],
+	},
+	{
+		name: 'Modules and data',
+		line: 'A full module system and a dataclass library, with priorities, provenance and readable errors.',
+		href: '/features/configuration/',
+		libs: [
+			['merge', 'the module system: priorities, submodules, provenance'],
+			['schema', 'kinds with typed options, and registries of them'],
+			['settings', 'settings resolved against ordered override layers'],
+			['bind', 'argument injection, and the terminals content goes to'],
+		],
+	},
+	{
+		name: 'Foundations',
+		line: 'The standard library itself: utilities, identity, algebra and types, with no dependency on nixpkgs.lib.',
+		href: '/reference/libraries/',
+		libs: [
+			['prelude', 'the shared utility functions'],
+			['types', 'type checkers that each give a readable error'],
+			['algebra', 'layered records, comparable functions, either'],
+			['identity', 'the content-derived identity every node gets'],
+		],
+	},
+];
+---
+
+<ol class="not-content stack">
+	{
+		layers.map((l) => (
+			<li class="layer">
+				<a class="head" href={l.href}>
+					<span class="name">{l.name} <Arrow /></span>
+					<span class="line">{l.line}</span>
+				</a>
+				<ul class="libs">
+					{l.libs.map(([n, what]) => (
+						<li>
+							<code>gen-{n}</code>
+							<span>{what}</span>
+						</li>
+					))}
+				</ul>
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.stack {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.625rem;
+	}
+	.layer {
+		display: grid;
+		grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+		gap: 0.75rem 2rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		padding: 1.125rem 1.25rem;
+		background: var(--sl-color-gray-7);
+	}
+	/* The top layer carries the accent edge; the foundation the heaviest rule. */
+	.layer:first-child {
+		border-inline-start: 0.25rem solid var(--sl-color-text-accent);
+	}
+	.head {
+		display: grid;
+		gap: 0.375rem;
+		align-content: start;
+		text-decoration: none;
+		color: inherit;
+	}
+	.name {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-weight: 700;
+		font-size: 1.05rem;
+		letter-spacing: -0.01em;
+		color: var(--sl-color-white);
+	}
+	.name :global(.arrow) {
+		color: var(--sl-color-text-accent);
+		transition: transform 0.15s;
+	}
+	.head:hover .name :global(.arrow) {
+		transform: translateX(3px);
+	}
+	.line {
+		color: var(--sl-color-gray-3);
+		font-size: 0.875rem;
+		line-height: 1.55;
+	}
+	.libs {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.5rem 1.25rem;
+	}
+	.libs li {
+		display: grid;
+		gap: 0.125rem;
+		font-size: 0.8125rem;
+		line-height: 1.45;
+		color: var(--sl-color-gray-3);
+	}
+	.libs code {
+		font: 600 0.8125rem var(--__sl-font-mono);
+		color: var(--sl-color-white);
+		background: none;
+		border: 0;
+		padding: 0;
+	}
+	@media (max-width: 50rem) {
+		.layer {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 30rem) {
+		.libs {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.name :global(.arrow) {
+			transition: none;
+		}
+	}
+</style>
