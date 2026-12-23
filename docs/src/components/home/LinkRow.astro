@@ -1,0 +1,78 @@
+---
+import Arrow from './Arrow.astro';
+interface Props {
+	links: { title: string; body: string; href: string }[];
+}
+const { links } = Astro.props;
+---
+
+<div class="not-content linkrow">
+	{
+		links.map((v) => (
+			<a href={v.href}>
+				{v.title}
+				<span>{v.body}</span>
+				<Arrow class="go" />
+			</a>
+		))
+	}
+</div>
+
+<style>
+	.linkrow {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 1rem;
+		font-size: 0.9rem;
+	}
+	.linkrow a {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 0.75rem;
+		row-gap: 0.125rem;
+		align-items: center;
+		align-content: start;
+		padding: 0.75rem 0.875rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.625rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font-weight: 600;
+		text-decoration: none;
+		transition: border-color 0.15s;
+	}
+	.linkrow a span {
+		grid-column: 1;
+		color: var(--sl-color-gray-3);
+		font-size: 0.8rem;
+		font-weight: 400;
+	}
+	.linkrow a :global(.go) {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		color: var(--sl-color-text-accent);
+		transition: transform 0.15s;
+	}
+	.linkrow a:hover {
+		border-color: var(--sl-color-text-accent);
+	}
+	.linkrow a:hover :global(.go) {
+		transform: translateX(3px);
+	}
+	@media (max-width: 70rem) {
+		.linkrow {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 30rem) {
+		.linkrow {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.linkrow a,
+		.linkrow a :global(.go) {
+			transition: none;
+		}
+	}
+</style>
