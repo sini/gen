@@ -192,18 +192,18 @@ Three facts in that file live only in your head:
 ### The same two machines in gen
 
 Each feature is an *aspect*, a named bundle of configuration. An aspect can include other aspects,
-and each include is an edge in the graph. An aspect that needs to know its machine takes `host` as
+and each include is an edge in the graph. An aspect that needs to know its machine takes `node` as
 an argument, and gen passes the machine in.
 
 ```nix
-aspects.ssh.nixos = { host, ... }: {
+aspects.ssh.nixos = { node, ... }: {
   services.openssh.enable = true;
-  services.openssh.settings.AllowUsers = host.users;
+  services.openssh.settings.AllowUsers = node.users;
 };
 aspects.nginx.nixos.services.nginx.enable = true;
 aspects.monitoring.includes = [ "ssh" ];
-aspects.monitoring.nixos = { host, ... }: {
-  services.prometheus.exporters.node.listenAddress = host.addr;
+aspects.monitoring.nixos = { node, ... }: {
+  services.prometheus.exporters.node.listenAddress = node.addr;
 };
 
 hosts.web = { addr = "10.0.0.2"; users = [ "deploy" ]; aspects = [ "nginx" "ssh" ]; };
@@ -248,17 +248,17 @@ let
       { options.hosts = m.mkOption { type = t.attrsOf t.raw; }; }
       {
         aspects.ssh.nixos =
-          { host, ... }:
+          { node, ... }:
           {
             services.openssh.enable = true;
-            services.openssh.settings.AllowUsers = host.users;
+            services.openssh.settings.AllowUsers = node.users;
           };
         aspects.nginx.nixos.services.nginx.enable = true;
         aspects.monitoring.includes = [ "ssh" ];
         aspects.monitoring.nixos =
-          { host, ... }:
+          { node, ... }:
           {
-            services.prometheus.exporters.node.listenAddress = host.addr;
+            services.prometheus.exporters.node.listenAddress = node.addr;
           };
 
         hosts.web = {
@@ -279,13 +279,13 @@ let
 
   projected = gen.delivery.project { selectNodes = v: v.hosts; } cnf declared.config;
 
-  # Each host's `nixos` modules, with `host` bound to that host's record.
+  # Each host's `nixos` modules, with `node` bound to that host's record.
   realized = gen.delivery.realize { } {
     nixos =
       { modules, bindings, ... }:
       (m.evalModuleTree { } ([
           { freeformType = t.lazyAttrsOf t.anything; }
-        ] ++ map (mod: (gen.bind.wrap { bindings.host = bindings.node; } mod).module) modules)).config;
+        ] ++ map (mod: (gen.bind.wrap { bindings = { inherit (bindings) node; }; } mod).module) modules)).config;
   } projected;
 in
 {
