@@ -6,39 +6,40 @@ source:
   - lib/hubSubstrate.nix
 ---
 
-gen is 22 libraries, each its own repository at `github:sini/gen-<name>`. The hub,
+gen is 23 libraries, each its own repository at `github:sini/gen-<name>`. The hub,
 `github:sini/gen`, pins all of them and hands them to you as one set. The documentation is organised
-by feature, so this table tells you which pages cover each library.
+by feature, so this table tells you which pages cover each library and where to find a runnable
+example.
 
-| Library | What it provides | Documented on |
-|---|---|---|
-| gen-prelude | Utility functions the other libraries share, with no dependency on `nixpkgs.lib` | Used by the other libraries |
-| gen-identity | `hashIdentity`, the function that mints every content-derived identity | [Kinds, Registries and Identity](/features/registries/) |
-| gen-algebra | Layered records, comparable functions and `either` | [Typed Configuration](/features/configuration/), [Kinds, Registries and Identity](/features/registries/) |
-| gen-types | Type checkers that each give a readable error | [Typed Configuration](/features/configuration/) |
-| gen-merge | The module system: `evalModuleTree`, priorities, submodules and provenance | [Typed Configuration](/features/configuration/), [Inspection](/features/inspection/) |
-| gen-scope | The evaluator: node trees, attributes computed on demand, binding nodes and the rule solver | [Evaluation](/features/evaluation/), [Rules](/features/rules/), [Kinds, Registries and Identity](/features/registries/) |
-| gen-memo | Incremental rebuild: reuse, early cutoff, and a trace of what was reused | [Incremental Rebuild](/features/incremental/), [Inspection](/features/inspection/) |
-| gen-graph | Graph queries over your own data: reachability, ordering, cycles and label path queries | [Graphs and Queries](/features/graphs/) |
-| gen-bind | Argument injection into module functions, and the terminals content is delivered to | [Typed Configuration](/features/configuration/), [Delivery](/features/delivery/) |
-| gen-schema | Kinds with typed options, and registries of their instances | [Kinds, Registries and Identity](/features/registries/) |
-| gen-aspects | Aspects: declaration, key categories, guards and graph facts | [Aspects](/features/aspects/) |
-| gen-select | Selectors that match nodes by kind, attribute and position | [Graphs and Queries](/features/graphs/) |
-| gen-dispatch | Rules applied step by step as typed actions | [Rules](/features/rules/) |
-| gen-product | Graph products, such as hosts × users | [Graphs and Queries](/features/graphs/) |
-| gen-settings | Settings resolved against ordered override layers, with provenance | [Typed Configuration](/features/configuration/) |
-| gen-link | Aspect graphs federated from several flakes | [Aspects](/features/aspects/) |
-| gen-view | Views that move content along edges, name resolution and schedule checks | [Delivery](/features/delivery/), [Evaluation](/features/evaluation/) |
-| gen-program | Logic programs built from rule declarations, and their models | [Rules](/features/rules/) |
-| gen-delivery | Projecting each node's class content and realising it through terminals | [Delivery](/features/delivery/) |
-| gen-class | Sharing one computed core across nodes of the same shape | [Incremental Rebuild](/features/incremental/) |
-| gen-assemble | One node set assembled from many contributions | [Evaluation](/features/evaluation/) |
-| gen-inspect | Queries, explanations and diagrams over a built graph | [Inspection](/features/inspection/) |
-| gen-rules | The one place a closure is applied: closures lowered to first-order nodes and rules, and the rule patterns | [Rules](/features/rules/) |
+| Library | What it provides | Documented on | Runnable example |
+|---|---|---|---|
+| gen-prelude | Utility functions the other libraries share, with no dependency on `nixpkgs.lib` | Used by the other libraries | None |
+| gen-identity | `hashIdentity`, the function that mints every content-derived identity | [Kinds, Registries and Identity](/features/registries/) | `firewall-settings.nix` on [Typed Configuration](/features/configuration/#layered-settings) |
+| gen-algebra | Layered records, comparable functions and `either` | [Typed Configuration](/features/configuration/), [Kinds, Registries and Identity](/features/registries/) | None yet |
+| gen-types | Type checkers that each give a readable error | [Typed Configuration](/features/configuration/) | Partial snippet on [Typed Configuration](/features/configuration/#types) (`merge.types` used in `ssh-port.nix`) |
+| gen-merge | The module system: `evalModuleTree`, priorities, submodules and provenance | [Typed Configuration](/features/configuration/), [Inspection](/features/inspection/) | `ssh-port.nix` on [Typed Configuration](/features/configuration/) |
+| gen-scope | The evaluator: node trees, attributes computed on demand, labelled path queries, binding nodes and the rule solver | [Evaluation](/features/evaluation/), [Graphs and Queries](/features/graphs/#labelled-path-queries), [Rules](/features/rules/), [Kinds, Registries and Identity](/features/registries/) | `platform-attributes.nix` on [Evaluation](/features/evaluation/) |
+| gen-memo | Incremental rebuild: reuse, early cutoff, and a trace of what was reused | [Incremental Rebuild](/features/incremental/), [Inspection](/features/inspection/) | None directly (`warm-edit.nix` on [Incremental Rebuild](/features/incremental/) exercises hub warm reuse) |
+| gen-graph | Graph queries over your own data: reachability, ordering and cycles | [Graphs and Queries](/features/graphs/) | `platform-graph.nix` on [Graphs and Queries](/features/graphs/), `flake.nix` on [Getting Started](/guides/getting-started/) |
+| gen-bind | Argument injection into module functions, and the terminals content is delivered to | [Typed Configuration](/features/configuration/), [Delivery](/features/delivery/) | `hostname.nix` on [Typed Configuration](/features/configuration/#argument-injection) |
+| gen-schema | Kinds with typed options, and registries of their instances | [Kinds, Registries and Identity](/features/registries/) | `hosts-and-admins.nix` on [Kinds, Registries and Identity](/features/registries/) |
+| gen-aspects | Aspects: declaration, key categories, guards and graph facts | [Aspects](/features/aspects/) | `webserver-aspects.nix` on [Aspects](/features/aspects/) |
+| gen-select | Selectors that match nodes by kind, attribute and position | [Graphs and Queries](/features/graphs/) | `prod-webservers.nix` on [Graphs and Queries](/features/graphs/#selectors) |
+| gen-dispatch | Rules applied step by step as typed actions | [Rules](/features/rules/) | None yet |
+| gen-product | Graph products, such as hosts × users | [Graphs and Queries](/features/graphs/) | None yet |
+| gen-settings | Settings resolved against ordered override layers, with provenance | [Typed Configuration](/features/configuration/) | `firewall-settings.nix` on [Typed Configuration](/features/configuration/#layered-settings) |
+| gen-link | Aspect graphs federated from several flakes | [Aspects](/features/aspects/) | None yet |
+| gen-view | Views that move content along edges, name resolution and schedule checks | [Delivery](/features/delivery/), [Evaluation](/features/evaluation/) | `nearest-firewall.nix` on [Delivery](/features/delivery/#movement-views) |
+| gen-program | Logic programs built from rule declarations, and their models | [Rules](/features/rules/) | `platform-acl.nix` on [Rules](/features/rules/) |
+| gen-delivery | Projecting each node's class content and realising it through terminals | [Delivery](/features/delivery/) | `one-service.nix` on [Delivery](/features/delivery/) |
+| gen-class | Sharing one computed core across nodes of the same shape | [Incremental Rebuild](/features/incremental/) | None yet (partial snippet on [Incremental Rebuild](/features/incremental/#shared-cores)) |
+| gen-assemble | One node set assembled from many contributions | [Evaluation](/features/evaluation/) | None yet |
+| gen-inspect | Queries, explanations and diagrams over a built graph | [Inspection](/features/inspection/) | `platform-inspector.nix` on [Inspection](/features/inspection/) |
+| gen-rules | The one place a closure is applied: closures lowered to first-order nodes and rules, and the rule patterns | No feature page yet | None yet |
 
 ## Taking one library or all of them
 
-The hub gives you every library at once:
+Inside a flake's `outputs`, the hub gives you every library at once (partial snippet):
 
 ```nix
 genLibs = inputs.gen.lib.roster;   # genLibs.graph, genLibs.merge, …
