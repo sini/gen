@@ -23,6 +23,20 @@
   --sl-color-hairline: var(--sl-color-gray-5);
   --sl-color-hairline-light: var(--sl-color-gray-5);
   --sl-color-hairline-shade: var(--sl-color-gray-5);
+
+  /* Tokens for the homepage components. The primary button is the text colour
+     as a fill, so it is light on dark palettes and dark on light ones. */
+  --gen-fg: var(--sl-color-gray-1);
+  --gen-muted: var(--sl-color-gray-3);
+  --gen-line: var(--sl-color-gray-5);
+  --gen-accent: var(--sl-color-accent-high);
+  --gen-btn-bg: var(--sl-color-gray-1);
+  --gen-btn-fg: var(--sl-color-black);
+}
+
+:root[data-theme='light'] {
+  --gen-accent: var(--sl-color-accent);
+  --gen-btn-bg: var(--sl-color-white);
 }
 
 :focus-visible {
