@@ -13,7 +13,7 @@ neighbours'.
 
 ```nix
 let
-  gen = inputs.gen.lib.roster;
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
   sc = gen.scope;
 
   platform = sc.mkRoots {
@@ -26,9 +26,9 @@ let
       web-dev-west = "host";
       db-dev-west = "host";
     };
-    parentGraph = sc.overlay
-      (sc.star "prod" [ "web-prod-east" "db-prod-east" ])
-      (sc.star "dev" [ "web-dev-west" "db-dev-west" ]);
+    parentGraph = sc.graph.overlay
+      (sc.graph.star "prod" [ "web-prod-east" "db-prod-east" ])
+      (sc.graph.star "dev" [ "web-dev-west" "db-dev-west" ]);
     decls = {
       prod = { domain = "example.com"; };
       dev = { domain = "dev.example.com"; };
@@ -41,6 +41,7 @@ let
 
   attrs = sc.eval { } {
     children = _: _: { };
+    marks = _: _: [ ];  # No boundary marks restrict which edges this example can follow.
 
     # Inherited: a host takes the domain of the environment above it.
     domain = sc.inherit' { } (node: node.decls.domain or null);
