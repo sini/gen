@@ -13,7 +13,7 @@ gen keeps that picture as the configuration itself. Each box is a **node**. Each
 
 ```nix
 let
-  gen = inputs.gen.lib.roster;
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
 
   edges = [
     { from = "web-1"; to = "deploy"; label = "user"; }
@@ -35,11 +35,11 @@ let
   fleet = scope.eval { parseParent = _: null; } {
     children = _: _: { };
     imports = _: _: [ ];
-    marks = _: _: [ ];
+    marks = _: _: [ ];  # No boundary marks restrict which edges this example can follow.
     edges-user = _: follow "user";
     edges-feature = _: follow "feature";
     edges-includes = _: follow "includes";
-  } (scope.mkRoots { parentGraph = scope.overlays (map scope.vertex nodes); decls = { }; });
+  } (scope.mkRoots { parentGraph = scope.graph.nodes nodes; decls = { }; });
 in
 {
   # Which features does web-1 get, counting what each feature includes?
