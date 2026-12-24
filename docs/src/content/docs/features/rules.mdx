@@ -3,7 +3,13 @@ title: Rules
 description: Write rules with positive and negative conditions, solve them together, read each atom's verdict and turn the results into edges.
 ---
 
-A web server may reach a database in its own environment unless the database is in maintenance. `db-2` is in maintenance, so `web-2` gets no access.
+Which web servers can reach a database? Allow access within the same environment unless
+the database is in maintenance. Of the two pairs below, only `web-1` and `db-1` qualify.
+The maintenance fact for `db-2` rules out the other pair.
+
+Save this as `platform-acl.nix`. Enable `nix-command` and `flakes` for the command below.
+To use plain Nix, enable only `nix-command` and replace the value of `gen` in either file
+on this page with `import (builtins.fetchGit "https://github.com/sini/gen") { }`.
 
 ```nix title="platform-acl.nix"
 let
@@ -27,7 +33,8 @@ let
     pos = [ "webserver:${web}" "database:${db}" ];
     neg = [ "maintenance:${db}" ];
     relata = [ web db ];
-  }) (builtins.filter (db: hosts.${db}.env == hosts.${web}.env) (ofRole "database"))) (ofRole "webserver");
+  }) (builtins.filter (db: hosts.${db}.env == hosts.${web}.env)
+        (ofRole "database"))) (ofRole "webserver");
 
   declarations = facts ++ access;
   model = gen.program.model {
@@ -47,12 +54,19 @@ in
 
 ```console
 $ nix eval --impure --json --file platform-acl.nix
-{ "allowed": [{"from":"web-1","label":"reach","to":"db-1"}], "outcome": "admitted", "web1ToDb1": true, "web2ToDb2": false }
+{
+  "allowed": [{"from":"web-1","label":"reach","to":"db-1"}],
+  "outcome": "admitted",
+  "web1ToDb1": true,
+  "web2ToDb2": false
+}
 ```
 
 A **rule** has a head atom, positive conditions (`pos`) and negative conditions (`neg`). The head
-holds when every positive condition holds and no negative one does. A rule with no conditions is a
-fact. An **atom** is one fact, such as `reach:web-1:db-1`. Its name is yours: gen does not parse it.
+holds when every positive condition is true and every negative one is false. A rule
+without conditions states a fact. An **atom** names a proposition, such as
+`reach:web-1:db-1`. Gen treats the whole string as a name. The Nix code filters the
+pairs by environment before Gen solves the rules.
 
 ## What you can do
 
@@ -60,56 +74,77 @@ fact. An **atom** is one fact, such as `reach:web-1:db-1`. Its name is yours: ge
 |---|---|---|
 | Write a program | `program.program frozen declarations` | Collect rules `{ head; label?; promote?; pos?; neg?; relata; }` into one program |
 | Solve it | `program.model { program; interpretation; prior; complete; }` | Compute every atom's verdict |
-| Read a verdict | `.resolve atom`, `.trueAtoms`, `.falseAtoms`, `.undefinedAtoms`, `.withheldAtoms` | Ask about one atom, or list atoms by verdict |
+| Read a verdict | `.resolve atom`, `.trueAtoms`, `.falseAtoms`, `.undefinedAtoms`, `.withheldAtoms` | Ask about one atom or list atoms by verdict. `.falseAtoms` lists false atoms only in a complete model. |
 | Turn results into edges | `program.ruleEdges model declarations` | The edge of every labelled rule, and the ones whose head the model includes |
 | Run passes | `prior = <previous model>` | Solve again after new rules arrive, with a check that no earlier rule was dropped |
-| Check stability | `.adjudication`, `adjudicate`, `stableModelBudget` | Decide whether the solution is a stable model, within a search budget |
+| Check stability | `.adjudication`, `adjudicate`, `stableModelBudget` | Decide whether the program has a stable model, within a search budget |
 | Author rule bodies | `emit`, `forEach`, `body`, `rule`, `declaration` | Build rule bodies from data without evaluating them at registration |
 | The solver | `scope.solve`, `wellFoundedModel`, `leastModel`, `stratify` | The well-founded engine the program runs on |
-| Dispatch | `dispatch.mkRule`, `dispatch.dispatch`, `mkActions`, `chain`, `override` | Run condition-and-action rules in ordered groups and collect their actions |
+| Dispatch | `dispatch.mkProduction`, `dispatch.dispatch`, `mkActions`, `chain`, `override` | Run condition-and-action rules in ordered groups and collect their actions |
 
 ## Details
 
 ### Three verdicts
 
-The engine computes the well-founded model of the program. Each atom is true, false, or
-**undefined**. An atom is undefined when rules contradict each other through negation and no other
-fact settles it:
+The well-founded model gives each atom one of three verdicts. An atom is **undefined**
+when the rules settle it neither way. In this example each rule needs the other rule's
+conclusion to be false, and nothing else decides the question. An atom that depends on
+an undefined atom can also be undefined.
 
-```nix
-gen.program.program [ "db-1" ] [
-  { head = "primary:db-1"; neg = [ "replica:db-1" ]; relata = [ "db-1" ]; }
-  { head = "replica:db-1"; neg = [ "primary:db-1" ]; relata = [ "db-1" ]; }
-]
-# model.undefinedAtoms == [ "primary:db-1" "replica:db-1" ]
-# (model.resolve "primary:db-1").flag == "U"
+Save this second file as `roles.nix`:
+
+```nix title="roles.nix"
+let
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
+  model = gen.program.model {
+    program = gen.program.program [ "db-1" ] [
+      { head = "primary:db-1"; neg = [ "replica:db-1" ]; relata = [ "db-1" ]; }
+      { head = "replica:db-1"; neg = [ "primary:db-1" ]; relata = [ "db-1" ]; }
+    ];
+    interpretation = [ ];
+    prior = null;
+    complete = true;
+  };
+in
+{
+  flag = (model.resolve "primary:db-1").flag;
+  undefined = model.undefinedAtoms;
+  misspelled = (model.resolve "primay:db-1").included;
+}
 ```
+
+```console
+$ nix eval --impure --json --file roles.nix
+{"flag":"U","misspelled":false,"undefined":["primary:db-1","replica:db-1"]}
+```
+
+Notice the missing `r` in `primay`. In a complete program, an atom no rule mentions
+is false. That includes a misspelt name.
 
 `resolve` returns a record with a `flag`:
 
 | `flag` | Meaning | `included` |
 |---|---|---|
 | `T` | the program is complete and the atom has a true or false verdict | `true` or `false` |
-| `P` | more rules may still arrive | `true` only when the atom is derived without any negation; otherwise it fails |
+| `P` | more rules may still arrive | `true` for an atom with negation-free rule support. Every other pending membership fails by name. |
 | `U` | the atom is undefined | fails |
 
-An undefined atom's truth is suspended: the program gives it neither true nor false. Because each atom is one fact, one contested pair can be undefined while its
-neighbours in the same relation settle.
-
-Reading `included` where no answer exists fails with an error. It never returns `null` or `false`:
-
-```
-gen-program: the membership 'primary:db-1' is UNDEFINED — … Read `flag` and handle 'U'; `included` has no answer to give here
-```
-
-Read `flag` first when a program can contain such cycles.
+Read `flag` before `included`. In `roles.nix`, changing the first lookup from
+`.flag` to `.included` raises an error naming the undefined atom. Other atoms in
+the same relation can still have definite answers.
 
 ### Passes
 
-Rules can arrive over several passes. Each pass solves the whole program so far, and takes the
-previous pass's model as `prior`. `model` fails when the new program is missing a rule from `prior`,
-so a pass cannot silently drop earlier rules. Set `complete = true` on the pass after which no rules
-can arrive. Until then, answers that later rules could change report `P`.
+When rules arrive in batches, pass the previous model as `prior` and submit the
+whole program so far. Gen rejects a pass that drops a previous rule. Set
+`complete = true` on the final pass. Until then, Gen withholds any two-valued
+answer that a later rule could change. For a withheld atom, `resolve` reports
+`P`, both `included` and `verdict` refuse the read by name, and `withheldAtoms`
+lists the atom. An undefined atom still reports `U`.
+
+If you generate rules from a changing context, rebuild the declarations from the
+new context and start with `prior = null`. A fact generated from an earlier
+snapshot need not hold in the new one.
 
 `interpretation` lists atoms you assert for this pass, as `{ atom; verdict; }`. It is required, so
 an empty assertion list is written as `[ ]`.
@@ -121,17 +156,18 @@ settled before this program runs. A relatum missing from `frozen` fails with an 
 
 ### From atoms to edges
 
-A rule with a `label` denotes the edge `{ from = relata[0]; to = relata[1]; label; }`.
-`ruleEdges model declarations` returns three edge lists (and two promotion lists, below): `candidates`, the edge of every labelled
-rule; `reached`, the candidates whose head the model includes; and `declined`, the candidates whose
-every head the model resolves false. `reached` and `declined` partition the labelled edges, and
-`declined` explains an absence: it is listed, never folded, counted or ordered over. `reached` is how
-`allowed` above is built. Both fail with an error on an undefined head rather than dropping the edge:
+A labelled rule connects the first identifier in `relata` to the second.
+`ruleEdges model declarations` returns three lists:
 
-```nix
-(gen.program.ruleEdges model declarations).reached
-# [ { from = "web-1"; label = "reach"; to = "db-1"; } ]
-```
+- `candidates` contains the edges of the labelled rules.
+- `reached` contains each edge supported by a true head. This is the `allowed` list
+  in `platform-acl.nix`.
+- `declined` explains an absence. Every head for that edge is false.
+
+Use `reached` as the edge set for an access query. To query declared and derived
+relationships together, combine your declared edges with `reached`. Keep `declined`
+for explanation.
+An undefined head raises an error when you ask for the decision.
 
 A rule may carry `promote`, a relation kind, instead of `label`. Its head, when included, then
 denotes a node rather than an edge, and its `relata` are a labelled tuple: an attrset from label to
