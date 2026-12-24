@@ -25,6 +25,7 @@ import Tile from '../../components/home/Tile.astro';
 import Stack from '../../components/home/Stack.astro';
 import QuickStep from '../../components/home/QuickStep.astro';
 import LinkRow from '../../components/home/LinkRow.astro';
+import PullQuote from '../../components/home/PullQuote.astro';
 
 <Section kicker="Built to compose" title="One foundation. A world of possibilities." first>
 <Fragment slot="lede">
@@ -203,11 +204,12 @@ in
 
 </Section>
 
-<Section kicker="The ideas behind gen" title="Designed around the semantics of composition.">
+<Section kicker="The ideas behind gen" title="Composition, from an art to a science.">
+<PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
+Science is what we understand well enough to explain to a computer. Art is everything else we do.
+</PullQuote>
 <Fragment slot="lede">
-Building a system from independent pieces is more than merging attribute sets. You need to resolve relationships, express rules, understand why a value exists, and determine what has to change when an input changes. gen treats these as distinct computational problems, with libraries built around precise interfaces and established research. Scope graphs give name resolution a formal model; well-founded logic gives recursive rules a meaning; demand-driven evaluation and early cutoff let computation follow what actually changes.
-
-gen began inside Den. As Den grew, one intertwined engine became hard to maintain, and a more general architecture became necessary. gen is that architecture: the machinery of composition, separated from the framework that uses it.
+Knuth wrote that about a corner of mathematics that had just gone from needing brilliant insight to following a procedure. Composing Nix has been an art for a long time: merge order, override tricks, and relationships that live in someone's head. gen treats it as a science. Each problem underneath has a settled answer in the literature. Scope graphs give name resolution a formal model, well-founded logic gives recursive rules a meaning, and demand-driven evaluation with early cutoff lets computation follow what changed. gen builds on those answers, and [the reading list](/reference/reading-list/) names every one.
 </Fragment>
 <Tiles cols={3}>
   <Tile title="Scope graphs and logic" href="/reference/reading-list/" more="The research behind gen">
@@ -220,6 +222,14 @@ gen began inside Den. As Den grew, one intertwined engine became hard to maintai
     Den puts gen's primitives to work in an aspect-oriented configuration framework. Build your own framework or use individual libraries wherever they fit.
   </Tile>
 </Tiles>
+
+<div class="not-content story">
+
+**How it started.** gen grew out of the Den project, as a collaboration between sini and vic. A shared love of functional programming, and of Nix's truly declarative nature, made them fast friends. gen was first architected to replace Den's internals with a series of small, composable modules. It quickly outgrew that brief: a module system, logic programs, graph theory, and anything its architects thought you would ever need to express a complex relation in pure Nix.
+
+What does gen mean? Next-gen Den? Graph Enabled Nix? Who knows.
+
+</div>
 </Section>
 
 <Section kicker="Start here" title="Build what you need.">
