@@ -1,6 +1,6 @@
 ---
 title: "Erdweg et al. (2015) -- Evaluating and Comparing Language Workbenches"
-description: "Our reading of Evaluating and comparing language workbenches."
+description: "A summary of Evaluating and comparing language workbenches and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ S. Erdweg et al., "Evaluating and comparing language workbenches," *Computer Lan
 
 [doi:10.1016/j.cl.2015.08.007](https://doi.org/10.1016/j.cl.2015.08.007) · [read the paper](https://ir.cwi.nl/pub/23990/23990B.pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -42,34 +42,34 @@ A key finding running through the paper is a convergence trend: workbenches are 
 - **Benchmark Problem**: a self-contained, implementable, feasible, indicative challenge that highlights a specific tool capability independently from others
 - **Concrete Syntax Trees vs. ASTs**: Rascal's preservation of parse trees (including whitespace/comments) enables format-preserving transformations; most tools work at AST level and lose layout
 
-## How gen uses this
+## How Gen uses this
 
 ### Landscape Context
 
-The ten surveyed workbenches are external tools that generate or interpret standalone languages with their own syntax, editors and toolchains. gen-scope sits at a different point in this design space. It embeds attribute grammar evaluation in the host language, Nix, and uses Nix's lazy evaluation for demand-driven computation, memoisation and cycle detection.
+The ten surveyed workbenches are external tools that generate or interpret standalone languages with their own syntax, editors and toolchains. `gen-scope` sits at a different point in this design space. It embeds attribute grammar evaluation in the host language, Nix, relying on Nix's lazy evaluation for demand-driven computation and sharing while undeclared cycles abort through Nix's native infinite-recursion detection.
 
-This places gen-scope closest to **Kiama** (Sloane et al. 2010, not an LWC participant), which embeds attribute grammars in Scala using lazy vals and higher-order functions. Kiama defines an explicit evaluator with caching strategies. In gen-scope each node carries a lazy attrset of its attribute computations, `_eval`, and the Nix runtime is the evaluator. There is no separate evaluation phase.
+This places `gen-scope` closest to **[Kiama](/reference/papers/sloane-2010-kiama-ag-embedding/)** (Sloane et al. 2010, not an LWC participant), which embeds attribute grammars in Scala. Kiama defines an explicit evaluator with per-attribute caching maps. In `gen-scope` each node carries a lazy attrset of its attribute computations, `_eval`, and the Nix runtime shares evaluated thunks within an evaluation. There is no separate evaluation phase.
 
-The surveyed systems closest to gen's concerns:
+The surveyed systems closest to Gen's concerns:
 
-- **JastAdd** (referenced, not an LWC'13 participant): demand-driven attribute grammar evaluation with aspect-oriented modular extension, where attributes can be added to existing node types without changing their definition. gen-aspects composes configuration concerns in the same modular way. JastAdd compiles to Java, and gen-scope stays in Nix.
-- **Spoofax/NaBL**: NaBL's declarative name binding is the precursor of the scope graph formalism (Néron 2015) that gen-scope implements. NaBL generates a name resolver for a defined DSL. gen-scope provides scope-graph resolution as a library primitive that a framework gives domain meaning.
-- **SugarJ**: library-based syntactic extensibility, where extensions are activated by import. A gen aspect's `includes` works the same way, composing independently developed fragments through import-style edges. SugarJ composes syntax, and gen composes through scope-graph import edges.
-- **MPS**: projectional composition without parsing. MPS's NodeAttribute attaches metadata to nodes whose definition does not know about it. gen-view's `neededBy` is the reverse half of reference resolution: it gathers the nodes that reference a target without the target declaring them.
+- **[JastAdd](/reference/papers/hedin-2003-jastadd-aspect-oriented-ag/)** (referenced, not an LWC'13 participant): demand-driven attribute grammar evaluation with aspect-oriented modular extension, where attributes can be added to existing node types without changing their definition. `gen-aspects` composes configuration concerns in a modular way. JastAdd compiles to Java, and `gen-scope` stays in Nix.
+- **Spoofax/NaBL**: NaBL's declarative name binding is the precursor of the scope graph formalism ([Néron et al. 2015](/reference/papers/neron-2015-scope-graphs/)) that `gen-scope` draws on. NaBL generates a name resolver for a defined DSL. `gen-scope` provides scope-graph resolution as a library primitive that a framework gives domain meaning.
+- **SugarJ**: library-based syntactic extensibility, where extensions are activated by import. A Gen aspect's `includes` works in an analogous way, composing independently developed fragments through import-style edges. SugarJ composes syntax, and Gen composes through scope-graph import edges.
+- **MPS**: projectional composition without parsing. MPS's NodeAttribute attaches metadata to nodes whose definition does not know about it. `gen-view`'s `neededBy` is the reverse half of reference resolution: it gathers the nodes that reference a target without the target declaring them.
 
-Every surveyed workbench is a tool for building languages. gen is a set of libraries for building frameworks. The workbenches produce DSLs for end users, and gen produces evaluation machinery for framework authors. gen works one level up, at the meta-framework level where the surveyed tools work at the meta-language level.
+Every surveyed workbench is a tool for building languages. Gen is a set of libraries for building frameworks. The workbenches produce DSLs for end users, and Gen produces evaluation machinery for framework authors. Gen works one level up, at the meta-framework level where the surveyed tools work at the meta-language level.
 
 ### Applicable Insights
 
-**The feature model as an evaluation checklist.** The six-part feature model (notation, semantics, editor, validation, testing, composability) is a structured checklist for a framework built on gen. gen concentrates on semantics and composability. It defines no custom notation and ships no editor integration. Its inspection support is gen-inspect, which queries a configuration graph and renders it as a diagram.
+**The feature model as an evaluation checklist.** The six-part feature model (notation, semantics, editor, validation, testing, composability) is a structured checklist for a framework built on Gen. Gen concentrates on semantics and composability. It defines no custom notation and ships no editor integration. Its inspection support is `gen-inspect`, which queries a configuration graph and renders it as a diagram.
 
-**Composability is the hardest problem.** The paper's most consistent finding is that composability varies most across tools and remains the hardest feature. gen is organised around that problem: aspects composing into class outputs, rules adding relationships between entities, and channels carrying data between scopes. The benchmark problems on extension composition, language embedding and beyond-grammar restrictions correspond to aspect composition, rule-driven delivery between entities, and guards.
+**Composability is the hardest problem.** The paper's most consistent finding is that composability varies most across tools and remains the hardest feature. Gen is organised around that problem: aspects composing into class outputs, rules adding relationships between entities, and channels carrying data between scopes. The benchmark problems on extension composition, language embedding and beyond-grammar restrictions correspond to aspect composition, rule-driven delivery between entities, and guards.
 
-**Interpreters compose better than generators.** Enso's working hypothesis (Section 4.1) is that interpretive semantics compose more cleanly than translational semantics. gen-scope's demand-driven attribute evaluation interprets the scope graph: attributes are computed on demand with no code generated ahead of time. Attribute definitions from different sources therefore compose without generation conflicts.
+**Interpreters compose better than generators.** Enso's working hypothesis (Section 4.1) is that interpretive semantics compose more cleanly than translational semantics. `gen-scope`'s demand-driven attribute evaluation interprets the scope graph: attributes are computed on demand with no code generated ahead of time. Attribute definitions from different sources therefore compose without generation conflicts.
 
-**Multiple notations.** The trend toward hybrid notation (textual, graphical and tabular in one environment) suggests planning for several views of a configuration from the start. gen-inspect's renderers, such as Mermaid output over the same materialised graph, are read-only graphical projections of this kind.
+**Multiple notations.** The trend toward hybrid notation (textual, graphical and tabular in one environment) suggests planning for several views of a configuration from the start. `gen-inspect`'s renderers, such as Mermaid output over the same materialised graph, are read-only graphical projections of this kind.
 
-**Benchmark methodology.** The paper's criteria for a benchmark problem (self-contained, implementable, feasible, indicative) and for evaluating a solution (assumptions, implementation, variants, usability, impact, composability, limitations) could shape capability benchmarks for gen that test what a user can do, alongside the libraries' correctness suites.
+**Benchmark methodology.** The paper's criteria for a benchmark problem (self-contained, implementable, feasible, indicative) and for evaluating a solution (assumptions, implementation, variants, usability, impact, composability, limitations) could shape capability benchmarks for Gen that test what a user can do, alongside the libraries' correctness suites.
 
 ## Appendix: Follow-up Work
 
@@ -89,4 +89,4 @@ Every surveyed workbench is a tool for building languages. gen is a set of libra
 
 **Composability metrics.** No workbench achieves full composability across all six parts. Formal metrics, such as how many independently developed aspects combine without glue code, merge conflicts or semantic interference, would test whether aspects are the right composition granularity.
 
-**Projectional editing for scope graphs.** MPS shows that projectional editing allows unlimited syntactic composition because nothing is parsed. An editor where the user edits a projection of the scope graph instead of raw Nix would move a gen framework toward a full workbench. The scope graph's hierarchy, nodes with parent and import edges, projects naturally as tree views and graph diagrams.
+**Projectional editing for scope graphs.** MPS shows that projectional editing allows unlimited syntactic composition because nothing is parsed. An editor where the user edits a projection of the scope graph instead of raw Nix would move a Gen framework toward a full workbench. The scope graph's hierarchy, nodes with parent and import edges, projects naturally as tree views and graph diagrams.
