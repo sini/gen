@@ -14,8 +14,8 @@ hero:
   actions:
     - text: Build with gen
       link: /guides/getting-started/
-    - text: Explore gen
-      link: /overview/
+    - text: See how it works
+      link: '#in-practice'
       variant: minimal
 ---
 
@@ -33,7 +33,7 @@ gen gives you the primitives to build the tools you need. Each library has a pre
 </Fragment>
 <Tiles>
   <Tile title="Build a configuration framework" href="/guides/den-on-gen/" tinted>
-    Compose features, entities and relationships into a system of your own. Den already uses four of gen's libraries.
+    Compose features, entities and relationships into a system of your own. Den is built with gen.
   </Tile>
   <Tile title="Configuration that explains itself" href="/features/configuration/" tinted>
     Declare typed options, merge definitions by priority, and see which definitions contributed to a value.
@@ -72,7 +72,7 @@ inputs.gen.url = "github:sini/gen";
 Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the same set, and the quick start below runs exactly that way. The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
 </Section>
 
-<Section kicker="In practice" title="Two machines. One graph.">
+<Section kicker="In practice" title="Two machines. One graph." id="in-practice">
 <Fragment slot="lede">
 Start with a web server and a database. Write their features once, describe which machines need them, then evaluate the graph to see what each machine receives.
 </Fragment>
@@ -218,8 +218,8 @@ Knuth wrote that about a corner of mathematics that had just gone from needing b
   <Tile title="A foundation you can build on" href="/trust/" more="Architecture and guarantees">
     Independent of nixpkgs.lib, with a shared set of contracts and tests across upstream Nix, Determinate Nix and Lix.
   </Tile>
-  <Tile title="From primitives to frameworks" href="/guides/den-on-gen/" more="Den on gen">
-    Den puts gen's primitives to work in an aspect-oriented configuration framework. Build your own framework or use individual libraries wherever they fit.
+  <Tile title="Den is built with gen" href="/guides/den-on-gen/" more="Den on gen">
+    Den, the aspect-oriented configuration framework, is built entirely on gen's primitives. Build your own framework, or use individual libraries wherever they fit.
   </Tile>
 </Tiles>
 
