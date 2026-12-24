@@ -1380,6 +1380,10 @@
               inherit (inputs) gen;
               inherit lib pkgs;
             };
+            catalogue-roster = import ./catalogue-roster.nix {
+              inherit (inputs) gen;
+              inherit lib pkgs;
+            };
             # `sole-evaluator` is NOT here, and its absence is the point: it is reported by
             # `apps.sole-evaluator-report` below. See `mkSoleEvaluatorReport` for the rule.
             pin-coherence = mkPinCoherenceCheck "pin-coherence" pinCoherence;
