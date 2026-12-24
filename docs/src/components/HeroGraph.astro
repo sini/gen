@@ -20,6 +20,10 @@
  * built fleet and plays the same questions, with the build as a replay. `?hero=build|payoff`
  * overrides the prop.
  *
+ * Each beat holds for as long as it takes to read: once its code is typed, its graph changed
+ * and its result listed, it waits for its sentence (0.3 s a word) and a look at the graph.
+ * The story's last frame holds 10 s before it starts again.
+ *
  * The markup is the still frame: the built graph with the `reaches` query on lb-1 answered.
  * Without JavaScript that is what shows; without the data files, the labelled fleet alone.
  * With reduced motion, the steps are buttons that show each beat's end state. Otherwise an
@@ -434,7 +438,7 @@ const regionIds = nodesOfKind('region');
 const envIds = nodesOfKind('env');
 const serviceIds = nodesOfKind('service');
 const hostCount = Object.values(grid).flat().length;
-type DeclSource = ReturnType<typeof decl> & { reveal?: string[]; derive?: string[]; nodes?: number; declared?: number; derived?: number; added: string };
+type DeclSource = ReturnType<typeof decl> & { reveal?: string[]; derive?: string[]; nodes?: number; declared?: number; derived?: number };
 const decls: DeclSource[] = live
   ? [
       {
@@ -442,14 +446,12 @@ const decls: DeclSource[] = live
         reveal: [...serviceOrder.map((s) => `n:${s}`), ...allEdges.filter((e) => e.label === 'dependsOn').map((e) => `e:${key(e.label, e.src, e.dst)}`), 'k:dependsOn'],
         nodes: serviceIds.length,
         declared: ofLabel('dependsOn', 'declaration'),
-        added: `+ ${plural(serviceIds.length, 'service')}, ${ofLabel('dependsOn', 'declaration')} dependsOn`,
       },
       {
         ...decl('fleet.nix', 'regions = { us-east = "prod"; eu-west = "prod"; us-west = "staging"; };'),
         reveal: ['b:prod', 'b:us-east', 'b:eu-west', 'b:staging', 'b:us-west'],
         nodes: regionIds.length + envIds.length,
         declared: inFrom(regionIds),
-        added: `+ ${plural(envIds.length, 'environment')}, ${plural(regionIds.length, 'region')}, ${inFrom(regionIds)} in`,
       },
       ...(
         [
@@ -462,24 +464,20 @@ const decls: DeclSource[] = live
         reveal: hostsOf(r),
         nodes: grid[r].length,
         declared: inFrom(grid[r].map(([h]) => h)),
-        added: `+ ${plural(grid[r].length, 'host')} in ${r}, ${inFrom(grid[r].map(([h]) => h))} in`,
       })),
       {
         ...decl('fleet.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'),
         reveal: [`e:${key('replicaOf', 'db-2', 'db-1')}`, 'k:replicaOf'],
         declared: ofLabel('replicaOf', 'declaration'),
-        added: `+ ${ofLabel('replicaOf', 'declaration')} replicaOf`,
       },
       {
         ...decl('fleet.nix', 'needs = a: b: atom a b "needs:${a}:${b}" [ "dependsOn:${role a}:${role b}" "in:${a}:${region a}" "in:${b}:${region a}" ] [ ];'),
-        added: 'no new edges',
       },
       {
         ...decl('fleet.nix', 'reaches = a: b: edge "reaches" a b [ "needs:${a}:${b}" ] [ "maintenance:${b}" ];'),
         reveal: ['k:reaches'],
         derive: ruleEdges(before),
         derived: ruleEdges(before).length,
-        added: `+ ${ruleEdges(before).length} reaches, derived`,
       },
     ]
   : [];
@@ -490,7 +488,7 @@ const build = decls.map((b, i) => {
   nodeTotal += b.nodes ?? 0;
   declTotal += b.declared ?? 0;
   derivedTotal += b.derived ?? 0;
-  return { ...b, row: `b${i}`, reveal: b.reveal ?? [], derive: b.derive ?? [], answer: `build-${i}`, totals: { nodes: nodeTotal, declared: declTotal, derived: derivedTotal } };
+  return { ...b, row: `b${i}`, reveal: b.reveal ?? [], derive: b.derive ?? [], totals: { nodes: nodeTotal, declared: declTotal, derived: derivedTotal } };
 });
 if (live) {
   const want = { nodes: before!.nodes.length, declared: ofLabel('in', 'declaration') + ofLabel('dependsOn', 'declaration') + ofLabel('replicaOf', 'declaration'), derived: ruleEdges(before).length };
@@ -537,19 +535,12 @@ const asked = askText['lb-1'].match(/^i\.query "SELECT dst FROM reaches WHERE sr
 if (live && asked !== 'lb-1') throw new Error(`HeroGraph: the lb-1 question no longer asks what lb-1 reaches: ${askText['lb-1']}`);
 
 // The narrator: one sentence a beat, its claims read from the same outputs.
-const envOf = (r: string) => factEdges.find((e) => e.label === 'in' && e.src === r)?.dst ?? '';
-const regionOrder = Object.keys(grid);
 const replicas = factEdges.filter((e) => e.label === 'replicaOf');
 const caps: Record<string, string> = live
   ? {
       services: `Declare ${plural(serviceIds.length, 'service')} and the ${plural(ofLabel('dependsOn', 'declaration'), 'dependency', 'dependencies')} between them.`,
-      regions: `Put ${uniq(regionOrder.map(envOf))
-        .map((e) => `${list(regionOrder.filter((r) => envOf(r) === e))} in ${e}`)
-        .join(', and ')}.`,
-      hosts: `Place ${hostCount} hosts in their regions, a list for each.`,
-      replica: `Declare ${list(replicas.map((e) => `${e.src} a replica of ${e.dst}`))}.`,
-      needs: 'A rule: a host needs a host of a service its own depends on, in its own region.',
-      reaches: `A host reaches what it needs unless that host is in maintenance, so gen derives ${plural(ruleEdges(before).length, 'edge')} nobody declared.`,
+      places: `Put ${plural(regionIds.length, 'region')} in ${plural(envIds.length, 'environment')} and ${hostCount} hosts in them; ${list(replicas.map((e) => `${e.src} is a replica of ${e.dst}`))}.`,
+      rules: `Two rules derive ${plural(ruleEdges(before).length, 'edge')} nobody declared: a host reaches its dependencies, unless in maintenance.`,
       failover: 'Another rule: a host reaches a replica of a primary it needs that is in maintenance.',
       'ask-lb1': `Which services can ${asked} reach?`,
       maintain: `Change one declaration: put ${list(maintained)} in maintenance.`,
@@ -559,27 +550,52 @@ const caps: Record<string, string> = live
     }
   : {};
 
-// How long a line stays the newest once it is in: time to read it, capped, so a long rule
-// does not stall the story. A line in the middle of a group holds only until the next arrives;
-// it stays in the card, so the group's last hold covers it too.
-const read = (chars: number) => Math.min(3000, 1200 + 20 * chars);
-const GROUP = 3000;
-// Literal lists arrive whole; a line that says something new about the fleet is typed.
-const line = (i: number, o: { cap?: string; typed?: boolean; hold?: number } = {}) => ({
-  row: build[i].row,
-  reveal: build[i].reveal,
-  derive: build[i].derive,
-  answer: build[i].answer,
-  cap: o.cap,
-  whole: !o.typed,
-  hold: o.hold ?? read(build[i].text.length),
-});
-const beats = live
+// How long a beat holds once everything it shows is in (its code typed, its graph changed,
+// its result listed): 0.3 s a word to read its sentence and 2.5 s to find what it changed,
+// at least 5 s; 2 s more where an edge goes red or is new, or a diff is shown. A payoff (the
+// first answer, the change settled, the why) holds at least 8 s.
+const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+const dwell = (cap: string, o: { mark?: boolean; payoff?: boolean } = {}) =>
+  Math.max(o.payoff ? 8000 : 0, Math.max(5000, 300 * words(caps[cap]) + 2500) + (o.mark ? 2000 : 0));
+
+// The build in three beats, one sentence and one change to the graph each: the services, where
+// everything runs, and the rules. Literal lists arrive whole; the rule that derives is typed.
+const groups = live
   ? [
-      { id: 'services', kind: 'declare', step: 'build', lines: [line(0, { cap: 'services' })] },
-      { id: 'places', kind: 'declare', step: 'build', lines: [line(1, { cap: 'regions', hold: 1500 }), line(2, { cap: 'hosts', hold: 800 }), line(3, { hold: 800 }), line(4, { hold: GROUP })] },
-      { id: 'rules', kind: 'declare', step: 'build', lines: [line(5, { cap: 'replica' }), line(6, { cap: 'needs', hold: 1200 }), line(7, { cap: 'reaches', typed: true })] },
-      { id: 'ask-lb1', kind: 'ask', step: 'ask', cap: 'ask-lb1', q: 'lb-1', boxes: [], waves: reachWaves(lb1!, 'lb-1'), answer: 'lb-1' },
+      { id: 'services', lines: [0], added: [`+ ${plural(serviceIds.length, 'service')},`, plural(ofLabel('dependsOn', 'declaration'), 'dependsOn edge')] },
+      {
+        id: 'places',
+        lines: [1, 2, 3, 4, 5],
+        added: [`+ ${plural(regionIds.length, 'region')}`, `in ${plural(envIds.length, 'environment')},`, `+ ${plural(hostCount, 'host')},`, `+ ${plural(replicas.length, 'replicaOf edge')}`],
+      },
+      { id: 'rules', lines: [6, 7], typed: [7], mark: true, added: [`+ ${ruleEdges(before).length} derived`, 'reaches edges'] },
+    ].map((g) => ({ ...g, answer: `build-${g.id}`, totals: build[g.lines[g.lines.length - 1]].totals }))
+  : [];
+if (live && groups.flatMap((g) => g.lines).join() !== build.map((_, i) => i).join()) throw new Error('HeroGraph: the build beats skip or repeat a declaration');
+type BeatSrc = { id: string; kind: string; step: string; cap: string; dwell: number; answer?: string } & {
+  lines?: { row: string; reveal: string[]; derive: string[]; whole: boolean }[];
+  q?: string;
+  waves?: string[][];
+  boxes?: string[];
+  context?: string;
+  row?: string;
+  block?: string[];
+  rule?: { row: string; cap: string; dwell: number };
+  vanish?: string[];
+  appear?: string[];
+};
+const beats: BeatSrc[] = live
+  ? [
+      ...groups.map((g) => ({
+        id: g.id,
+        kind: 'declare',
+        step: 'build',
+        cap: g.id,
+        answer: g.answer,
+        dwell: dwell(g.id, { mark: g.mark }),
+        lines: g.lines.map((i) => ({ row: build[i].row, reveal: build[i].reveal, derive: build[i].derive, whole: !g.typed?.includes(i) })),
+      })),
+      { id: 'ask-lb1', kind: 'ask', step: 'ask', cap: 'ask-lb1', q: 'lb-1', boxes: [], waves: reachWaves(lb1!, 'lb-1'), answer: 'lb-1', dwell: dwell('ask-lb1', { payoff: true }) },
       {
         id: 'maintain',
         kind: 'maintain',
@@ -587,13 +603,13 @@ const beats = live
         cap: 'maintain',
         context: 'c0',
         row: 'c1',
-        hold: read(changeRows[1].text.length),
+        dwell: dwell('maintain', { mark: true }),
         block: maintained.map((h) => `n:${h}`),
-        rule: { row: 'c2', cap: 'failover', hold: read(changeRows[2].text.length) },
+        rule: { row: 'c2', cap: 'failover', dwell: dwell('failover') },
       },
-      { id: 'derive', kind: 'derive', step: 'change', cap: 'derive', vanish: vanish.map((k) => `e:${k}`), appear: appear.map((k) => `e:${k}`), answer: 'change' },
-      { id: 'rerun', kind: 'ask', step: 'change', cap: 'rerun', q: 'lb-1', boxes: [], waves: reachWaves(lb1After!, 'lb-1'), answer: 'lb-1-after' },
-      { id: 'why-after', kind: 'ask', step: 'why', cap: 'why-after', q: 'why-after', boxes: [], waves: whyA!.waves, answer: 'why-after' },
+      { id: 'derive', kind: 'derive', step: 'change', cap: 'derive', vanish: vanish.map((k) => `e:${k}`), appear: appear.map((k) => `e:${k}`), answer: 'change', dwell: dwell('derive', { mark: true, payoff: true }) },
+      { id: 'rerun', kind: 'ask', step: 'change', cap: 'rerun', q: 'lb-1', boxes: [], waves: reachWaves(lb1After!, 'lb-1'), answer: 'lb-1-after', dwell: dwell('rerun', { mark: true }) },
+      { id: 'why-after', kind: 'ask', step: 'why', cap: 'why-after', q: 'why-after', boxes: [], waves: whyA!.waves, answer: 'why-after', dwell: dwell('why-after', { payoff: true }) },
     ]
   : [];
 
@@ -604,7 +620,7 @@ for (const b of beats) {
   for (const id of named) if (!ids.has(id)) throw new Error(`HeroGraph: beat ${b.id} names ${id}, which is not drawn`);
 }
 
-const buildIds = ['services', 'places', 'rules'];
+const buildIds = groups.map((g) => g.id);
 const answerIds = ['ask-lb1', 'maintain', 'derive', 'rerun', 'why-after'];
 const stories = {
   build: { beats: [...buildIds, ...answerIds], loop: 0, start: 0, still: 3, end: 'ghost' },
@@ -801,9 +817,9 @@ const description = live
           <div class="answer" data-answer="start">
             <span class="muted">fleet.nix · <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> declared edges · <b>{derivedTotal}</b> derived</span>
           </div>
-          {build.map((b) => (
+          {groups.map((b) => (
             <div class="answer" data-answer={b.answer}>
-              <span>{b.added}</span>
+              <span>{b.added.join(' ')}</span>
               <span class="muted">
                 <b>{b.totals.nodes}</b> nodes · <b>{b.totals.declared}</b> edges declared
                 {b.totals.derived > 0 && <> · <b>{b.totals.derived}</b> derived</>}
@@ -904,11 +920,12 @@ const description = live
 
 <script>
   type Wave = string[];
-  type Line = { row: string; reveal: string[]; derive: string[]; answer: string; cap?: string; whole: boolean; hold: number };
-  type Beat = { id: string; step: string; cap?: string } & (
-    | { kind: 'declare'; lines: Line[] }
+  type Line = { row: string; reveal: string[]; derive: string[]; whole: boolean };
+  // `dwell`: how long a beat holds once everything it shows is in, read from its sentence.
+  type Beat = { id: string; step: string; cap: string; dwell: number } & (
+    | { kind: 'declare'; lines: Line[]; answer: string }
     | { kind: 'ask'; q: string; boxes: string[]; waves: Wave[]; answer: string }
-    | { kind: 'maintain'; context: string; row: string; hold: number; block: string[]; rule: { row: string; cap: string; hold: number } }
+    | { kind: 'maintain'; context: string; row: string; block: string[]; rule: { row: string; cap: string; dwell: number } }
     | { kind: 'derive'; vanish: string[]; appear: string[]; answer: string }
   );
   type Story = { beats: string[]; loop: number; start: number; still: number; end: 'ghost' | 'settled' };
@@ -922,6 +939,8 @@ const description = live
   // A beat's sentence leads: its code follows, and the graph moves once the sentence is read.
   const CODE = 150;
   const LEAD = 450;
+  const NEXT = 400; // between the lines of one beat
+  const END = 10000; // the story's last frame, held before it starts again
 
   // A clock that only advances while the figure is on screen, the tab is visible and nobody
   // has paused it. Jumping to a step cancels every wait, which ends whatever was waiting on it.
@@ -1060,8 +1079,7 @@ const description = live
       if (!instant) announce();
     };
     const announce = () => (say.textContent = root.querySelector('.cap.on')?.textContent ?? '');
-    const capOf = (b: Beat) => b.cap ?? (b.kind === 'declare' ? b.lines[0].cap! : '');
-    const stepTo = (i: number) =>
+        const stepTo = (i: number) =>
       pick('.step').forEach((el) => {
         const on = el.dataset.step === seq[i].step;
         el.classList.toggle('on', on);
@@ -1136,26 +1154,28 @@ const description = live
     const declare = async (b: Extract<Beat, { kind: 'declare' }>) => {
       root.classList.remove('dimming');
       useSheet('build');
-      for (const l of b.lines) {
-        if (l.cap) {
-          caption(l.cap);
-          await wait(CODE);
-        }
-        const row = addRow(l.row);
-        await arrive(row, l.whole);
-        await wait(LEAD - CODE);
-        const stagger = Math.min(60, 600 / Math.max(1, l.reveal.length));
-        l.reveal.forEach((id, i) => solidify(id, Math.round(i * stagger)));
-        l.derive.forEach((id, i) => later(i * 110, () => drawIn(id)));
-        show(l.answer);
-        await wait(l.hold - 300);
-        settle(l.reveal);
+      caption(b.cap);
+      await wait(CODE);
+      // The beat's lines come in one under another, all highlighted, each changing the graph
+      // as it lands; the dwell starts once the last is in.
+      for (const [n, l] of b.lines.entries()) {
+        if (n) await wait(NEXT);
+        await arrive(addRow(l.row, n > 0), l.whole);
+        later(LEAD - CODE, () => {
+          const stagger = Math.min(60, 600 / Math.max(1, l.reveal.length));
+          l.reveal.forEach((id, i) => solidify(id, Math.round(i * stagger)));
+          l.derive.forEach((id, i) => later(i * 110, () => drawIn(id)));
+        });
       }
+      await wait(LEAD - CODE);
+      show(b.answer);
+      await wait(b.dwell);
+      b.lines.forEach((l) => settle(l.reveal));
     };
 
     const ask = async (b: Extract<Beat, { kind: 'ask' }>) => {
       leave();
-      caption(b.cap!);
+      caption(b.cap);
       const q = one(`.q[data-q="${b.q}"]`);
       // On the built fleet the question is already in the bar: it is asked, not retyped.
       const ready = bar.dataset.mode === 'ask' && q.classList.contains('on') && q.textContent!.length === size(q);
@@ -1177,15 +1197,15 @@ const description = live
       await wait(450);
       show(b.answer);
       for (let n = 0; rowsOf(b.answer, n).length; n++) {
+        if (n) await wait(450);
         rowsOf(b.answer, n).forEach((el) => el.classList.add('shown'));
-        await wait(450);
       }
-      await wait(2800);
+      await wait(b.dwell);
     };
 
     const maintain = async (b: Extract<Beat, { kind: 'maintain' }>) => {
       leave();
-      caption(b.cap!);
+      caption(b.cap);
       useSheet('change');
       const context = one(`[data-r="${b.context}"]`);
       context.classList.add('in');
@@ -1194,17 +1214,17 @@ const description = live
       await arrive(addRow(b.row), false);
       await wait(300);
       add(b.block, 'block');
-      await wait(b.hold - 300);
+      await wait(b.dwell);
       // The rule that acts on it, highlighted with it.
       caption(b.rule.cap);
       await wait(CODE);
       await arrive(addRow(b.rule.row, true), true);
-      await wait(b.rule.hold);
+      await wait(b.rule.dwell);
     };
 
     // The edge the change removes goes red and fades; then the one it adds is drawn in.
     const derive = async (b: Extract<Beat, { kind: 'derive' }>) => {
-      caption(b.cap!);
+      caption(b.cap);
       await wait(LEAD);
       show(b.answer);
       for (const id of b.vanish) {
@@ -1225,7 +1245,7 @@ const description = live
         await wait(800);
       }
       rowsOf(b.answer, 2).forEach((el) => el.classList.add('shown'));
-      await wait(3200);
+      await wait(b.dwell);
     };
 
     const beat = (b: Beat) =>
@@ -1273,8 +1293,9 @@ const description = live
           await beat(seq[i]);
           if (tok !== token) return;
           if (++i === seq.length) {
+            await wait(END);
             i = story.loop;
-            caption(capOf(seq[i]));
+            caption(seq[i].cap);
             stepTo(i);
             toStart(story.end);
             await wait(1200);
