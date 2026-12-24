@@ -176,9 +176,9 @@ ecosystem needs `lib.*` alone it pulls the pinned `github:nix-community/nixpkgs.
 nixpkgs — policy stated in `ci/flake.nix` and visible in every `ci/` lock file.
 
 **One `.lib` export per library.** Structurally enforced: the roster reads `genInputs.gen-<name>.lib`
-for 21 of the 23 roster members — gen-class and gen-assemble are the exceptions (both
-hub-injected via `import "${genInputs.gen-<name>}/lib" { … }` rather than a direct `.lib` read), and
-their flakes export `.lib` too — so a library that renames, wraps or drops that output fails hub
+for all 23 roster members. Five of them (gen-assemble, gen-delivery, gen-inspect, gen-program,
+gen-rules) publish it unapplied, and the hub applies each once to its own substrate
+(`lib/hubSubstrate.nix`). So a library that renames, wraps or drops that output fails hub
 evaluation at its first consumer. All 23 library flakes declare it today.
 
 **Every library gates on its own CI.** All 23 library repos build their `ci/flake.nix` on
@@ -309,8 +309,8 @@ is still being settled — and it is **empty today**.
 
 Libraries declare their class honestly: **A** pure `{}`, **B** gen-prelude, **C** nixpkgs-lib,
 **D** nixpkgs-lib plus a gen dependency. Classes C and D are empty among the roster libraries. The
-graph is strictly acyclic, and most libraries have five inputs or fewer. Each group below depends
-only on the groups above it:
+graph is strictly acyclic, and most libraries have five inputs or fewer. Each block below is one
+dependency depth: a library depends only on blocks above it.
 
 ```
 gen-algebra   zero inputs (Class A)
@@ -369,7 +369,7 @@ gen-dispatch, selector equality in gen-select, and the content-addressed `id_has
 **Step, loop and ordering are separate concerns.** gen-dispatch is the pure relational dispatch *step*,
 a function of `(rules, context)` that never sorts and never iterates. Group ordering is a forward
 producers-first order computed by gen-graph's `phaseOrder` over the condensation. The convergence *loop*
-lives in gen-resolve via `gen-scope.circular` (Kleene ascent). Recomputing at the fixpoint makes the
+is `gen-scope.circular`'s Kleene ascent. Recomputing at the fixpoint makes the
 action set a function of the converged state, so no cross-pass bookkeeping is needed.
 
 **Actions are opaque.** gen-dispatch groups actions but never interprets them; gen-view materializes
