@@ -1,41 +1,76 @@
 ---
-title: Add gen to a Flake
-description: Use one library directly, or wire the hub to build NixOS systems.
+title: Add Gen to a Flake
+description: Use one Gen library directly (with or without flakes), or wire the hub into flake-parts to build NixOS systems.
 source:
   - README.md
 ---
 
-import { Aside, Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
-
-You can bring gen into a flake in two ways. Take one library's `.lib` when you need one
-feature. Import the hub's flake-parts module when you want a gen module tree built into
-`nixosConfigurations`.
+Bring Gen into a project in two ways: load one library when you need a single capability, or wire
+the **Gen hub** (the `sini/gen` repository pinning all 23 libraries together as one **roster**)
+into `flake-parts` to build `nixosConfigurations` from a Gen module tree. Gen works with flakes
+and with plain Nix (`builtins.fetchGit` or a local checkout).
 
 <Tabs>
-<TabItem label="One library">
+<TabItem label="One library (flake)">
 
-```nix
+Save this as `flake.nix` (requires `nix-command` and `flakes`; if inside a Git repo, run
+`git add flake.nix` first). `reachableFrom` only needs an `edges` function on its accessor record:
+
+```nix title="flake.nix"
 {
   inputs.gen-graph.url = "github:sini/gen-graph";
 
   outputs = { gen-graph, ... }:
     let
       graph = gen-graph.lib;
+      deps = { web = [ "api" ]; api = [ "db" ]; db = [ ]; };
     in
     {
-      # use graph.reachableFrom, graph.roots, ... directly
+      webDeps = graph.reachableFrom { edges = id: deps.${id} or [ ]; } "web";
     };
 }
 ```
 
-A flake that reads `inputs.gen-<name>.lib` does not need the hub. Without flakes,
-`import ./gen-graph { }` on a checkout returns the same library, with its dependencies read
-from its own `flake.lock`. [Getting Started](/guides/getting-started/) is a complete example.
+```console
+$ nix eval --json .#webDeps
+["api","db"]
+```
+
+A flake that reads `inputs.gen-<name>.lib` does not need the hub. Five libraries
+(`gen-assemble`, `gen-delivery`, `gen-inspect`, `gen-program` and `gen-rules`) expose a function
+at `.lib` that expects its dependency libraries as arguments; see
+[Libraries](/reference/libraries/#taking-one-library-or-all-of-them). [Getting Started](/guides/getting-started/)
+walks through a second standalone `gen-graph` example.
 
 </TabItem>
-<TabItem label="The hub">
+<TabItem label="Without flakes">
+
+Plain Nix loads either the whole hub roster or a single library with `builtins.fetchGit` (or
+`import ./gen { }` / `import ./gen-graph { }` on a local checkout, reading dependencies from
+`flake.lock`). Save this as `without-flakes.nix` and run `nix eval --json --file without-flakes.nix`
+(`nix-command` enabled; returns `["api","db"]`):
+
+```nix title="without-flakes.nix"
+let
+  # Whole hub roster: graph, merge, schema, aspects, program, ...
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
+
+  # Or a single library directly:
+  graph = import (builtins.fetchGit "https://github.com/sini/gen-graph") { };
+in
+graph.reachableFrom { edges = id: { web = [ "api" ]; api = [ "db" ]; }.${id} or [ ]; } "web"
+```
+
+</TabItem>
+<TabItem label="The hub (flake-parts)">
+
+`inputs.gen.flakeModules.default` is the `flake-parts` route (flakes required). Without flakes,
+import the hub roster with `import (builtins.fetchGit "https://github.com/sini/gen") { }` and call
+`gen.delivery.project` and `gen.delivery.realize` directly (see [Delivery](/features/delivery/)).
+
+Complete `flake.nix` wiring a Gen module tree into `flake-parts`:
 
 ```nix
 {
@@ -61,9 +96,10 @@ from its own `flake.lock`. [Getting Started](/guides/getting-started/) is a comp
 }
 ```
 
-1. The hub's flake-parts module. It composes the tree and sets `flake.nixosConfigurations`.
-2. A directory of gen modules. The `.nix` files in it are loaded as gen modules.
-3. The declaration of which aspect keys are classes. The tree reads the same file.
+1. The hub's `flake-parts` module. It composes the tree and sets `flake.nixosConfigurations`.
+2. A directory of Gen modules. The `.nix` files in it are loaded as Gen modules.
+3. The declaration of which aspect keys are classes (target modules such as `nixos`) or channels.
+   The tree reads the same file.
 4. Required. The attribute path of the registry whose members become systems.
 5. NixOS modules added to one system, such as its hardware configuration.
 
@@ -75,34 +111,36 @@ builds the systems.
 
 ## The hub options
 
-`inputs.gen.flakeModules.default` declares these options under `gen`:
+A **terminal** is a function that turns a node's collected modules for a class (such as `nixos`)
+into a built artifact (such as a `nixosSystem`). `inputs.gen.flakeModules.default` declares these
+options under `gen`:
 
 | option | default | what it sets |
 |---|---|---|
-| `tree` | `null` | A directory of gen modules. They are merged by gen's own module system, gen-merge, and never by nixpkgs. |
-| `modules` | `[ ]` | More gen modules, added to the tree. |
-| `specialArgs` | `{ }` | Extra module arguments for the tree, merged over the gen libraries the hub passes in. |
+| `tree` | `null` | A directory of Gen modules. They are merged by Gen's own module system, `gen-merge`, and never by nixpkgs. |
+| `modules` | `[ ]` | More Gen modules, added to the tree. |
+| `specialArgs` | `{ }` | Extra module arguments for the tree, merged over the Gen libraries the hub passes in. |
 | `aspectCnf` | none | The `mkAspectSchema` argument: which aspect keys are classes, such as `nixos`, and which are channels. Required. Without it the build fails with an error. |
 | `nodeRegistryPath` | none | The attribute path, in the composed values, of the registry holding the systems to build, for example `[ "hosts" ]` or `[ "fleet" "hosts" ]`. Required. A missing path fails with an error listing the top-level keys. A wrong path fails with an error naming the segment it could not find and the keys present beside it. |
 | `extraModules.<node>` | `{ }` | NixOS modules added to one node's system. A node with no `nixos` content fails with an error. Key this from your own node list, never from `nixosConfigurations`. |
-| `nixpkgs` | `inputs.nixpkgs` | The nixpkgs whose `lib.nixosSystem` builds each system. `null` removes the default `nixos` terminal. |
-| `terminals` | `{ }` | One terminal per class: the function that turns a node's modules into a built artifact. A default `nixos` terminal is added unless you supply one. |
-| `inject` | `{ genValues = …; }` | Values passed to your flake-parts modules as module arguments. |
+| `nixpkgs` | `inputs.nixpkgs or null` | The nixpkgs whose `lib.nixosSystem` builds each system. When `null` (or when `inputs.nixpkgs` is absent), the default `nixos` terminal is skipped and only terminals in `gen.terminals` run. |
+| `terminals` | `{ }` | One terminal per class: the function that turns a node's modules into a built artifact. A default `nixos` terminal is added when `gen.nixpkgs` is non-null unless you supply your own `terminals.nixos`. |
+| `inject` | `{ genValues = …; }` | Values passed to your `flake-parts` modules as module arguments. |
 | `injectPerSystem` | `false` | Also pass `inject` to every `perSystem` module. |
 
-Two read-only values let you look at the result: `gen.composed` (the composed values) and
-`gen.realized` (every built artifact, keyed by class and node). `flake.nixosConfigurations`
-is `gen.realized.nixos`.
+Two read-only internal handles let you inspect the result: `gen.composed` (the compose result,
+whose composed option values live at `gen.composed.values`) and `gen.realized` (every built
+artifact, keyed by class and node). `flake.nixosConfigurations` is `gen.realized.nixos or { }`.
 
 Name one registry in `nodeRegistryPath`. To build systems from several registries, declare
 an option in your tree that merges them with `mkMerge`, and name that option's path.
 
 ## Module arguments
 
-Modules in `gen.tree` receive the gen libraries they build with: `genMerge`, `genSchema`,
+Modules in `gen.tree` receive the Gen libraries they build with: `genMerge`, `genSchema`,
 `genAspects`, `genTypes` and `genPrelude`. Add others through `gen.specialArgs`.
 
-Your ordinary flake-parts modules receive the composed values as `genValues`:
+Your ordinary `flake-parts` modules receive the composed values as `genValues` (partial module):
 
 ```nix
 { genValues, ... }:
@@ -111,26 +149,32 @@ Your ordinary flake-parts modules receive the composed values as `genValues`:
 }
 ```
 
-To get library arguments in your flake-parts modules too, import
+To get library arguments in your `flake-parts` modules too, import
 `inputs.gen.flakeModules.genLibs`. It adds `genAlgebra`, `genSchema`, `genAspects`,
 `genScope`, `genGraph`, `genSelect`, `genBind` and `genDispatch`.
 
 ## The whole library set
 
-`inputs.gen.lib.roster` holds every gen library under a short name:
-`graph`, `merge`, `schema`, `aspects`, `program` and the rest. Each value is the same as
-`inputs.gen-<name>.lib`.
+`inputs.gen.lib.roster` holds every Gen library under a short name: `graph`, `merge`, `schema`,
+`aspects`, `program` and the rest. The hub supplies their library dependencies for you (including
+for the five libraries whose own `.lib` is a function; see
+[Libraries](/reference/libraries/#taking-one-library-or-all-of-them)). Without flakes,
+`import (builtins.fetchGit "https://github.com/sini/gen") { }` returns the same roster attrset.
+Partial expression (with `g` bound to an accessor record):
 
 ```nix
-let gen = inputs.gen.lib.roster; in
+let
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
+  # With flakes: gen = inputs.gen.lib.roster;
+in
 gen.graph.reachableFrom g "web"
 ```
 
 ## An outputs terminal over flake-parts
 
-A terminal can build flake outputs as well as NixOS systems. gen-bind's
-`crossing.mkOutputsTerminal` takes an `evaluate` function. The hub's
-`lib.flakePartsEvaluate` is that function for flake-parts:
+A terminal can build flake outputs as well as NixOS systems. `gen-bind`'s
+`crossing.mkOutputsTerminal` takes an `evaluate` function. The hub's `lib.flakePartsEvaluate`
+is that function for `flake-parts` (partial expression):
 
 ```nix
 genBind.crossing.mkOutputsTerminal (inputs.gen.lib.flakePartsEvaluate {
@@ -140,10 +184,8 @@ genBind.crossing.mkOutputsTerminal (inputs.gen.lib.flakePartsEvaluate {
 })
 ```
 
-<Aside type="caution">
-`flakeModules.default` and `lib.flakePartsEvaluate` are an interim entry point. A framework
-interface will replace them. Expect their options to change.
-</Aside>
+Frameworks built on Gen, such as [Den](/guides/den-on-gen/), wrap Gen's libraries in their own
+domain vocabulary.
 
 <CardGrid>
   <LinkCard title="From an Aspect to a NixOS System" href="/guides/aspects-to-nixos/"
