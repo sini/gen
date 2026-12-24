@@ -11,14 +11,24 @@
 #       own layer or a lower one. A violation names the edge and both rows: "gen-class (Selection)
 #       depends on gen-link (Framework), a higher layer".
 #
+# Before either, the map's SHAPE: a non-empty `layers` list, each layer a `label` string and a
+# non-empty `members` list, each member a `name` string. A malformed map or an empty layer is refused
+# by name, and the arming below is skipped, since its seeds are deltas on a well-formed map.
+#
+# THE LEDE'S FIGURES. The homepage lede (`docs/src/content/docs/index.mdx`) spells the counts out:
+# "Twenty-three libraries. Five layers." Both are read back as number words; the library figure must
+# equal the roster's member count and the layer figure the map's layer count. A missing sentence, a
+# second one, and a word that is no number word are each named.
+#
 # The edges are `ci/lock-facts.nix`'s, read through the hub's own resolver exactly as
 # `ci/lock-tiers.nix` reads them; no second lock reader.
 #
-# THE IN-CELL ARMING runs on every build, each seed a delta against the committed map: one library
-# moved to the bottom layer, chosen so that one of its inputs is left above it (an upward edge); one
-# member dropped; one member listed twice; and gen-vars added. Each seed must change the map, and each
-# must be refused with the specific message it plants, so an arm cannot pass by not having been
-# planted or by a message the map already carried.
+# THE IN-CELL ARMING runs on every build, each seed a delta against the committed map or lede: one
+# library moved to the bottom layer, chosen so that one of its inputs is left above it (an upward
+# edge); one member dropped; one member listed twice; gen-vars added; the middle layer emptied; and
+# each lede figure replaced by the word for one more. Each seed must change its input, and each must
+# be refused with the specific message it plants, so an arm cannot pass by not having been planted or
+# by a message the committed input already carried.
 #
 # The report also carries gen-graph's depth layering (`coneRank`, via lock-facts) beside the map's
 # rows. It is information, not a gate: the map's grouping is editorial, and depth does not reproduce it.
@@ -49,8 +59,46 @@ let
 
   namesOf = layer: map (m: m.name) layer.members;
 
+  # The map's shape, as messages; [ ] when every later step can read it.
+  shape =
+    m:
+    let
+      layers = m.layers or null;
+      layerName =
+        i: l: if l ? label && builtins.isString l.label then l.label else "layer ${toString (i + 1)}";
+      layerShape =
+        i: l:
+        if !(builtins.isAttrs l) then
+          [ "layer ${toString (i + 1)} is not an object" ]
+        else
+          lib.optional (!(l ? label && builtins.isString l.label)) "layer ${toString (i + 1)} has no label"
+          ++ (
+            if !(l ? members && builtins.isList l.members) then
+              [ "the ${layerName i l} layer has no members list" ]
+            else if l.members == [ ] then
+              [ "the ${layerName i l} layer has no members" ]
+            else
+              lib.concatLists (
+                lib.imap0 (
+                  j: e:
+                  lib.optional (
+                    !(builtins.isAttrs e && e ? name && builtins.isString e.name)
+                  ) "member ${toString (j + 1)} of the ${layerName i l} layer has no name"
+                ) l.members
+              )
+          );
+    in
+    if !(builtins.isList layers) then
+      [ "the map has no layers list" ]
+    else if layers == [ ] then
+      [ "the map has no layers" ]
+    else
+      lib.concatLists (lib.imap0 layerShape layers);
+
   # Every problem with a map, as messages; [ ] when the map holds.
-  problems =
+  problems = m: if shape m != [ ] then shape m else placement m;
+
+  placement =
     m:
     let
       layers = m.layers;
@@ -100,6 +148,118 @@ let
     ++ upward;
 
   committed = problems map';
+  armed = shape map' == [ ];
+
+  # ── the lede's spelled-out figures ──
+  lede = builtins.readFile ../docs/src/content/docs/index.mdx;
+  ones = [
+    "zero"
+    "one"
+    "two"
+    "three"
+    "four"
+    "five"
+    "six"
+    "seven"
+    "eight"
+    "nine"
+    "ten"
+    "eleven"
+    "twelve"
+    "thirteen"
+    "fourteen"
+    "fifteen"
+    "sixteen"
+    "seventeen"
+    "eighteen"
+    "nineteen"
+  ];
+  tens = {
+    twenty = 20;
+    thirty = 30;
+    forty = 40;
+    fifty = 50;
+    sixty = 60;
+    seventy = 70;
+    eighty = 80;
+    ninety = 90;
+  };
+  onesValue = w: lib.findFirst (i: builtins.elemAt ones i == w) null (lib.range 0 19);
+  # A number word (zero to ninety-nine, any case) as an integer; null when it is none.
+  wordValue =
+    w:
+    let
+      parts = lib.splitString "-" (lib.toLower w);
+      a = builtins.head parts;
+      b = onesValue (lib.last parts);
+    in
+    if builtins.length parts == 1 then
+      if onesValue a != null then onesValue a else tens.${a} or null
+    else if builtins.length parts == 2 && tens ? ${a} && b != null && b > 0 then
+      tens.${a} + b
+    else
+      null;
+  # The inverse, capitalised, for the seeds.
+  wordOf =
+    n:
+    let
+      w =
+        if n < 20 then
+          builtins.elemAt ones n
+        else
+          let
+            t = lib.findFirst (k: tens.${k} == n - lib.mod n 10) null (builtins.attrNames tens);
+          in
+          t + lib.optionalString (lib.mod n 10 > 0) "-${builtins.elemAt ones (lib.mod n 10)}";
+    in
+    lib.toUpper (builtins.substring 0 1 w) + builtins.substring 1 (-1) w;
+
+  figurePattern = "([A-Za-z0-9]+(-[A-Za-z0-9]+)?) libraries[.] ([A-Za-z0-9]+(-[A-Za-z0-9]+)?) layers[.]";
+  sentence = "\"N libraries. M layers.\"";
+  rosterCount = builtins.length keys;
+  layerCount = if builtins.isList (map'.layers or null) then builtins.length map'.layers else null;
+
+  # The lede's figures read out of `text`, as { libraries; layers; } words, or messages.
+  figuresOf =
+    text:
+    let
+      spans = builtins.filter builtins.isList (builtins.split figurePattern text);
+    in
+    if spans == [ ] then
+      { problems = [ "index.mdx has no ${sentence} sentence in the architecture lede" ]; }
+    else if builtins.length spans > 1 then
+      { problems = [ "index.mdx has more than one ${sentence} sentence" ]; }
+    else
+      {
+        problems = [ ];
+        libraries = builtins.elemAt (builtins.head spans) 0;
+        layers = builtins.elemAt (builtins.head spans) 2;
+      };
+
+  figureProblems =
+    text:
+    let
+      f = figuresOf text;
+      check =
+        what: word: count: noun:
+        let
+          v = wordValue word;
+        in
+        if v == null then
+          [ "\"${word}\" (the ${what} figure in index.mdx's lede) is not a number word" ]
+        else
+          lib.optional (
+            v != count
+          ) "index.mdx's lede says \"${word} ${what}\" (${toString v}), but ${noun} ${toString count}";
+    in
+    if f.problems != [ ] then
+      f.problems
+    else
+      check "libraries" f.libraries rosterCount "the roster's member count is"
+      ++ check "layers" f.layers layerCount "the map's layer count is";
+
+  committedFigures = figureProblems lede;
+  ledeFigures = figuresOf lede;
 
   # ── seeds, each a delta against the committed map ──
   bottom = builtins.length map'.layers - 1;
@@ -161,9 +321,48 @@ let
     ]
   );
 
-  refusedWith = m: msg: builtins.elem msg (problems m) && !(builtins.elem msg committed);
+  # Empty: the middle layer's members removed.
+  middle = builtins.div (builtins.length map'.layers) 2;
+  emptiedLabel = (builtins.elemAt map'.layers middle).label;
+  seededEmpty = setMembers middle (_: [ ]);
 
-  gate = {
+  # Figures: each lede word replaced by the word for one more.
+  bumpLib = wordOf (rosterCount + 1);
+  bumpLayers = wordOf (layerCount + 1);
+  ledeLibSeed =
+    builtins.replaceStrings
+      [ "${ledeFigures.libraries} libraries." ]
+      [
+        "${bumpLib} libraries."
+      ]
+      lede;
+  ledeLayerSeed =
+    builtins.replaceStrings
+      [ "${ledeFigures.layers} layers." ]
+      [
+        "${bumpLayers} layers."
+      ]
+      lede;
+
+  refusedWith = m: msg: builtins.elem msg (problems m) && !(builtins.elem msg committed);
+  ledeRefusedWith =
+    text: msg: builtins.elem msg (figureProblems text) && !(builtins.elem msg committedFigures);
+
+  figureGate = {
+    figures-hold = committedFigures == [ ];
+  }
+  // lib.optionalAttrs (committedFigures == [ ]) {
+    arming-library-word-seed-applied =
+      ledeLibSeed != lede && (figuresOf ledeLibSeed).libraries or null == bumpLib;
+    arming-library-word-refused = ledeRefusedWith ledeLibSeed "index.mdx's lede says \"${bumpLib} libraries\" (${toString (rosterCount + 1)}), but the roster's member count is ${toString rosterCount}";
+    arming-layer-word-seed-applied =
+      ledeLayerSeed != lede && (figuresOf ledeLayerSeed).layers or null == bumpLayers;
+    arming-layer-word-refused = ledeRefusedWith ledeLayerSeed "index.mdx's lede says \"${bumpLayers} layers\" (${toString (layerCount + 1)}), but the map's layer count is ${toString layerCount}";
+  };
+
+  gate = figureGate // (if armed then mapGate else { map-holds = false; });
+
+  mapGate = {
     map-holds = committed == [ ];
     arming-upward-seed-applied =
       seededUp != map'
@@ -177,6 +376,9 @@ let
     arming-dup-refused = refusedWith seededDup "gen-${dupMember.name} is listed in more than one layer";
     arming-excluded-seed-applied = seededVars != map';
     arming-excluded-refused = refusedWith seededVars "gen-vars is excluded from the roster (ADR-0003) and must not be listed";
+    arming-empty-seed-applied =
+      seededEmpty != map' && (builtins.elemAt seededEmpty.layers middle).members == [ ];
+    arming-empty-refused = refusedWith seededEmpty "the ${emptiedLabel} layer has no members";
   };
   gateKeys = builtins.attrNames gate;
   failed = builtins.filter (k: gate.${k} != true) gateKeys;
@@ -200,19 +402,36 @@ let
   ) facts.layers;
 
   report = {
-    inherit failed gate committed;
-    seeds = {
-      upward = {
-        library = moved.m.name;
-        from = movedFrom;
-        to = bottomLabel;
-        message = upMessage;
-      };
-      dropped = droppedName;
-      duplicated = dupMember.name;
-      excluded = "vars";
+    inherit
+      failed
+      gate
+      committed
+      committedFigures
+      ;
+    figures = {
+      libraries = ledeFigures.libraries or null;
+      layers = ledeFigures.layers or null;
+      inherit rosterCount layerCount;
     };
-    depthLayers = depthView;
+    seeds =
+      if armed then
+        {
+          upward = {
+            library = moved.m.name;
+            from = movedFrom;
+            to = bottomLabel;
+            message = upMessage;
+          };
+          dropped = droppedName;
+          duplicated = dupMember.name;
+          excluded = "vars";
+          emptied = emptiedLabel;
+          libraryWord = lib.optionalString (committedFigures == [ ]) bumpLib;
+          layerWord = lib.optionalString (committedFigures == [ ]) bumpLayers;
+        }
+      else
+        "skipped: the map is malformed";
+    depthLayers = if armed then depthView else null;
   };
 in
 pkgs.runCommand "stackmap-layers"
@@ -220,12 +439,15 @@ pkgs.runCommand "stackmap-layers"
     report = builtins.toJSON report;
     passAsFile = [ "report" ];
     passthru = {
-      inherit committed depthView;
+      inherit committed committedFigures depthView;
       seeded = {
         upward = problems seededUp;
         drop = problems seededDrop;
         dup = problems seededDup;
         vars = problems seededVars;
+        empty = problems seededEmpty;
+        libraryWord = figureProblems ledeLibSeed;
+        layerWord = figureProblems ledeLayerSeed;
       };
     };
   }
@@ -234,7 +456,7 @@ pkgs.runCommand "stackmap-layers"
     cat "$reportPath"
     echo
     ${lib.optionalString (failed != [ ]) ''
-      echo ${lib.escapeShellArg "HOMEPAGE LIBRARY MAP DRIFT — docs/src/data/stackmap-layers.json no longer holds every roster member exactly once with no upward edge against flake.lock, or an arming seed stopped firing: ${lib.concatStringsSep " " failed}. Problems: ${lib.concatStringsSep "; " committed}"} >&2
+      echo ${lib.escapeShellArg "HOMEPAGE LIBRARY MAP DRIFT — docs/src/data/stackmap-layers.json no longer holds every roster member exactly once in a non-empty layer with no upward edge against flake.lock, the index.mdx lede's spelled-out figures disagree with the roster or the map, or an arming seed stopped firing: ${lib.concatStringsSep " " failed}. Problems: ${lib.concatStringsSep "; " (committed ++ committedFigures)}"} >&2
       exit 1
     ''}
     cp "$reportPath" "$out"
