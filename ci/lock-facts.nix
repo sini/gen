@@ -11,14 +11,19 @@
 # IT LIVES IN `ci/`, NOT ON `gen.lib`. The facts describe the hub's lock, which is not the lock a
 # consumer resolves: a consumer's own lock and its `follows` decide that. Publishing them on the
 # consumer-facing surface would state facts about a graph the consumer does not have. The file reads
-# builtins only, so moving it is a wiring change if a consumer ever needs it.
+# builtins and its arguments only, so moving it is a wiring change if a consumer ever needs it.
 #
-# AN EDGE RESOLVES BY THE LOCK'S OWN RULE: a string is a node key, a list is a `follows` path walked
-# from the root. An edge that resolves to a node no root input names is refused by name. That is a
-# member pinning its own copy of a sibling, a lock defect, never an edge to drop in silence.
+# AN EDGE RESOLVES THROUGH THE HUB'S OWN RESOLVER, never a copy of it: `resolve` is the one rule
+# `./default.nix` declares (a string is a node key, a list is a `follows` path walked from the root),
+# handed in by the caller. Input `i` of root input `n` is the root path `[ n i ]`, the member-relative
+# form `default.nix` itself uses. An edge that resolves to a node no root input names is refused by
+# name. That is a member pinning its own copy of a sibling, a lock defect, never an edge to drop in
+# silence.
 {
   # The parsed `flake.lock`.
   lock,
+  # The hub's resolver, `lock: segs: nodeKey` (`./default.nix`'s `fetch.resolve`).
+  resolve,
   # gen-graph's `lib` (the roster's `graph`).
   graph,
   # The roster library names, as root input names (`gen-<key>`).
@@ -27,14 +32,7 @@
 let
   rootNames = builtins.attrNames lock.nodes.${lock.root}.inputs;
 
-  following =
-    node: inp:
-    let
-      v = (lock.nodes.${node}.inputs or { }).${inp};
-    in
-    if builtins.isString v then v else builtins.foldl' following lock.root v;
-
-  keyOf = name: following lock.root name;
+  keyOf = name: resolve lock [ name ];
 
   # Node key → the root input that names it.
   byKey = builtins.listToAttrs (
@@ -54,7 +52,10 @@ let
         name = inp;
         value =
           let
-            k = following (keyOf n) inp;
+            k = resolve lock [
+              n
+              inp
+            ];
           in
           byKey.${k}
             or (throw "lock-facts: input `${inp}` of `${n}` resolves to lock node `${k}`, which no root input names; the lock carries a second copy of that input instead of following the root");
