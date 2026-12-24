@@ -1,0 +1,206 @@
+---
+// The example's outcome, drawn before its steps: which aspects each machine
+// receives, and the one it receives through an include. Static inline SVG,
+// with a wide and a tall layout; the text alternative is the figure's label.
+type Pt = { x: number; y: number };
+type Layout = {
+	box: [number, number];
+	nodes: Record<string, Pt>;
+	derived: string;
+	derivedLabel: Pt;
+	includesLabel: Pt;
+};
+
+const hosts = ['web', 'db'];
+const declared: [string, string][] = [
+	['web', 'nginx'],
+	['web', 'ssh'],
+	['db', 'monitoring'],
+];
+
+const wide: Layout = {
+	box: [760, 290],
+	nodes: {
+		web: { x: 90, y: 70 },
+		db: { x: 90, y: 190 },
+		nginx: { x: 390, y: 40 },
+		monitoring: { x: 390, y: 190 },
+		ssh: { x: 660, y: 115 },
+	},
+	derived: 'M 140 204 C 300 268, 560 262, 652 136',
+	derivedLabel: { x: 420, y: 280 },
+	includesLabel: { x: 505, y: 158 },
+};
+
+const tall: Layout = {
+	box: [340, 300],
+	nodes: {
+		web: { x: 80, y: 36 },
+		db: { x: 260, y: 36 },
+		nginx: { x: 50, y: 150 },
+		monitoring: { x: 260, y: 150 },
+		ssh: { x: 150, y: 270 },
+	},
+	derived: 'M 306 46 C 342 120, 342 250, 192 272',
+	derivedLabel: { x: 296, y: 200 },
+	includesLabel: { x: 232, y: 226 },
+};
+
+const half = (n: string) => (hosts.includes(n) ? { w: 46, h: 18 } : { w: n.length * 4.6 + 22, h: 16 });
+
+// A gentle S from one node's edge to another's, leaving and arriving
+// horizontally in the wide layout and vertically in the tall one.
+const link = (l: Layout, a: string, b: string, vertical: boolean) => {
+	const p = l.nodes[a];
+	const q = l.nodes[b];
+	if (vertical) {
+		const y1 = p.y + half(a).h;
+		const y2 = q.y - half(b).h;
+		const my = (y1 + y2) / 2;
+		return `M ${p.x} ${y1} C ${p.x} ${my}, ${q.x} ${my}, ${q.x} ${y2}`;
+	}
+	const x1 = p.x + half(a).w;
+	const x2 = q.x - half(b).w;
+	const mx = (x1 + x2) / 2;
+	return `M ${x1} ${p.y} C ${mx} ${p.y}, ${mx} ${q.y}, ${x2} ${q.y}`;
+};
+
+const layouts = [
+	{ name: 'wide', l: wide, vertical: false },
+	{ name: 'tall', l: tall, vertical: true },
+];
+const label =
+	"web receives nginx and ssh. db receives monitoring, and receives ssh through monitoring's include.";
+---
+
+<figure class="not-content outcome" role="img" aria-label={label}>
+	{
+		layouts.map(({ name, l, vertical }) => (
+			<svg class={name} viewBox={`0 0 ${l.box[0]} ${l.box[1]}`} aria-hidden="true">
+				<defs>
+					<marker id={`og-arrow-${name}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+						<path d="M0 0 8 4 0 8z" class="tip" />
+					</marker>
+					<marker id={`og-arrow-hot-${name}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+						<path d="M0 0 8 4 0 8z" class="tip hot" />
+					</marker>
+				</defs>
+				{declared.map(([a, b]) => (
+					<path class="edge" d={link(l, a, b, vertical)} marker-end={`url(#og-arrow-${name})`} />
+				))}
+				<path class="edge" d={link(l, 'monitoring', 'ssh', vertical)} marker-end={`url(#og-arrow-${name})`} />
+				<path class="edge derived" d={l.derived} marker-end={`url(#og-arrow-hot-${name})`} />
+				<text class="tag" x={l.includesLabel.x} y={l.includesLabel.y} text-anchor="middle">includes</text>
+				<text class="tag hot" x={l.derivedLabel.x} y={l.derivedLabel.y} text-anchor="middle">derived</text>
+				{Object.entries(l.nodes).map(([n, p]) => (
+					<g class:list={['node', hosts.includes(n) ? 'host' : 'aspect', { hot: n === 'ssh' }]}>
+						<rect x={p.x - half(n).w} y={p.y - half(n).h} width={half(n).w * 2} height={half(n).h * 2} rx={hosts.includes(n) ? 9 : 16} />
+						<text x={p.x} y={p.y} dominant-baseline="central" text-anchor="middle">{n}</text>
+					</g>
+				))}
+			</svg>
+		))
+	}
+	<figcaption aria-hidden="true">
+		<span class="key"><span class="swatch solid"></span>declared</span>
+		<span class="key"><span class="swatch dashed"></span>derived through monitoring's include</span>
+	</figcaption>
+</figure>
+
+<style>
+	.outcome {
+		margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
+		padding: clamp(1rem, 3vw, 1.75rem);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--sl-color-gray-7);
+	}
+	svg {
+		display: block;
+		width: 100%;
+		max-width: 52rem;
+		height: auto;
+		margin-inline: auto;
+	}
+	.tall {
+		display: none;
+		max-width: 22rem;
+	}
+	@media (max-width: 36rem) {
+		.wide {
+			display: none;
+		}
+		.tall {
+			display: block;
+		}
+	}
+	.edge {
+		fill: none;
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.5;
+	}
+	.edge.derived {
+		stroke: var(--sl-color-text-accent);
+		stroke-width: 2;
+		stroke-dasharray: 6 5;
+	}
+	.tip {
+		fill: var(--sl-color-gray-4);
+	}
+	.tip.hot {
+		fill: var(--sl-color-text-accent);
+	}
+	.tag {
+		font: 500 14px var(--__sl-font-mono);
+		fill: var(--sl-color-gray-2);
+		stroke: var(--sl-color-gray-7);
+		stroke-width: 5px;
+		stroke-linejoin: round;
+		paint-order: stroke;
+	}
+	.tag.hot {
+		fill: var(--sl-color-text-accent);
+	}
+	.node rect {
+		fill: var(--sl-color-black);
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.25;
+	}
+	.node.host rect {
+		fill: var(--sl-color-gray-6);
+		stroke: var(--sl-color-gray-3);
+	}
+	.node.hot rect {
+		stroke: var(--sl-color-text-accent);
+		stroke-width: 2;
+		fill: var(--sl-color-accent-low);
+	}
+	.node text {
+		font: 500 15px var(--__sl-font-mono);
+		fill: var(--sl-color-white);
+	}
+	.node.host text {
+		font: 700 16px var(--__sl-font);
+	}
+	figcaption {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem 1.5rem;
+		margin-top: 1rem;
+		font-size: 0.875rem;
+		color: var(--sl-color-gray-2);
+	}
+	.key {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.swatch {
+		width: 1.75rem;
+		border-top: 2px solid var(--sl-color-gray-4);
+	}
+	.swatch.dashed {
+		border-top: 2px dashed var(--sl-color-text-accent);
+	}
+</style>
