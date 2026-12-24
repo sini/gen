@@ -148,7 +148,7 @@ export default defineConfig({
 						{ label: 'Aspects', slug: 'features/aspects' },
 						{ label: 'Rules', slug: 'features/rules' },
 						{ label: 'Evaluation', slug: 'features/evaluation' },
-						{ label: 'Incremental Rebuild', slug: 'features/incremental' },
+						{ label: 'Incremental Re-composition', slug: 'features/incremental' },
 						{ label: 'Delivery', slug: 'features/delivery' },
 						{ label: 'Inspection', slug: 'features/inspection' },
 					],

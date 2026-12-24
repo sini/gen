@@ -422,7 +422,7 @@ Settings resolution as a pure layered fold with provenance, refs, and injection.
 
 ### gen-class — Class-Share Mechanism
 
-Groups nodes into classes by a caller-supplied key, computes each class's byte-identical shared **core** over a named projection, applies that core back onto a member, and authorises every reuse claim by sha256 over canonical `toJSON`. gen-prelude is the sole flake input (Class B); the gen-merge kernel arrives as an *injected value*, never as an input. Intra-process only — cross-evaluation reuse belongs to gen-memo.
+Groups nodes into classes by a caller-supplied key, computes each class's byte-identical shared **core** over a named projection, applies that core back onto a member, and authorises every reuse claim by sha256 over canonical `toJSON`. gen-prelude is the sole flake input (Class B); the gen-merge kernel arrives as an *injected value*, never as an input. Intra-process only: its reuse lies within one evaluation, as gen-memo's does (see Rebuilder below); reuse across separate invocations is an open design question.
 
 | Term                    | Definition                                                                                                                                                                                                                                                       | Provenance                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |

@@ -41,7 +41,7 @@ in
 ## How it works
 
 A **cold** run evaluates everything from scratch. A **warm** run starts from a previous result and
-an edit, both in one Nix evaluation; nothing is kept from one `nix` invocation to the next.
+an edit, both in one Nix evaluation, and Gen reuses work across every composition in it.
 `override` appends the edit's modules to the originals, decides which options the edit can affect,
 merges those again, and carries every other value over unchanged.
 
@@ -70,10 +70,11 @@ The [Benchmarks](/benchmarks/) page measures the savings.
 and Peyton Jones describe a build system as two parts: a scheduler that decides the order of work,
 and a rebuilder that decides whether a stored result is still valid. In Gen, Nix's lazy evaluation
 is the scheduler and the incremental library is the rebuilder, including the step that stops when a
-recomputed value is unchanged. Unlike a build system's rebuilder, it keeps its memory inside one
-evaluation, not from one `nix` invocation to the next. Acar, Blelloch and Harper's self-adjusting
-computation is the same idea for general programs: record what each result depended on, and after a
-change redo only the parts whose inputs changed. See our readings of
+recomputed value is unchanged. A build system's rebuilder keeps its memory between invocations;
+Gen's keeps it within one evaluation, and reuse across separate `nix` invocations is an open design
+question. Acar, Blelloch and Harper's self-adjusting computation is the same idea for general
+programs: record what each result depended on, and after a change redo only the parts whose inputs
+changed. See our readings of
 [Mokhov et al. (2018)](/reference/papers/mokhov-2018-build-systems-a-la-carte/) and
 [Acar et al. (2002)](/reference/papers/acar-2002-adaptive-functional-programming/).
 

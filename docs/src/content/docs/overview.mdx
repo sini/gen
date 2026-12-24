@@ -8,9 +8,9 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 Gen is a set of Nix libraries for building configuration frameworks. It models machines, users
 and features as nodes in one graph, joined by labelled edges. It provides the graph and its
 queries, a typed module system that runs without nixpkgs, reusable features called aspects, rules
-that add edges, values computed on demand, incremental rebuilds, and delivery of each node's
-configuration to a builder you supply. A framework built on Gen brings its own words, such as
-`host` or `role`.
+that add edges, values computed on demand, reuse of work across the compositions in one
+evaluation, and delivery of each node's configuration to a builder you supply. A framework built
+on Gen brings its own words, such as `host` or `role`.
 
 ## Core concepts
 
@@ -40,7 +40,7 @@ flowchart LR
   g1 --> values["Values computed on demand"]
   values --> delivery["Delivery"]
   delivery --> terminal["Your terminal"]
-  memo["Incremental rebuild"] -. "reuses unchanged work" .-> values
+  memo["Reuse after an edit"] -. "reuses unchanged work" .-> values
 ```
 
 1. Declarations from many files merge into one set of typed nodes, each with a stable identity.
@@ -50,8 +50,9 @@ flowchart LR
 3. Attributes on each node are computed when something reads them, and at most once.
 4. Delivery collects each node's content for each class and hands it to the terminal for that
    class.
-5. After an edit, Gen can reuse earlier results where it finds the edit does not affect them. A
-   full run is the reference; see the [current limits](/understand/incremental/).
+5. After an edit, Gen merges again what the edit can affect and reuses the rest, across every host
+   composed in the same evaluation. A full run is the reference; see the
+   [current limits](/understand/incremental/).
 
 ## What you get
 
@@ -59,11 +60,12 @@ flowchart LR
 from its kind and its declared identity fields, so the same declaration always gets the same
 identity.
 
-- *Reuse.* After an edit, Gen can reuse earlier results where it finds the edit does not affect
-  them, with [current limits](/understand/incremental/). Re-evaluating six edits against earlier
-  work costs a quarter of evaluating each from scratch, and in the archived gen-rebuild benchmark,
-  on a real set of three NixOS machines, an edit to one skipped two thirds of the composition work
-  for all three. [Benchmarks](/benchmarks/#reuse) has the figures, with the report and revision they come from.
+- *Reuse.* Within one evaluation, Gen reuses the work an edit leaves alone, across every host
+  composed there, with [current limits](/understand/incremental/). Re-evaluating six edits against
+  earlier work costs a quarter of evaluating each from scratch, and in the archived gen-rebuild
+  benchmark, on a real set of three NixOS machines, an edit to one skipped two thirds of the
+  composition work for all three. [Benchmarks](/benchmarks/#reuse) has the figures, with the report
+  and revision they come from.
 - *Errors with a cause.* Every declared option records which file set it, at which priority, and
   which definitions it replaced. Reporting a failure against the node and feature that caused it
   builds on the same identity, and is on the [Roadmap](/roadmap/).
