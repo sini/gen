@@ -29,28 +29,6 @@ jobs:
       # across a process boundary, by each column's evaluator (ci/compose-parity.nix, `overflowPin`).
       # Green is the eval failing on a stack overflow; a value or any other error is red.
       extra-run: |
-        # docs-examples, CANDIDATE (its hosted cost is being measured; not a wiring decision). The
-        # checked docs transcripts, in the `nix` column only: its installed evaluator is the
-        # upstream release the lane pins, its store already holds the hub's inputs, and the app
-        # refuses any other evaluator. It evaluates when a checked fence or hub source changed
-        # since the event's base (a dispatch compares with main's tip). The first run is the
-        # measurement of a prose-only push: the app's setup and the census, with nothing selected.
-        if [ "$(nix --version | sed -n 1p | cut -d' ' -f1-2)" = "nix (Nix)" ]; then
-          t0=$(date +%s.%N)
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) base=$(jq -r .pull_request.base.sha "$GITHUB_EVENT_PATH") ;;
-            push) base=$(jq -r .before "$GITHUB_EVENT_PATH") ;;
-            *) base=$(git ls-remote origin refs/heads/main | cut -f1) ;;
-          esac
-          git fetch -q --no-tags --depth=1 origin "$base"
-          t1=$(date +%s.%N)
-          nix run ./ci#docs-examples -- --changed-since HEAD
-          t2=$(date +%s.%N)
-          nix run ./ci#docs-examples -- --changed-since "$base"
-          t3=$(date +%s.%N)
-          awk -v a="$t0" -v b="$t1" -v c="$t2" -v d="$t3" -v base="$base" -v nix="$(readlink -f "$(command -v nix)")" \
-            'BEGIN { printf "::notice title=docs-examples timing::base fetch %.2f s; app setup + census, nothing selected %.2f s; selected run against %s %.2f s; installed nix %s\n", b - a, c - b, base, d - c, nix }'
-        fi
         if nix eval ./ci#lib.composeParity.overflowPin 2> overflow.err; then
           echo "compose-parity overflowPin evaluated to a value: the mutual same-tag cycle no longer overflows, or the overflow was caught" >&2
           exit 1
