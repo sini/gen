@@ -136,7 +136,7 @@ export default defineConfig({
 						{ label: 'Automatic Argument Injection', slug: 'understand/argument-injection' },
 						{ label: 'Rules That Add Relationships', slug: 'understand/rules' },
 						{ label: 'Values Computed on Demand', slug: 'understand/on-demand' },
-						{ label: 'Rebuilding Only What Changed', slug: 'understand/incremental' },
+						{ label: 'Reusing Results Within One Evaluation', slug: 'understand/incremental' },
 						{ label: 'Which Tool for Which Job', slug: 'understand/choosing' },
 					],
 				},

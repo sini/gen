@@ -1,6 +1,6 @@
 ---
-title: Rebuilding Only What Changed
-description: After an edit, Gen reuses earlier results where it can, aiming for exactly what a full run returns (incremental computation, as in build systems and self-adjusting computation).
+title: Reusing Results Within One Evaluation
+description: After an edit, Gen reuses earlier results from the same evaluation where it can, aiming for exactly what a full run returns (incremental computation, as in build systems and self-adjusting computation).
 ---
 
 A configuration sets the ssh port of a web server and the retention period of a database's
@@ -8,7 +8,7 @@ backups. You change one line: the web server's ssh port moves from 22 to 2222. T
 setting has nothing to do with that edit, and evaluating it again would be wasted work.
 
 Gen's `compose` returns a handle for exactly this case. `override` applies an edit to a previous
-result, reuses what the edit leaves alone, and reports what it did.
+result in the same evaluation, reuses what the edit leaves alone, and reports what it did.
 
 ```nix
 let
@@ -41,8 +41,9 @@ in
 ## How it works
 
 A **cold** run evaluates everything from scratch. A **warm** run starts from a previous result and
-an edit. `override` appends the edit's modules to the originals, decides which options the edit
-can affect, merges those again, and carries every other value over unchanged.
+an edit, both in one Nix evaluation; nothing is kept from one `nix` invocation to the next.
+`override` appends the edit's modules to the originals, decides which options the edit can affect,
+merges those again, and carries every other value over unchanged.
 
 A warm run is meant to give exactly the values a cold run over the same modules gives, and the
 example checks this directly: `warm.values` equals `cold.values`.
@@ -69,9 +70,10 @@ The [Benchmarks](/benchmarks/) page measures the savings.
 and Peyton Jones describe a build system as two parts: a scheduler that decides the order of work,
 and a rebuilder that decides whether a stored result is still valid. In Gen, Nix's lazy evaluation
 is the scheduler and the incremental library is the rebuilder, including the step that stops when a
-recomputed value is unchanged. Acar, Blelloch and Harper's self-adjusting computation is the same
-idea for general programs: record what each result depended on, and after a change redo only the
-parts whose inputs changed. See our readings of
+recomputed value is unchanged. Unlike a build system's rebuilder, it keeps its memory inside one
+evaluation, not from one `nix` invocation to the next. Acar, Blelloch and Harper's self-adjusting
+computation is the same idea for general programs: record what each result depended on, and after a
+change redo only the parts whose inputs changed. See our readings of
 [Mokhov et al. (2018)](/reference/papers/mokhov-2018-build-systems-a-la-carte/) and
 [Acar et al. (2002)](/reference/papers/acar-2002-adaptive-functional-programming/).
 
