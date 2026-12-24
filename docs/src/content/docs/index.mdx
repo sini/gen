@@ -207,7 +207,7 @@ in
 <Fragment slot="lede">
 Building a system from independent pieces is more than merging attribute sets. You need to resolve relationships, express rules, understand why a value exists, and determine what has to change when an input changes. gen treats these as distinct computational problems, with libraries built around precise interfaces and established research. Scope graphs give name resolution a formal model; well-founded logic gives recursive rules a meaning; demand-driven evaluation and early cutoff let computation follow what actually changes.
 
-The project began with an independently developed aspect system in [sini/nix-config](https://github.com/sini/nix-config), which became part of Den. As Den grew, the challenges of maintaining one intertwined engine made a more general architecture necessary. gen is that architecture: the machinery of composition separated from the framework that uses it.
+gen began inside Den. As Den grew, one intertwined engine became hard to maintain, and a more general architecture became necessary. gen is that architecture: the machinery of composition, separated from the framework that uses it.
 </Fragment>
 <Tiles cols={3}>
   <Tile title="Scope graphs and logic" href="/reference/reading-list/" more="The research behind gen">
