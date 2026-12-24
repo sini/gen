@@ -2,6 +2,13 @@
 /* Documentation shortcuts in the header, adapted from den's docs site (MIT). */
 import type { StarlightRouteData } from '@astrojs/starlight/route-data';
 
+interface Props {
+	/** The copy in the narrow-screen menu (PageFrame.astro). */
+	mobile?: boolean;
+}
+
+const { mobile = false } = Astro.props;
+
 const { entry, sidebar } = Astro.locals.starlightRoute;
 const slug = entry.id;
 
@@ -29,7 +36,7 @@ const section = !slug ? null : (sectionByGroup[group ?? ''] ?? 'docs');
 const current = `/${slug}/`;
 ---
 
-<nav aria-label="Documentation shortcuts" class="top-navigation">
+<nav aria-label="Documentation shortcuts" class:list={['top-navigation', { mobile }]}>
 	{
 		links.map(({ label, href, section: target }) => (
 			<a {href} aria-current={target === section ? (href === current ? 'page' : 'location') : undefined}>
@@ -43,10 +50,16 @@ const current = `/${slug}/`;
 	.top-navigation {
 		display: none;
 		align-items: center;
-		gap: 18px;
+		flex-wrap: wrap;
+		gap: 0.5rem 18px;
 		font-size: 14px;
 		font-weight: 500;
-		white-space: nowrap;
+	}
+
+	.top-navigation.mobile {
+		display: flex;
+		border-block-end: 1px solid var(--sl-color-hairline);
+		padding-block-end: 0.75rem;
 	}
 
 	a {
@@ -62,9 +75,14 @@ const current = `/${slug}/`;
 		color: var(--sl-color-text-accent);
 	}
 
-	@media (min-width: 50rem) {
-		.top-navigation {
+	@media (min-width: 72rem) {
+		.top-navigation:not(.mobile) {
 			display: flex;
+			flex-wrap: nowrap;
+		}
+
+		.top-navigation.mobile {
+			display: none;
 		}
 	}
 </style>
