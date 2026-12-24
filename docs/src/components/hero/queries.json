@@ -28,5 +28,10 @@
     "name": "after-lb-1",
     "file": "fleet-maintenance.nix",
     "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches'\""
+  },
+  {
+    "name": "after-why",
+    "file": "fleet-maintenance.nix",
+    "apply": "i: i.why (builtins.toJSON [ \"reaches\" \"api-1\" \"db-2\" ])"
   }
 ]
