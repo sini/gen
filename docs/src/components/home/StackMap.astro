@@ -1,10 +1,11 @@
 ---
 import Arrow from './Arrow.astro';
-// gen's libraries as a map: one row per layer, top layer first, each with its
-// libraries as linked chips and their one-line descriptions behind a disclosure.
-// Every library depends only on peers in its own layer or on layers below
-// (checked against each flake's inputs); keep it so when a library gains an
-// input. Each line paraphrases the library's row on /reference/libraries/.
+// gen's libraries as a map: one row per group of libraries by what they do, the
+// framework-facing groups first, each with its libraries as linked chips and their
+// one-line descriptions behind a disclosure. The groups are roles, not the roster's
+// strata (gen.lib.roster.strata), and the page says so. No library depends on a group
+// above its own (checked against each flake's inputs); keep it so when a library
+// gains an input. Each line paraphrases the library's row on /reference/libraries/.
 const layers = [
 	{
 		name: 'Framework',
