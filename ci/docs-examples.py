@@ -37,7 +37,8 @@ SELECTION. With no option every checked transcript is evaluated. With
 changed since that revision, or when the content of any checked fence or its
 transcript did, and none are evaluated otherwise. A fence is compared by content, not
 position, so a prose edit selects nothing wherever it sits. Before selecting, the
-option refuses a hub source on disk that differs from HEAD, the revision evaluated.
+option refuses a hub source outside docs/ and ci/ that differs on disk from HEAD, the
+revision evaluated (the ci flake and this script are read from disk, as the drafts are).
 `--page` narrows either.
 
 INVENTORY. Every other fence has exactly one row in ci/docs-examples.pending:
