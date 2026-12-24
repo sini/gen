@@ -11,10 +11,15 @@ In Gen, an **aspect** is a named bundle of configuration for a feature.
 A **class** names a target for that configuration. Here the class is `nixos`.
 You can inspect the dependency before you build a single NixOS system.
 
-Save the file as `features.nix`. Enable `nix-command` and run the command below
-the file. The first run fetches Gen from GitHub. For the flake route, enable
-`flakes` too and replace the value of `gen` with
-`(builtins.getFlake "github:sini/gen").lib.roster`.
+**Delivery** gathers the selected features and their dependencies for each host.
+A **terminal** turns one host's modules into a result. Here the terminal returns
+the names of the services in the merged configuration.
+
+Save the code as `features.nix` and run the command that follows in the same
+directory. Enable `nix-command`. Use `--impure` because the fetch from GitHub
+doesn't pin a revision. To load Gen as a flake, also enable `flakes` and
+replace the value of `gen` with `(builtins.getFlake "github:sini/gen").lib.roster`.
+The JSON output is formatted for readability.
 
 ```nix title="features.nix"
 let
@@ -40,8 +45,17 @@ let
 
   facts = gen.aspects.graphFacts cnf fleet.config.aspects;
   includes = id: facts.includesOf.${id} or [ ];
+
+  projected = gen.delivery.project { selectNodes = values: values.hosts; } cnf fleet.config;
+  serviceNames = { modules, ... }:
+    let
+      result = m.evalModuleTree { } ([
+        { freeformType = m.types.lazyAttrsOf m.types.anything; }
+      ] ++ modules);
+    in builtins.attrNames result.config.services;
 in
 {
+  services = (gen.delivery.realize { } { nixos = serviceNames; } projected).nixos;
   includesOf = facts.includesOf;
   webserverPullsIn = gen.graph.reachableFrom { edges = includes; } "webserver";
 }
@@ -51,6 +65,7 @@ in
 $ nix eval --impure --json --file features.nix
 {
   "includesOf": {"monitoring":[], "ssh":[], "webserver":["ssh"]},
+  "services": {"db-1":["openssh","prometheus"], "web-1":["nginx","openssh"]},
   "webserverPullsIn": ["ssh"]
 }
 ```
@@ -68,7 +83,7 @@ Here it finds `ssh` in one step.
 
 The two hosts use that relationship differently. `web-1` selects only
 `webserver`. Delivery follows the include to pick up SSH too. `db-1` selects
-`ssh` and `monitoring` directly. It gets no nginx settings.
+`ssh` and `monitoring` directly. Its service list contains `openssh` and `prometheus`, with no `nginx`.
 
 Because an aspect is data, a framework can inspect it before building anything: which classes it
 writes and which aspects it includes. Delivering each host's class content to a NixOS system
@@ -79,9 +94,11 @@ builder, or to any other target, is covered on [Aspects](/features/aspects/) and
 
 **Feature-oriented programming** builds a family of related programs from features: units of
 functionality that a product either includes or leaves out, and that can depend on each other.
-Each host is one product of that family, assembled from the features it selects. See our reading
-of [Apel et al. (2009)](/reference/papers/apel-2009-overview-fosd/). The name *aspect* comes from
+Each host is one product of that family, assembled from the features it selects. See
+[Apel et al. (2009)](/reference/papers/apel-2009-overview-fosd/). The name *aspect* comes from
 aspect-oriented programming, where one unit of code can affect many places in a system
 ([Kiczales et al. 1997](/reference/papers/kiczales-1997-aspect-oriented-programming/)).
 
-Next: [Stable Identity for Everything](/understand/identity/).
+See [Stable Identity for Everything](/understand/identity/) for how Gen identifies aspects.
+
+Next: [Automatic Argument Injection](/understand/argument-injection/).
