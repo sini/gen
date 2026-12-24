@@ -257,9 +257,11 @@ Regenerate this section with:
 nix run ./ci#perf-bench -- --update BENCHMARKS.md
 ```
 
-The table below is emitted by the CI perf harness (`nix run ./ci#perf-bench`) on the machine that last ran it. The CI gates are on the deterministic evaluator counters — parity, the thunk/alloc ratios, and linearity. The cpu columns are report-only: cpu is a function of the host's state as well as of the evaluated expression, so no gate reads it, and neither its ratios nor its absolute times carry across machines or moments.
+The table below is emitted by the CI perf harness (`nix run ./ci#perf-bench`) on the machine that last ran it. Its first line is the report stamp `--update` writes: the hub commit measured (`-dirty` when the tree carried uncommitted edits), the UTC date and the evaluator version. `checks.perf-bench-stamp` requires the stamp to be well formed; it never compares the figures with a fresh run, so the report stays dated rather than gating. The CI gates are on the deterministic evaluator counters — parity, the thunk/alloc ratios, and linearity. The cpu columns are report-only: cpu is a function of the host's state as well as of the evaluated expression, so no gate reads it, and neither its ratios nor its absolute times carry across machines or moments.
 
 <!-- BEGIN PERF-BENCH -->
+
+> Report stamp: legacy, unstamped. This report predates the `--update` stamp; it landed in hub commit `aab7bac` on 2026-10-12 and was measured with `nix-instantiate (Nix) 2.34.8` (its identity line below).
 
 ## gen module-system perf bench (pure vs pinned nixpkgs.lib stack)
 
