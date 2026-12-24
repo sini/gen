@@ -1262,9 +1262,16 @@
                 else
                   throw "docs-examples: ci/flake.lock has no locked `${name}` node under `${node}`";
               upstream = edge (edge lock.root "gen-harness") "nix-upstream";
+              ref =
+                lock.nodes.${upstream}.original.ref
+                  or (throw "docs-examples: ci/flake.lock node `${upstream}` records no original.ref");
             in
-            lock.nodes.${upstream}.original.ref
-              or (throw "docs-examples: ci/flake.lock node `${upstream}` records no original.ref");
+            # A ref that is not a release version (a branch, a `v`-prefixed tag) would equal no
+            # evaluator's version and drop the checks from every column, so it throws instead.
+            if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" ref != null then
+              ref
+            else
+              throw "docs-examples: nix-upstream original.ref '${ref}' is not a release version; the docs-examples column cannot be chosen";
           docsColumn = builtins.nixVersion == docsPin;
           docsExamplesPlanted = lib.mapAttrs' (n: lib.nameValuePair "docs-examples-${n}") (
             import ./docs-examples-planted.nix {
