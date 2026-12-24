@@ -97,10 +97,12 @@ impossible for an automatically generated compiler to go down with an error mess
 static well-annotatedness discipline moves that failure earlier. §8.7 gives the
 constraint-solving formulation; §8.8 proves Lambdamix correct.
 
-**Ch.6** quantifies the payoff and its ceiling: flow chart `mix` gives **linear** speedup
-(§6.2) — never asymptotic improvement — with §6.3 giving a speedup *analysis* and §6.4 a
-notion of **optimality** of `mix` (roughly: specializing an interpreter to a program should
-remove the entire interpretive overhead). **Ch.7** draws the book's other major distinction:
+**Ch.6** quantifies the payoff and its ceiling for the flow-chart specializer: under the
+assumptions of §6.2 (pp. 130–131), which set aside optimizations such as introducing memoization
+or eliminating computations, flow-chart `mix` gives at most **linear** speedup — never asymptotic
+improvement — with §6.3 giving a speedup *analysis* and §6.4 a notion of **optimality** of `mix`
+(roughly: specializing an interpreter to a program should remove the entire interpretive
+overhead). **Ch.7** draws the book's other major distinction:
 **online** specialization is one phase, consulting actual static values during specialization to
 decide what to reduce; **offline** specialization is two phases, a BTA *prephase* separating
 binding times for the whole program followed by a specializer that just obeys the annotations.
@@ -181,9 +183,10 @@ supercompilation and deforestation — more dramatic speedups, less automation.
   prephase then annotation-driven specialization, less precise, and **the reason
   self-application works** (§7.3).
 
-- **Linear speedup and optimality (§6.2, §6.4).** Partial evaluation buys a constant factor,
-  not an asymptotic class. Optimality ≈ the specialized interpreter has no interpretive
-  overhead left.
+- **Linear speedup and optimality (§6.2, §6.4).** Under the flow-chart specializer's assumptions
+  (§6.2, pp. 130–131, setting aside optimizations such as memoization or eliminating
+  computations), `mix` buys a constant factor rather than a new asymptotic class. Optimality ≈
+  the specialized interpreter has no interpretive overhead left.
 
 - **Bounded static variation, "The Trick" (§12.2).** A dynamic value ranging over a finite
   statically-known set `F` is recovered as static by dispatching on `F` and continuing with the
@@ -212,6 +215,13 @@ enforce. A gate whose enumeration is not finite and determined before any target
 at `declare`. With the precondition enforced, every branch is materialised, so the declared edge
 set is the union over all branches.
 
+### gen-link: per-node binding times
+
+Binding time belongs to each aspect. A closed aspect supplies its value directly. An open aspect
+depends on context supplied when it is used. Those context arguments are distinct from the
+required facets wired by the linker. The analogy with pointwise divisions (§4.9.1) is the
+granularity of the classification.
+
 ### Applicable insights
 
 - **A binding-time discipline is a lattice plus a congruence condition.** §5.2 fixes the shape: a two-point domain, a safe direction of approximation and a soundness condition on the classification. A framework that separates "known at declaration time" from "known at resolve time" is computing a division, and the question to ask is whether its classification is congruent in JGS's sense.
@@ -228,7 +238,7 @@ set is the union over all branches.
 
 - **The generating extension (§5.8) and the third projection (§1.5.3).** A framework that produces a specialised artefact per subject is in the `cogen` position, and the projections say what that object is and what equation it must satisfy.
 
-- **Linear speedup (§6.2).** Partial evaluation buys a constant factor. A claim of an asymptotic win from staging alone should be checked against §6.2-6.4.
+- **Linear speedup (§6.2).** Under the flow-chart specializer's assumptions (pp. 130–131, setting aside memoization and computation elimination), `mix` buys a constant factor. A claim of an asymptotic win from staging alone should be checked against those assumptions in §6.2–6.4.
 
 ## Appendix: Follow-up Work
 
