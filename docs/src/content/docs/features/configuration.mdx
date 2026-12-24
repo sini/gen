@@ -6,6 +6,10 @@ description: Types with readable errors, module merging without nixpkgs, per-val
 Three modules set a host's SSH port. Gen merges them and records which file set the value, at
 which priority, and which definitions lost.
 
+Save this as `ssh-port.nix`. With plain Nix (no flakes), replace
+`(builtins.getFlake "github:sini/gen").lib.roster` with
+`import (builtins.fetchGit "https://github.com/sini/gen") { }`.
+
 ```nix title="ssh-port.nix"
 let
   gen = (builtins.getFlake "github:sini/gen").lib.roster;
@@ -45,8 +49,6 @@ $ nix eval --impure --json --file ssh-port.nix
 
 The module language is the one NixOS uses: `options`, `config`, `mkDefault`, `mkIf`, `mkMerge`,
 `types.*`. The engine needs no nixpkgs. Every result carries `provenance`, one record per option.
-Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` returns the same
-roster as `(builtins.getFlake "github:sini/gen").lib.roster`.
 
 ## What you can do
 
@@ -57,11 +59,11 @@ roster as `(builtins.getFlake "github:sini/gen").lib.roster`.
 | Declare options | `mkOption`, `merge.types.*`, `submodule` | Typed options, nested submodules and freeform attribute sets |
 | Override | `mkDefault`, `mkForce`, `mkOverride`, `mkIf`, `mkMerge` | Priorities and conditional definitions, with NixOS module semantics |
 | Order lists | `mkBefore`, `mkAfter`, `mkOrder` | Place a definition's elements before or after the others |
-| Trace a value | `.provenance.<option>` | The winning file, its priority and every definition considered |
+| Trace a value | `.provenance.<option>` | The winning definitions, their priority and every definition considered |
 | Find mistakes | `.undeclared`, `.deprecations`, `lint` | Definitions with no option, deprecated options, and constructs outside the subset shared with nixpkgs |
 | Fold layers | `algebra.record.foldLayers`, `foldNestedLayers` | Merge ordered records field by field, with `replace`, `append` or `recursive` per field |
 | Inject arguments | `bind.wrap`, `bind.wrapAll`, `mkThunk`, `resolveThunks` | Give module functions extra arguments such as `host` |
-| Layered settings | `settings.mkSchema`, `resolveOne`, `resolveAll`, `ref`, `assertAcyclic` | Resolve per-field values through ordered scopes, keeping each field's chain of sources |
+| Layered settings | `settings.mkSchema`, `resolveOne`, `resolveAll`, `assertAcyclic` | Resolve per-field values through ordered scopes, keeping each field's chain of sources |
 
 ## Details
 
@@ -108,13 +110,13 @@ sibling option names, ``Did you mean `ssh.port'?``, as nixpkgs does. With
 `{ file = "/modules/web-1.nix"; path = [ "ssh" "prot" ]; }`.
 
 Gen's merge engine (`mkIf`, `mkForce`, `mkMerge`, `mkDefault`, and submodules) is verified against
-nixpkgs' `lib.evalModules` by differential tests on the module grammar the two share. `lint` flags
-a module that uses a construct outside that shared subset.
+nixpkgs' `lib.evalModules` by differential tests on the module grammar the two share. `lint`
+statically flags constructs it recognizes outside `gen-merge`'s portable byte-mode subset.
 
 ### Modules written for nixpkgs
 
 `evalModuleTree` also accepts options declared with nixpkgs' `lib.mkOption` and `lib.types`, with no
-adapter. The same modules give the same `config` under both engines:
+adapter. These modules give the same `config` under both engines:
 
 ```nix title="nixpkgs-types.nix"
 let
