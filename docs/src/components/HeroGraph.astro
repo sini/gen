@@ -25,10 +25,12 @@
  * With reduced motion, the steps are buttons that show each beat's end state. Otherwise an
  * inline script sets the story's first frame before it paints, and the bundled script plays.
  *
- * The graph is SVG scaled to the column, laid out three times, so a label never renders under
- * 12px and never much over 14: 400 units wide for columns of 400px and up, 340 for columns of
- * 340px and up, both with the services strip, and 280 units wide, without it, below that. The
- * figure's height follows the hero's row: the graph takes what the card and the panel leave.
+ * The graph is SVG scaled to the column, laid out four times, so a label never renders under
+ * 12px and never much over 14. Beside the copy, in columns of 460px and up, it is 444 units
+ * wide: staging stands to the right of prod, and the result sits in the graph, so the figure
+ * is about as tall as the copy. Stacked, the result goes under the graph, which is 400 units
+ * wide for columns of 400px and up, 340 for 340px and up, both with the services strip, and
+ * 280 units wide, without it, below that.
  */
 import { rehypeShiki } from '@astrojs/markdown-remark';
 import { codeThemes } from '../code-themes.mjs';
@@ -135,8 +137,7 @@ const serviceOrder = ['lb', 'api', 'db', 'cache', 'queue', 'worker'];
 
 type Legend = { id: string; text: string; tone?: 'derived' | 'declared' | 'replica' }[];
 
-const layout = (name: string, W: number, strip: boolean, cols: number[], legend: Legend) => {
-  const top = strip ? 70 : 8;
+const layout = (name: string, W: number, strip: boolean, cols: number[], legend: Legend, top = strip ? 70 : 8, stripY = 46) => {
   const ROW0 = 24; // a region's first row, below its caption
   const h2 = ROW0 + PITCH + R + 9;
   const h1 = ROW0 + R + 9;
@@ -163,13 +164,53 @@ const layout = (name: string, W: number, strip: boolean, cols: number[], legend:
     const gap = (W - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
     let x = 0;
     serviceOrder.forEach((s, i) => {
-      pills.push({ id: s, x: x + ws[i] / 2, y: 46, w: ws[i], service: true });
+      pills.push({ id: s, x: x + ws[i] / 2, y: stripY, w: ws[i], service: true });
       x += ws[i] + gap;
     });
   }
   const lx = staging.x + staging.w + 16;
   const key = legend.map((l, i) => ({ ...l, x: lx, y: staging.y + 18 + i * 18 }));
-  return { name, W, H: staging.y + staging.h + 1, rects, pills, strip, key };
+  return { name, W, H: staging.y + staging.h + 1, rects, pills, strip, key, slot: undefined as Rect | undefined };
+};
+
+// Beside the copy: prod as the narrow layout has it, staging to its right at prod's foot, the
+// legend beside the services, and the slot left between them holds the result. The graph
+// is as tall as prod, so the figure is about as tall as the copy beside it.
+const side = (W: number) => {
+  const l = layout('side', W, true, [55, 142, 229], [], 62, 42);
+  const [prod, east, west, , usWest] = l.rects;
+  const PW = 280;
+  const col = PW + 12;
+  for (const r of [prod, east, west]) r.w = r === prod ? PW : PW - 16;
+  const staging: Rect = { id: 'staging', env: true, x: col, y: 0, w: W - col, h: 20 + usWest.h + 9 };
+  staging.y = prod.y + prod.h - staging.h;
+  Object.assign(usWest, { x: col + 8, y: staging.y + 20, w: staging.w - 16 });
+  const rects = [prod, east, west, staging, usWest];
+  const [a3, d3] = [pillW('api-3'), pillW('db-3')];
+  const gap = 24;
+  const m = (usWest.w - a3 - d3 - gap) / 2;
+  const westX: Record<string, number> = { 'api-3': usWest.x + m + a3 / 2, 'db-3': usWest.x + m + a3 + gap + d3 / 2 };
+  const strip = 320;
+  const ws = serviceOrder.map(pillW);
+  const sgap = (strip - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
+  let x = 0;
+  const sx: Record<string, number> = {};
+  serviceOrder.forEach((s, i) => {
+    sx[s] = x + ws[i] / 2;
+    x += ws[i] + sgap;
+  });
+  const pills = l.pills.map((p) =>
+    p.service ? { ...p, x: sx[p.id] } : p.id in westX ? { ...p, x: westX[p.id], y: usWest.y + 24 } : { ...p },
+  );
+  const lx = strip + 12;
+  const key: (Legend[number] & { x: number; y: number })[] = [
+    { id: 'dependsOn', text: 'dependsOn', tone: 'declared' as const },
+    { id: 'replicaOf', text: 'replicaOf', tone: 'replica' as const },
+    { id: 'reaches', text: 'reaches', tone: 'derived' as const },
+    { id: 'reaches', text: '(derived)' },
+  ].map((k, i) => ({ ...k, x: lx, y: 8 + i * 14 }));
+  const slot: Rect = { id: 'slot', x: col, y: prod.y, w: W - col, h: staging.y - 12 - prod.y };
+  return { ...l, H: prod.y + prod.h + 1, rects, pills, key, slot };
 };
 
 const fullKey: Legend = [
@@ -185,6 +226,7 @@ const layouts = [
     { id: 'reaches', text: '(derived)' },
     { id: 'replicaOf', text: 'replicaOf', tone: 'replica' },
   ]),
+  side(444),
 ];
 
 // A box's border, drawn with a gap on its top edge for its caption.
@@ -229,6 +271,7 @@ const bends: Record<string, Record<string, number>> = {
   broad: { [key('reaches', 'api-1', 'db-2')]: -20 },
   wide: { [key('reaches', 'api-1', 'db-2')]: -20 },
   narrow: { [key('reaches', 'api-1', 'db-2')]: -26 },
+  side: { [key('reaches', 'api-1', 'db-2')]: -26 },
 };
 
 const quad = (a: P, c: P, b: P, t: number): P => ({
@@ -354,13 +397,22 @@ const whyOf = (w: Why) => {
   }
   const lit = [`n:${a}`, `e:${key('reaches', a, b)}`, `n:${b}`];
   const rest = uniq([...edges, ...hosts]).filter((id) => !lit.includes(id));
-  // In plain words, each atom it fired on, for the narrator.
-  const because = fired.map((f) => {
+  // In plain words, each atom it fired on, for the narrator. A replica that is not in
+  // maintenance, after a host that is, is said in one clause.
+  const said = new Set<string>();
+  const because = fired.flatMap((f) => {
     const [kind, x, y] = f.atom.split(':');
     const not = f.sign === 'neg' ? 'not ' : '';
-    if (kind === 'needs' && !not) return `${x} needs ${y}`;
-    if (kind === 'maintenance') return `${x} is ${not}in maintenance`;
-    if (kind === 'replicaOf' && !not) return `${x} is a replica of ${y}`;
+    if (said.has(f.atom)) return [];
+    if (kind === 'needs' && !not) return [`${x === a ? 'it' : x} needs ${y}`];
+    if (kind === 'maintenance') return [`${x} is ${not}in maintenance`];
+    if (kind === 'replicaOf' && !not) {
+      const up = fired.find((g) => g.sign === 'neg' && g.atom === `maintenance:${x}`);
+      const down = fired.some((g) => g.sign === 'pos' && g.atom === `maintenance:${y}`);
+      if (!up || !down) return [`${x} is a replica of ${y}`];
+      said.add(up.atom);
+      return [`${x}, a replica of ${y}, is not`];
+    }
     throw new Error(`HeroGraph: no words for ${f.sign} ${f.atom}`);
   });
   return { kind: w.kind, a, b, fired, waves: [[lit[0]], lit.slice(1), ...(rest.length ? [rest] : [])], because };
@@ -562,12 +614,12 @@ const steps = {
   build: [
     { id: 'build', text: 'Build' },
     { id: 'ask', text: 'Ask' },
-    { id: 'change', text: 'Change one declaration' },
+    { id: 'change', text: 'Change' },
     { id: 'why', text: 'Ask why' },
   ],
   payoff: [
     { id: 'ask', text: 'Ask' },
-    { id: 'change', text: 'Change one declaration' },
+    { id: 'change', text: 'Change' },
     { id: 'why', text: 'Ask why' },
     { id: 'build', text: 'Build', replay: true },
   ],
@@ -577,7 +629,12 @@ const plan = live ? { beats, stories, appear: appear.map((k) => `e:${k}`), vanis
 // Tokens for every line typed into the card or at the prompt.
 const toks = new Map<string, Tok[]>();
 for (const t of [...build.map((b) => b.text), ...changeRows.map((c) => c.text), ...Object.values(askText)]) if (live && !toks.has(t)) toks.set(t, await tokenize(t));
-const longestAsk = Object.values(askText).sort((a, b) => b.length - a.length)[0];
+const longestFile = ['fleet.nix', 'fleet-maintenance.nix'].sort((a, b) => b.length - a.length)[0];
+// The result's slot in the layout beside the copy, as fractions of the graph.
+const sideLayout = layouts.find((l) => l.name === 'side')!;
+const slot = sideLayout.slot!;
+const pct = (n: number, of: number) => `${f2((100 * n) / of)}%`;
+const slotStyle = `--slot-x:${pct(slot.x, sideLayout.W)};--slot-y:${pct(slot.y, sideLayout.H)};--slot-w:${pct(slot.w, sideLayout.W)};--slot-h:${pct(slot.h, sideLayout.H)}`;
 
 const still = beats.find((b) => b.id === 'ask-lb1');
 const frame = new Set(still?.waves?.flat() ?? []);
@@ -611,10 +668,52 @@ const description = live
     </svg>
 
     {live && (
-      <div class="bar" data-mode="ask" aria-hidden="true">
-        <span class="tab" data-file>fleet.nix</span>
-        <div class="body">
-          <div class="reserve"><span class="gut">›</span><span class="qs">{longestAsk}</span></div>
+      <div class="narrator">
+        <p class="sr" aria-live="polite" data-live></p>
+        {Object.entries(caps).map(([id, text]) => (
+          <span class:list={['cap', { on: id === 'ask-lb1' }]} data-cap={id} aria-hidden="true">{text.split(/(\S+-\S+)/).map((t, i) => (i % 2 ? <span class="nb">{t}</span> : t))}</span>
+        ))}
+      </div>
+    )}
+
+    {live && (
+      <div class="bar" data-mode="ask">
+        <div class="tabs">
+          <span class="tab" data-file aria-hidden="true" style={`min-width:calc(${longestFile.length}ch + 1.25rem + 2px)`}>fleet.nix</span>
+          <div class="head">
+            {(['build', 'payoff'] as const).map((story) => (
+              <div class="steps" data-for={story} role="group" aria-label="Steps">
+                {steps[story].map((s) => (
+                  <button type="button" class:list={['step', { on: s.id === 'ask', replay: 'replay' in s }]} data-step={s.id}>{s.text}</button>
+                ))}
+              </div>
+            ))}
+            <div class="controls">
+              <button type="button" class="ctl" data-ctl="prev" aria-label="Previous step">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M 6.5 1.5 L 3 5 L 6.5 8.5" /></svg>
+              </button>
+              <button type="button" class="ctl" data-ctl="pause" aria-label="Pause">
+                <svg class="when-playing" viewBox="0 0 10 10" aria-hidden="true"><path d="M 3.2 2 V 8 M 6.8 2 V 8" /></svg>
+                <svg class="when-held" viewBox="0 0 10 10" aria-hidden="true"><path class="solid" d="M 3 1.8 L 8.2 5 L 3 8.2 z" /></svg>
+              </button>
+              <button type="button" class="ctl" data-ctl="next" aria-label="Next step">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M 3.5 1.5 L 7 5 L 3.5 8.5" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="body" aria-hidden="true">
+          <div class="reserve">
+            <span class="gut">›</span>
+            <span class="qs">
+              {Object.values(askText).map((text) => (
+                <span>{toks.get(text)!.map((k) => <span class:list={{ nb: /\S/.test(k.t) }}>{k.t}</span>)}</span>
+              ))}
+              {[...build, ...changeRows].map((r) => (
+                <span class="code"><span>{toks.get(r.text)!.map((k) => <span class:list={{ nb: /\S/.test(k.t) }}>{k.t}</span>)}</span></span>
+              ))}
+            </span>
+          </div>
           <div class="ask">
             <span class="gut prompt">›</span>
             <span class="qs">
@@ -647,86 +746,58 @@ const description = live
       </div>
     )}
 
-    <div class="graph" role="img" aria-label={description}>
-      {drawn.map((l) => (
-        <div class={`sizer sizer-${l.name}`} style={`aspect-ratio:${l.W} / ${l.H}`}></div>
-      ))}
-      {drawn.map((l) => (
-        <svg class={`layout layout-${l.name}`} viewBox={`0 0 ${l.W} ${l.H}`} aria-hidden="true">
-          {l.strip && <text class="caption" x="0" y="13">services</text>}
-          {l.rects.map((r) => (
-            <g class:list={['box', { env: r.env }]} data-id={`b:${r.id}`}>
-              {!r.env && <rect class="fill" x={r.x + 0.5} y={r.y + 0.5} width={r.w - 1} height={r.h - 1} rx="7" />}
-              <path class="border" d={border(r)} />
-              <text x={r.x + CAP} y={r.y + 0.5 + BASE}>{r.id}</text>
-            </g>
-          ))}
-          {l.edges.map((e) =>
-            e.rails ? (
-              <g class:list={['edge', 'replica', { gone: e.only === 'after', lit: frame.has(e.id) }]} data-id={e.id}>
-                {e.rails.map((d) => <path class="rail" d={d} />)}
-                <path class="head" d={e.d} />
+    <div class="stage">
+      <div class="graph" role="img" aria-label={description}>
+        {drawn.map((l) => (
+          <div class={`sizer sizer-${l.name}`} style={`aspect-ratio:${l.W} / ${l.H}`}></div>
+        ))}
+        {drawn.map((l) => (
+          <svg class={`layout layout-${l.name}`} viewBox={`0 0 ${l.W} ${l.H}`} aria-hidden="true">
+            {l.strip && <text class="caption" x="0" y="13">services</text>}
+            {l.rects.map((r) => (
+              <g class:list={['box', { env: r.env }]} data-id={`b:${r.id}`}>
+                {!r.env && <rect class="fill" x={r.x + 0.5} y={r.y + 0.5} width={r.w - 1} height={r.h - 1} rx="7" />}
+                <path class="border" d={border(r)} />
+                <text x={r.x + CAP} y={r.y + 0.5 + BASE}>{r.id}</text>
               </g>
-            ) : (
-              <path class:list={['edge', { derived: e.derived, gone: e.only === 'after', lit: frame.has(e.id) }]} d={e.d} data-id={e.id} />
-            ),
-          )}
-          {l.edges.map((e) => (
-            <path class="trace" d={e.d} pathLength="1" data-trace={e.id} />
-          ))}
-          {l.pills.map((p) => (
-            <g class:list={['pill', { service: p.service, lit: frame.has(`n:${p.id}`) }]} data-id={`n:${p.id}`}>
-              <rect x={p.x - p.w / 2} y={p.y - R} width={p.w} height={PH} rx={R} />
-              <text x={p.x} y={p.y + BASE}>{p.id}</text>
-            </g>
-          ))}
-          {live && l.key.map((k) => (
-            <g class="key" data-id={`k:${k.id}`}>
-              {k.tone === 'replica' ? (
-                <g class="edge replica">
-                  {keyRails(k.x, k.y).map((d) => <path class="rail" d={d} />)}
-                  <path class="head" d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
+            ))}
+            {l.edges.map((e) =>
+              e.rails ? (
+                <g class:list={['edge', 'replica', { gone: e.only === 'after', lit: frame.has(e.id) }]} data-id={e.id}>
+                  {e.rails.map((d) => <path class="rail" d={d} />)}
+                  <path class="head" d={e.d} />
                 </g>
               ) : (
-                k.tone && <path class:list={['edge', { derived: k.tone === 'derived' }]} d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
-              )}
-              <text x={k.x + 30} y={k.y + BASE}>{k.text}</text>
-            </g>
-          ))}
-        </svg>
-      ))}
-    </div>
-
-    {live && (
-      <div class="panel">
-        <div class="head">
-          {(['build', 'payoff'] as const).map((story) => (
-            <div class="steps" data-for={story} role="group" aria-label="Steps">
-              {steps[story].map((s) => (
-                <button type="button" class:list={['step', { on: s.id === 'ask', replay: 'replay' in s }]} data-step={s.id}>{s.text}</button>
-              ))}
-            </div>
-          ))}
-          <div class="controls">
-            <button type="button" class="ctl" data-ctl="prev" aria-label="Previous step">
-              <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M 6.5 1.5 L 3 5 L 6.5 8.5" /></svg>
-            </button>
-            <button type="button" class="ctl" data-ctl="pause" aria-label="Pause">
-              <svg class="when-playing" viewBox="0 0 10 10" aria-hidden="true"><path d="M 3.2 2 V 8 M 6.8 2 V 8" /></svg>
-              <svg class="when-held" viewBox="0 0 10 10" aria-hidden="true"><path class="solid" d="M 3 1.8 L 8.2 5 L 3 8.2 z" /></svg>
-            </button>
-            <button type="button" class="ctl" data-ctl="next" aria-label="Next step">
-              <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M 3.5 1.5 L 7 5 L 3.5 8.5" /></svg>
-            </button>
-          </div>
-        </div>
-        <div class="narrator">
-          <p class="sr" aria-live="polite" data-live></p>
-          {Object.entries(caps).map(([id, text]) => (
-            <span class:list={['cap', { on: id === 'ask-lb1' }]} data-cap={id} aria-hidden="true">{text}</span>
-          ))}
-        </div>
-        <div class="answers" aria-hidden="true">
+                <path class:list={['edge', { derived: e.derived, gone: e.only === 'after', lit: frame.has(e.id) }]} d={e.d} data-id={e.id} />
+              ),
+            )}
+            {l.edges.map((e) => (
+              <path class="trace" d={e.d} pathLength="1" data-trace={e.id} />
+            ))}
+            {l.pills.map((p) => (
+              <g class:list={['pill', { service: p.service, lit: frame.has(`n:${p.id}`) }]} data-id={`n:${p.id}`}>
+                <rect x={p.x - p.w / 2} y={p.y - R} width={p.w} height={PH} rx={R} />
+                <text x={p.x} y={p.y + BASE}>{p.id}</text>
+              </g>
+            ))}
+            {live && l.key.map((k) => (
+              <g class="key" data-id={`k:${k.id}`}>
+                {k.tone === 'replica' ? (
+                  <g class="edge replica">
+                    {keyRails(k.x, k.y).map((d) => <path class="rail" d={d} />)}
+                    <path class="head" d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
+                  </g>
+                ) : (
+                  k.tone && <path class:list={['edge', { derived: k.tone === 'derived' }]} d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
+                )}
+                <text x={k.x + 30} y={k.y + BASE}>{k.text}</text>
+              </g>
+            ))}
+          </svg>
+        ))}
+      </div>
+      {live && (
+        <div class="answers" aria-hidden="true" style={slotStyle}>
           <div class="answer" data-answer="start">
             <span class="muted">fleet.nix · <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> declared edges · <b>{derivedTotal}</b> derived</span>
           </div>
@@ -786,8 +857,8 @@ const description = live
             </span>
           </div>
         </div>
-      </div>
-    )}
+      )}
+    </div>
   </div>
   {live && <script is:inline type="application/json" data-plan set:html={JSON.stringify(plan)} />}
   {live && (
@@ -848,6 +919,9 @@ const description = live
   const CANCEL = Symbol('cancel');
   const DECLARE = 24; // ms a character, typing a declaration
   const ASK = 15; // ms a character, typing a question
+  // A beat's sentence leads: its code follows, and the graph moves once the sentence is read.
+  const CODE = 150;
+  const LEAD = 450;
 
   // A clock that only advances while the figure is on screen, the tab is visible and nobody
   // has paused it. Jumping to a step cancels every wait, which ends whatever was waiting on it.
@@ -980,7 +1054,7 @@ const description = live
       return one(`.q[data-q="${q}"]`);
     };
 
-    /* The panel: the step, the narrator's sentence, the result. */
+    /* The step, the narrator's sentence, the result. */
     const caption = (id: string) => {
       pick('.cap').forEach((c) => c.classList.toggle('on', c.dataset.cap === id));
       if (!instant) announce();
@@ -1063,10 +1137,13 @@ const description = live
       root.classList.remove('dimming');
       useSheet('build');
       for (const l of b.lines) {
-        if (l.cap) caption(l.cap);
+        if (l.cap) {
+          caption(l.cap);
+          await wait(CODE);
+        }
         const row = addRow(l.row);
         await arrive(row, l.whole);
-        await wait(300);
+        await wait(LEAD - CODE);
         const stagger = Math.min(60, 600 / Math.max(1, l.reveal.length));
         l.reveal.forEach((id, i) => solidify(id, Math.round(i * stagger)));
         l.derive.forEach((id, i) => later(i * 110, () => drawIn(id)));
@@ -1113,12 +1190,14 @@ const description = live
       const context = one(`[data-r="${b.context}"]`);
       context.classList.add('in');
       fill(context.querySelector('.typed-t')!, size(context));
+      await wait(CODE);
       await arrive(addRow(b.row), false);
       await wait(300);
       add(b.block, 'block');
       await wait(b.hold - 300);
       // The rule that acts on it, highlighted with it.
       caption(b.rule.cap);
+      await wait(CODE);
       await arrive(addRow(b.rule.row, true), true);
       await wait(b.rule.hold);
     };
@@ -1126,6 +1205,7 @@ const description = live
     // The edge the change removes goes red and fades; then the one it adds is drawn in.
     const derive = async (b: Extract<Beat, { kind: 'derive' }>) => {
       caption(b.cap!);
+      await wait(LEAD);
       show(b.answer);
       for (const id of b.vanish) {
         add([id], 'removing');
@@ -1166,6 +1246,7 @@ const description = live
         show('start');
       } else {
         pick('[data-id]').forEach((el) => el.classList.remove('ghost'));
+        tab.textContent = one('.sheet[data-sheet="build"]').dataset.file!;
         const q = question(plan.first);
         fill(q, size(q));
         show('built');
@@ -1264,7 +1345,9 @@ const description = live
 </script>
 
 <style>
-  /* Hero.astro places it; it fills its cell, and the graph takes what the card and panel leave. */
+  /* Hero.astro places it. Read top to bottom: the narrator's sentence, the code it describes,
+     the graph it changes. Beside the copy the result sits in the graph, and the figure is
+     about as tall as the copy; stacked, the graph takes the row and the result goes under it. */
   .hero-graph {
     display: flex;
     flex-direction: column;
@@ -1277,7 +1360,8 @@ const description = live
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    justify-content: center;
+    gap: 0.25rem;
     font-family: var(--sl-font-mono, var(--__sl-font-mono));
     font-size: 12px;
     line-height: 18px;
@@ -1287,17 +1371,38 @@ const description = live
     position: absolute;
   }
 
+  /* The narrator: one sentence a beat, the figure's strongest text. Sentences share one cell,
+     which reserves the tallest, so moving between beats moves nothing. */
+  .narrator {
+    display: grid;
+    padding-left: 0.625rem;
+    border-left: 2px solid var(--sl-color-accent);
+    font-family: var(--sl-font);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--sl-color-white);
+    text-wrap: pretty;
+  }
+
   /* One code panel for both, dark in either palette, as the site's code blocks are. A
      declaration is typed into a file: a tab with the file's name, each line under the last,
-     its line number in the gutter. A question is typed at a prompt. The panel is as tall as
-     the longest question or four lines, whichever is more, so typing never moves the graph. */
+     its line number in the gutter. A question is typed at a prompt, against the same file.
+     The panel is as tall as its tallest question or line at this width, so every line shows
+     whole and typing never moves the graph. The steps and controls sit in the tab row, as an editor's do. */
   .bar {
     display: flex;
     flex-direction: column;
   }
 
+  .tabs {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
   .tab {
-    align-self: flex-start;
     position: relative;
     z-index: 1;
     margin-bottom: -1px;
@@ -1309,21 +1414,14 @@ const description = live
     color: #9aa4b6;
   }
 
-  .bar[data-mode='ask'] .tab {
-    visibility: hidden;
-  }
-
   .body {
     display: grid;
-    padding: 0.5rem 0;
+    padding: 3px 0;
+    line-height: 16px;
     border: 1px solid var(--sl-color-code-line);
     border-radius: 0 0.5rem 0.5rem 0.5rem;
     background: var(--sl-color-code-bg);
     color: var(--sl-color-code-fg);
-  }
-
-  .bar[data-mode='ask'] .body {
-    border-radius: 0.5rem;
   }
 
   .body > * {
@@ -1340,12 +1438,18 @@ const description = live
 
   .reserve {
     visibility: hidden;
-    min-height: calc(4 * 18px);
+    min-height: calc(2 * 16px);
   }
 
-  @container (max-width: 400px) {
-    .reserve {
-      min-height: calc(5 * 18px);
+  @container (min-width: 500px) {
+    .narrator {
+      font-size: 1.125rem;
+    }
+  }
+
+  @container (max-width: 459px) {
+    .tabs .head {
+      flex-basis: 100%;
     }
   }
 
@@ -1467,7 +1571,14 @@ const description = live
     animation: arrive 0.45s ease-out;
   }
 
-  /* The graph's cell: as tall as the layout at this width, or taller if the row is. */
+  /* The graph's cell: as tall as the layout at this width; stacked, taller if the row is. */
+  .stage {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
   .graph {
     position: relative;
     flex: 1 0 auto;
@@ -1485,11 +1596,24 @@ const description = live
     text-rendering: geometricPrecision;
   }
 
+  .sizer-broad,
+  .layout-broad,
   .sizer-wide,
   .layout-wide,
   .sizer-narrow,
   .layout-narrow {
     display: none;
+  }
+
+  @container (max-width: 459px) {
+    .sizer-side,
+    .layout-side {
+      display: none;
+    }
+    .sizer-broad,
+    .layout-broad {
+      display: block;
+    }
   }
 
   @container (max-width: 399px) {
@@ -1810,23 +1934,15 @@ const description = live
     marker-end: none;
   }
 
-  /* The panel: which step is playing, the narrator's sentence for it, and its result, read
-     from the outputs. Sentences share one cell, and results another, each reserving the
-     tallest, so moving between beats moves nothing. */
-  .panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.5rem 0.125rem 0;
-    border-top: 1px solid var(--sl-color-gray-5);
-    color: var(--sl-color-gray-2);
-  }
-
+  /* Which step is playing, and the controls. */
   .head {
     display: none;
+    flex: 1;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    min-height: 19px;
+    color: var(--sl-color-gray-2);
   }
 
   .js .head {
@@ -1933,16 +2049,6 @@ const description = live
     display: block;
   }
 
-  .narrator {
-    display: grid;
-    padding-left: 0.625rem;
-    border-left: 2px solid var(--sl-color-accent);
-    font-family: var(--sl-font);
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--sl-color-gray-1);
-  }
-
   .cap {
     grid-area: 1 / 1;
     visibility: hidden;
@@ -1967,8 +2073,49 @@ const description = live
     border: 0;
   }
 
+  /* The result, read from the outputs. Results share one cell, which reserves the tallest.
+     Stacked, it sits under the graph; beside the copy, in the graph's slot for it, at the
+     slot's size. */
   .answers {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.125rem 0;
+    border-top: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-2);
+  }
+
+  @container (min-width: 460px) {
+    .stage,
+    .graph {
+      flex: none;
+    }
+    .answers {
+      position: absolute;
+      left: var(--slot-x);
+      top: var(--slot-y);
+      width: var(--slot-w);
+      height: var(--slot-h);
+      margin: 0;
+      padding: 0 0 0 0.625rem;
+      border-top: 0;
+      border-left: 1px solid var(--sl-color-gray-5);
+      overflow: hidden;
+      font-size: 10.5px;
+      line-height: 14px;
+    }
+  }
+
+  /* A narrow slot: the longest atom and its verdict still share a line. */
+  @container (min-width: 460px) and (max-width: 499px) {
+    .answers {
+      padding-left: 0.5rem;
+      font-size: 10px;
+      line-height: 13px;
+    }
+    .answers .atoms {
+      column-gap: 0.5ch;
+    }
   }
 
   .answer {
@@ -2003,7 +2150,7 @@ const description = live
     column-gap: 1ch;
   }
 
-  @container (min-width: 400px) {
+  @container (min-width: 400px) and (max-width: 459px) {
     .atoms {
       grid-template-columns: max-content max-content max-content max-content;
     }
