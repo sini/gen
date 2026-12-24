@@ -53,7 +53,9 @@ $ nix eval --impure --json --file platform-attributes.nix
 ```
 
 `db-1` sets its own region and inherits its log level. An attribute is computed only when something
-reads it, and once per node.
+reads it, and once per node. Without flakes,
+`import (builtins.fetchGit "https://github.com/sini/gen") { }` returns the same roster as
+`(builtins.getFlake "github:sini/gen").lib.roster`.
 
 ## What you can do
 
@@ -66,7 +68,7 @@ reads it, and once per node.
 | Inherit down the tree | `inherit' { } select` | Take a value from the nearest ancestor that declares one |
 | Collect | `collect`, `collectByKind`, `collectByLabel`, `collectImports` | Gather values from related nodes |
 | Grow the tree | `spawns.<label>` and `nta` on a kind | Let computed values create new nodes |
-| Fixpoints | `circular`, `ascend` | Attributes that depend on themselves, iterated until they stop changing |
+| Fixpoints | `circular`, `ascend` | Monotone attributes that depend on themselves, iterated until they stop changing |
 | Warm evaluation | `evalWarm` | Re-evaluate after an edit, reusing unchanged attributes |
 | Assemble node sets | `assemble.assemble`, `union`, `mkId`, `parseId`, `idsOf` | Build one node set from many layered contributions |
 | Check a schedule | `view.boundedWellDefinedSchedule` | Check that every attribute's dependencies can be ordered before running anything |
@@ -86,9 +88,8 @@ Attributes come in two directions:
 - **Synthesized** attributes flow up or stay local: `motd` combines values already on the node.
 
 Nix evaluates lazily, so an attribute nobody reads is never computed, and a computed one is shared
-by every reader. Each node carries its own cache of computed attributes, so `get` on a node is a
-constant-time lookup. `allNodes` and `nodesOfKind` build whole lists and cost time in
-proportion to the tree.
+by every reader. Each value is computed once and then read from its node. `allNodes` and
+`nodesOfKind` build whole lists and cost time in proportion to the tree.
 
 ### Kinds and the tree
 
@@ -126,9 +127,11 @@ input, read its output, or decide what it must recompute.
 
 ### Fixpoints
 
-A `circular` attribute starts from a bottom value and is recomputed until it stops changing. Use it
-for values that depend on themselves through the graph, such as a reachability set on a cyclic
-graph.
+A `circular` attribute starts from a bottom value and is recomputed until it stops changing. The
+step must be monotone over a finite-height lattice: a larger input must never give a smaller result.
+Gen checks that each value extends the last, not that the step is monotone; a step that tests for
+something missing can settle on a wrong value with no error. Use `circular` for values that depend
+on themselves through the graph, such as a reachability set on a cyclic graph.
 
 For the theory, see [Values Computed on Demand](/understand/on-demand/). The evaluator is a
 [higher-order attribute grammar](/reference/papers/vogt-1989-higher-order-ag/), where attributes can
