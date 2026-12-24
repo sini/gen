@@ -1,6 +1,6 @@
 ---
 title: "Sloane et al. (2010) -- A Pure Object-Oriented Embedding of Attribute Grammars"
-description: "A summary of A pure object-oriented embedding of attribute grammars and how gen uses it."
+description: "A summary of A pure object-oriented embedding of attribute grammars and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. M. Sloane, L. C. L. Kats, and E. Visser, "A pure object-oriented embedding of
 
 [doi:10.1016/j.entcs.2010.08.043](https://doi.org/10.1016/j.entcs.2010.08.043)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -49,27 +49,27 @@ Section 7 notes future work on collection attributes (Boyland 2005; Magnusson, E
 
 - **Collection Attributes (Future Work):** Mentioned in S7 as planned. Multi-contributor aggregation attributes where multiple tree nodes contribute values that are folded into a single result via tree traversal. (S7, refs [4,15])
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
-gen-scope implements three of the paper's constructs directly.
+`gen-scope` implements three of the paper's constructs directly.
 
-1. **`_eval` co-located cache = CachedAttribute (S3.2, Figure 6).** Every scope graph node receives an `_eval` attrset -- a lazy Nix attrset where each key is an attribute computation. Nix's lazy evaluation means the thunk for `_eval.region` is evaluated at most once and cached automatically by the Nix evaluator. This is structurally identical to `CachedAttribute`'s identity hash map: the hash map key is the node identity (Kiama uses an `IdentityHashMap[T, Option[U]]`; gen-scope uses the node's `id` as the attrset key), and the cached value is the thunk's forced result. The sentinel-based cycle detection from Figure 6 is replaced by Nix's native infinite-recursion detection, which serves the same purpose. The caches live on the nodes, like JastAdd's field-based caching and unlike Kiama's separate attribute objects, with the same O(1) amortized access.
+1. **`_eval` co-located cache = CachedAttribute (S3.2, Figure 6).** Every scope graph node receives an `_eval` attrset -- a lazy Nix attrset where each key is an attribute computation. Nix's lazy evaluation means the thunk for `_eval.region` is evaluated at most once within an evaluation and cached automatically by the Nix evaluator. This is structurally analogous to `CachedAttribute`'s identity hash map: the key is the node identity (Kiama uses an `IdentityHashMap[T, Option[U]]`; `gen-scope` uses the node's `id` as the attrset key), and the cached value is the thunk's forced result. The sentinel-based cycle detection from Figure 6 is replaced by Nix's native infinite-recursion detection, which serves the same purpose. The caches live on the nodes, like JastAdd's field-based caching and unlike Kiama's separate attribute objects.
 
    - **Mapping:** `CachedAttribute.apply(t)` = Nix attrset lazy thunk evaluation; `CachedAttribute.memo` = the `_eval` attrset itself; `memo.get(t) match { case Some(Some(u)) => u }` = subsequent attrset access returning cached value
 
-2. **`circular` = Circular Fixed-Point Attributes (S2.2, Figure 3-4).** gen-scope's `circular { carrier; } f` declares an attribute computed by iterating `f` from the carrier's `bottom` value until it stops changing. The carrier also declares the order `leq`, a finite `height`, and whether the order is over a `quotient` of the values, and the evaluator bounds the iteration by the declared heights. This implements the Magnusson-Hedin algorithm that Kiama wraps in `CircularAttribute`. `bottom` corresponds to Kiama's initial value (`circular(Set[String]())`), and the declared height gives a termination bound Kiama leaves implicit.
+2. **`circular` = Circular Fixed-Point Attributes (S2.2, Figure 3-4).** `gen-scope`'s `circular { carrier; } f` declares an attribute computed by iterating a monotone step `f` from the carrier's `bottom` value until it stops changing. The carrier also declares the partial order `leq`, a finite `height`, and whether the order is over a `quotient` of the values; the evaluator checks that each new value extends its predecessor and refuses an ascent past the declared height. This implements the Magnusson-Hedin algorithm that Kiama wraps in `CircularAttribute`. `bottom` corresponds to Kiama's initial value (`circular(Set[String]())`), and the declared height gives a termination bound Kiama leaves implicit.
 
-   - **Mapping:** Kiama `circular (init : U) (f : T => U)` = gen-scope `circular { carrier; } f`, with `carrier.bottom` as `init`; the Magnusson-Hedin iteration loop = gen-scope's evaluator reading the declaration at demand time
+   - **Mapping:** Kiama `circular (init : U) (f : T => U)` = `gen-scope` `circular { carrier; } f`, with `carrier.bottom` as `init`; the Magnusson-Hedin iteration loop = `gen-scope`'s evaluator reading the declaration at demand time
 
-3. **`collectionAttr` = Collection Attributes (S7, future work realized).** Kiama's S7 mentions collection attributes as planned future work, citing Boyland (2005) and Magnusson, Ekman, Hedin (2007). gen-scope implements this as `collectionAttr { traverse; extract; combine; filter; }`, which traverses the scope graph along a specified axis (imports, children, siblings, ancestors, custom label, or arbitrary function), extracts values from matching nodes, and folds them with `combine`. This realizes what Sloane described as "extending attribute grammars with collection attributes -- evaluation and applications."
+3. **`collectionAttr` = Collection Attributes (S7, future work realized).** Kiama's S7 mentions collection attributes as future work, citing Boyland (2005) and Magnusson, Ekman, Hedin (2007). `gen-scope` implements this as `collectionAttr { combine?; filter?; } traverse extract`, which traverses the scope graph along a specified axis (imports, children, siblings, ancestors, custom label, or arbitrary function), extracts values from matching nodes, and folds them with `combine`. This realizes what Sloane described as "extending attribute grammars with collection attributes -- evaluation and applications."
 
-   - **Mapping:** Boyland/Magnusson's collection attributes (Kiama ref [4,15]) = gen-scope `collectionAttr`; the `traverse` parameter generalizes Silver's fold-over-tree to arbitrary graph traversal strategies
+   - **Mapping:** Boyland/Magnusson's collection attributes (Kiama ref [4,15]) = `gen-scope` `collectionAttr`; the `traverse` parameter generalizes Silver's fold-over-tree to arbitrary graph traversal strategies
 
 It also shares one pattern with the paper:
 
-4. **Inherited attributes via `inherit'`.** gen-scope's `inherit' { resolve }` walks the parent chain until `resolve node` returns non-null. This captures the same pattern as Kiama's `childAttr` and parent-matching inherited attributes (S2.1 `globmin`), but inverts the perspective: Kiama matches on the parent to define the child's value, while gen-scope walks upward from the child. Both achieve the same result -- propagation of values down the tree without explicit copy rules.
+4. **Inherited attributes via `inherit'`.** `gen-scope`'s `inherit' { } resolve` walks the parent chain until `resolve node` returns non-null. This captures the same pattern as Kiama's `childAttr` and parent-matching inherited attributes (S2.1 `globmin`), but inverts the perspective: Kiama matches on the parent to define the child's value, while `gen-scope` walks upward from the child. Both achieve the same result -- propagation of values down the tree without explicit copy rules.
 
 ## Further directions
 
@@ -85,6 +85,6 @@ It also shares one pattern with the paper:
 
 - **Optimal caching granularity.** Kiama caches in attribute objects; JastAdd caches in tree nodes; gen-scope caches in co-located `_eval` attrsets. The trade-off between memory footprint and access speed across these strategies has not been formally characterized for lazy host languages where the evaluator itself provides memoization. A formal analysis of when explicit caching (gen-scope's `_eval`) adds value over bare Nix laziness would inform whether some attributes can safely omit `_eval` wrapping.
 
-- **Incremental re-evaluation.** Kiama's dynamic extension mechanism (S4.2) and the broader AG literature on incremental evaluation (Reps, Teitelbaum 1984) concern recomputing only the attribute values an edit affects. gen-memo does this for gen within a single evaluation, reusing work across overrides. Reuse across separate evaluations remains open for Nix-embedded AGs, where Nix's content-addressed store provides it only at the derivation level.
+- **Incremental re-evaluation.** Kiama's dynamic extension mechanism (S4.2) and the broader AG literature on incremental evaluation (Reps, Teitelbaum 1984) concern recomputing only the attribute values an edit affects. `gen-memo` does this for Gen within a single evaluation, reusing work across overrides. Reuse across separate evaluations remains open for Nix-embedded AGs, where Nix's content-addressed store provides it only at the derivation level.
 
 - **Static completeness guarantees for embedded AGs.** Kiama notes (S6) that sealed case classes give partial completeness checking via Scala's exhaustiveness warnings. Nix has no equivalent. Whether Nix's type-level tooling (e.g., NixOS module type declarations) can provide analogous coverage guarantees for AG equations is unexplored. gen-schema's kind/type system could potentially serve as the "sealed class" equivalent, constraining the node type universe.
