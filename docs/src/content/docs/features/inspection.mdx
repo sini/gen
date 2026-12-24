@@ -94,7 +94,8 @@ $ nix eval --impure --json --file platform-inspector.nix \
 }
 ```
 
-Read the `fired` list one step back. Both hosts run in `prod` and the maintenance
+Each entry in `fired` is a condition of the rule with its verdict. Both hosts
+run in `prod` and the maintenance
 condition is false. The result has `kind = "rule"`. A declaration has
 `kind = "declaration"` and names its source site. If a declaration and a rule
 both support an edge, both are reasons for that edge.
@@ -121,8 +122,9 @@ Use `.query` when you need the evidence for each row. Use `.show` to order or li
 the results, or to keep unmatched rows in a left join. It returns just the columns
 you select.
 
-A missing attribute reads as `null`. Test for missing values with `IS NULL`.
-Use `IS NOT NULL` to select rows that have a value before comparing an optional field.
+A missing attribute reads as `null`. As in SQL, an ordinary comparison with `null`
+is never true. An equality join does not pair two nulls. Use `IS NULL` to select
+rows with a missing value and `IS NOT NULL` to select rows with a value.
 
 ### Rendering
 
@@ -177,8 +179,6 @@ gen-inspect: unknown label 'reach'; known: maintenance, runsIn, reaches
 
 ## Common errors
 
-Look for the last error in the trace. These excerpts identify the input to change.
-
 | Error text | Cause | Fix |
 |---|---|---|
 | `gen-graph.dependents: 'edges' is not an option of this door; the options are closed (accepted: 'maxIter')` | The graph was passed where the options set goes | Call `dependents { } graph node`; see [Graphs and Queries](/features/graphs/) |
@@ -186,8 +186,8 @@ Look for the last error in the trace. These excerpts identify the input to chang
 | ``gen-merge: a definition for option `ssh.port' is not of the expected type: expected type 'int' but value "22" is of type 'string'`` | A definition has the wrong type | Fix the value, or the option's `type` |
 | ``The option `ssh.prot' does not exist. Definition values:`` followed by ``- In `/modules/web-1.nix': 1`` and ``Did you mean `ssh.port'?`` | A definition has no matching option, often a typo | Correct the path, or declare the option |
 | `gen-schema: ref field 'home' on kind 'admin': reference 'web-3' not found in instance registry (available: db-1, web-1)` | A reference names an instance the registry does not have | Use one of the listed names, or add the instance |
-| `gen-aspects.includes (aspect 'webserver', include position 0): reference 'sshd' names no entry of the registry` | An `includes` entry names no aspect | Correct the name; the position is the index in `includes` |
-| `gen-program: the membership 'primary:db-1' is UNDEFINED — …` | `included` was read on an atom whose rules contradict each other | Read `flag` and handle `"U"`; see [Rules](/features/rules/) |
+| `gen-aspects.includes (aspect 'monitoring', include position 0): reference 'sshd' names no entry of the registry (in prelude.identifierOf)` | An `includes` entry names no aspect | Correct the name; the position is the index in `includes` |
+| `gen-program: the membership 'primary:db-1' is UNDEFINED — …` | `included` was read on an undefined atom | Read `flag` and handle `"U"`; see [Rules](/features/rules/) |
 | `gen-program: 'a' is not in the frozen set of relata …` | A rule's `relata` names an identifier missing from `frozen` | Add it to `frozen` |
 | ``gen-delivery: project: no node selector — `selectNodes` is required and has no default. …`` | `project` was called without `selectNodes` | Pass `selectNodes = values: values.hosts` or your registry's path |
 | ``gen: flakeModule: `gen.nodeRegistryPath` is required and has no default — … Declared top-level keys: …`` | The flake module has no registry path | Set `gen.nodeRegistryPath` to one of the listed keys' registry; see [Delivery](/features/delivery/) |
