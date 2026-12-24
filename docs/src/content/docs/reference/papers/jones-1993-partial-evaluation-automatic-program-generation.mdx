@@ -1,6 +1,6 @@
 ---
 title: "Jones, Gomard & Sestoft (1993) — Partial Evaluation and Automatic Program Generation"
-description: "Our reading of Partial Evaluation and Automatic Program Generation."
+description: "A summary of Partial Evaluation and Automatic Program Generation and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -8,15 +8,13 @@ import { Aside } from '@astrojs/starlight/components';
 <Aside type="note" title="The paper">
 N. D. Jones, C. K. Gomard, and P. Sestoft, "Partial Evaluation and Automatic Program Generation," *Prentice Hall International*, ISBN 0-13-020249-5, 1993.
 
-A summary of the paper and how gen uses it.
+A summary of the book and how Gen uses it.
 </Aside>
 
 *With chapters by Lars Ole Andersen and Torben Mogensen. Prentice Hall International, 1993;
 ISBN 0-13-020249-5. Copyright returned to the authors 1999, released free as a 425-page PDF.*
 
-**Section and page references below are the book's own** (the archived markdown is paginated
-by PDF page, which runs 10 ahead — see the conversion note at the head of
-`markdown/jones-1993-partial-evaluation-automatic-program-generation.md`).
+Section and page references below follow the 1993 book edition.
 
 ## Paper Summary
 
@@ -71,10 +69,8 @@ syntax. **Ch.9** does Prolog (Logimix), **Ch.10** Scheme with higher-order value
 
 **BTA is the book's real technical contribution and the thing most worth reading it for.**
 §5.2 presents it as an **abstract interpretation** over the two-point domain
-`BindingTime = {S, D}` ordered `S < D` — the book's phrase for the induced relation is "is
-less dynamic than", the relation symbol itself being one of the glyphs lost in extraction —
-lifted pointwise to binding-time environments and divisions, and solved by least fixed point.
-The safety
+`BindingTime = {S, D}` ordered `S < D` ("is less dynamic than"), lifted pointwise to
+binding-time environments and divisions, and solved by least fixed point. The safety
 condition is **congruence**: "a parameter may be classified as static only if it cannot be
 bound to a residual expression. Consequently it is always safe to classify a parameter
 dynamic: `D` is a safe approximation of `S`." The analysis is therefore permitted to be
@@ -127,9 +123,8 @@ to Launchbury. A **projection** on a domain `X` (ordered, with least element `�
 "undefined" or "not available") is a function `X → X` satisfying three conditions, which the
 book numbers (1), (2) and (3): it maps a value to a *part* of that value, it is idempotent,
 and it is monotone. Read as "the static part of `x`": the static part must be a part, the
-static part of the static part is the static part, and parts of parts stay parts. (The
-projection symbol and the ordering symbol are both lost in extraction — read the conditions
-from the PDF at book p.323.) On an atomic type only two
+static part of the static part is the static part, and parts of parts stay parts (book p.323).
+On an atomic type only two
 projections matter, `ABS x = ⊥` and `ID x = x`, and "it is clear that `ABS` and `ID` are
 precisely the binding-times `D` and `S`" — with the ordering `ABS < ID` running *opposite* to
 `S < D`, which the authors note is "purely a formality". The point of projections is that they
@@ -206,15 +201,16 @@ supercompilation and deforestation — more dramatic speedups, less automation.
 - **Termination (§14).** Online and offline termination are different problems; BTA can be
   strengthened to guarantee termination of specialization.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-bind: "The Trick" as an enforced precondition
 
-gen-bind cites §12.2. "The Trick" recovers staticness for a dynamic value known to range over a finite set of statically computable values, by dispatching on each value. gen-bind's `gate` step, where a binding is conditioned on such a value, treats finiteness as a precondition to enforce. A gate whose enumeration is not finite and determined before any target fixpoint fails at `declare`. With the precondition enforced, every branch is materialised, so the declared edge set is the union over all branches.
-
-### gen-link: per-node binding times
-
-gen-link cites the book for its binding-time classification: each node of a linked subgraph is classified closed or open. This is a pointwise division in the sense of §4.9.1, one classification per node instead of one for the whole program.
+`gen-bind` cites §12.2. "The Trick" recovers staticness for a dynamic value known to range over a
+finite set of statically computable values, by dispatching on each value. `gen-bind`'s `gate`
+step, where a binding is conditioned on such a value, treats finiteness as a precondition to
+enforce. A gate whose enumeration is not finite and determined before any target fixpoint fails
+at `declare`. With the precondition enforced, every branch is materialised, so the declared edge
+set is the union over all branches.
 
 ### Applicable insights
 
