@@ -76,13 +76,14 @@ repeats. `resolve` answers every node at the end of a matching path.
 
 The `dbaHosts` query walks edges backwards. `dependents` returns every node that can reach `dba`,
 which in the `user` relation means every host that has the account. Here only
-`db-1` has an edge to `dba`. For a whole-graph query, list every node in `nodes`,
-including the accounts at the ends of the edges.
+`db-1` has an edge to `dba`.
 
 Gen reads your data through the functions you pass (`follow` above), so the data can stay in
 whatever shape you already keep it in. The same approach answers the other common questions
-about a graph: roots and leaves, cycles, a safe build order, bounded paths between two nodes. The
-[Graphs and Queries](/features/graphs/) page lists them.
+about a graph: roots and leaves, cycles, or a safe build order.
+`pathsBetween` enumerates all acyclic paths between two nodes. Its `maxDepth`
+option sets a depth limit. Exceeding it raises an error.
+See [Graphs and Queries](/features/graphs/) for the full list.
 
 ## The theory
 
