@@ -18,9 +18,13 @@
 
 interface Props {
   hero?: boolean;
+  /* `both` first plays the Delivery page's example, one declaration reaching
+     three targets, then hands over to the questions. */
+  sequence?: 'ask' | 'both';
 }
 
-const { hero = false } = Astro.props;
+const { hero = false, sequence = 'ask' } = Astro.props;
+const both = sequence === 'both';
 
 const W = 400;
 const H = 200;
@@ -72,7 +76,23 @@ const reach = draw(derived);
 const at = ({ x, y }: Pt) => `left:${(x / W) * 100}%; top:${(y / H) * 100}%`;
 const offset = (e: Edge) => `--dy:${e.dy}px; --dyn:${e.dyNarrow ?? e.dy}px`;
 
+// The Delivery page's example: `api` declares its port once, and its aspect's
+// content for three classes reads it. Each target shows the attribute path its
+// 8080 lands under in that page's output.
+const api: Pt = { x: 65, y: 100 };
+const reachX = 300;
+const arrowX = 130;
+const fan = [
+  { cls: 'nixos', path: 'nginx.virtualHosts', y: 36, fields: ['port'] },
+  { cls: 'terranix', path: 'aws_security_group_rule', y: 100, fields: ['from_port', 'to_port'] },
+  { cls: 'kubernetes', path: 'spec.ports', y: 164, fields: ['port'] },
+].map((f) => {
+  const ay = api.y + ((f.y - api.y) * (arrowX - api.x)) / (reachX - api.x);
+  return { ...f, d: `M ${api.x} ${api.y} L ${arrowX} ${ay} L ${reachX} ${f.y}` };
+});
+
 const questions = {
+  declare: `services.api = { name = "api"; port = 8080; aspects = [ "api" ]; };`,
   sql: `i.query "SELECT src, dst FROM edge WHERE label = 'reaches'"`,
   why: `i.why (toJSON [ "reaches" "web-1" "db-1" ])`,
 };
@@ -84,7 +104,12 @@ const fired = [
   ['kind', 'rule'],
 ];
 
-const description =
+const delivery =
+  "First, from gen's Delivery page: one service, api, declares port = 8080 once, and the same aspect delivers " +
+  'it to three classes, each reading 8080: nixos as nginx.virtualHosts listen port, terranix as an ' +
+  'aws_security_group_rule from_port and to_port, kubernetes as spec.ports port. Then, ';
+
+const inspection =
   "An example from gen's Inspection page. Four hosts: web-1 and db-1 run in prod, web-2 and db-2 run in dev, " +
   'and db-2 is in maintenance. A rule lets a web server reach a database in its own environment unless the ' +
   "database is in maintenance. Asked which edges are labelled 'reaches', gen answers web-1 to db-1, an edge " +
@@ -92,22 +117,45 @@ const description =
   'web-1 reaches db-1, it answers runsIn:web-1:prod true, runsIn:db-1:prod true, maintenance:db-1:prod false, ' +
   'kind rule.';
 
+const description = both ? delivery + inspection.replace(/^An/, 'an') : inspection;
+
 const blocker = 'maintenance-db-2';
 ---
 
 {hero && (
-<figure class="hero-graph" role="img" aria-label={description} data-hero-ask>
+<figure class="hero-graph" role="img" aria-label={description} data-hero-ask data-sequence={sequence}>
   <div class="frame" aria-hidden="true">
     <div class="ask">
       <span class="prompt">›</span>
       <span class="line">
+        {both && <span class="reserve" data-q="declare">{questions.declare}</span>}
         <span class="reserve" data-q="sql">{questions.sql}</span>
         <span class="reserve" data-q="why">{questions.why}</span>
         <span class="typing"><span data-typed>{questions.sql}</span><span class="caret"></span></span>
       </span>
     </div>
 
-    <div class="graph">
+    <div class="stage">
+    {both && (
+      <div class="graph scene scene-declare">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          {fan.map((f) => <path class="edge" d={f.d} />)}
+          {fan.map((f) => (
+            <path class="trace" d={f.d} pathLength="1" data-trace={`deliver-${f.cls}`} data-dur="900" style="--dur:900ms" />
+          ))}
+        </svg>
+        <span class="node" data-node="api" style={at(api)}>api</span>
+        <span class="decl" data-decl style={at(api)}>port = 8080</span>
+        {fan.map((f) => (
+          <span class="target" data-target={f.cls} style={`top:${(f.y / H) * 100}%`}>
+            <span class="cls">{f.cls}<span class="port">8080</span></span>
+            <span class="path">{f.path}</span>
+          </span>
+        ))}
+      </div>
+    )}
+
+    <div class="graph scene scene-ask">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         <defs>
           {['quiet', 'lit', 'block'].map((tone) => (
@@ -155,8 +203,24 @@ const blocker = 'maintenance-db-2';
         </span>
       ))}
     </div>
+    </div>
 
     <div class="answers">
+      {both && (
+        <div class="answer" data-answer="declare">
+          <div class="table three">
+            {fan.flatMap((f) =>
+              f.fields.map((field, i) => (
+                <>
+                  <span class="row" data-drow={f.cls}>{i === 0 ? f.cls : ''}</span>
+                  <span class="row" data-drow={f.cls}>{field}</span>
+                  <span class="row value" data-drow={f.cls}>8080</span>
+                </>
+              ))
+            )}
+          </div>
+        </div>
+      )}
       <div class="answer shown" data-answer="sql">
         <div class="table">
           <span class="head">src</span><span class="head">dst</span>
@@ -253,6 +317,7 @@ const blocker = 'maintenance-db-2';
       update();
       root.classList.remove('live');
       instantly(() => {
+        delete root.dataset.scene;
         initial.forEach(([el, cls]) => (cls === null ? el.removeAttribute('class') : el.setAttribute('class', cls)));
         typed.textContent = text('sql');
       });
@@ -282,8 +347,41 @@ const blocker = 'maintenance-db-2';
       typed.textContent = '';
     };
 
+    // Scenes fade out, then in: two graphs half-visible at once read as one.
+    const scene = async (name: string) => {
+      if (root.dataset.scene === name) return;
+      root.dataset.scene = 'none';
+      await wait(650);
+      root.dataset.scene = name;
+    };
+
+    // One declaration, delivered along three edges in turn.
+    async function declare() {
+      await scene('declare');
+      await wait(700);
+      await type('declare');
+      await wait(500);
+      node('api');
+      add('[data-decl]', 'shown');
+      await wait(900);
+      add('[data-answer="declare"]', 'shown');
+      for (const cls of ['nixos', 'terranix', 'kubernetes']) {
+        await trace(`deliver-${cls}`);
+        add(`[data-target="${cls}"]`, 'lit');
+        add(`[data-drow="${cls}"]`, 'shown');
+        await wait(800);
+      }
+      await wait(2800);
+      clear();
+      await forget();
+      await scene('ask');
+      await wait(300);
+    }
+
     async function loop() {
       for (;;) {
+        if (both) await declare();
+
         // Which edges are labelled reaches?
         await wait(700);
         await type('sql');
@@ -337,9 +435,11 @@ const blocker = 'maintenance-db-2';
       }
     }
 
+    const both = root.dataset.sequence === 'both';
     instantly(() => {
       clear();
       typed.textContent = '';
+      if (both) root.dataset.scene = 'declare';
     });
     root.classList.add('live');
     update();
@@ -423,6 +523,95 @@ const blocker = 'maintenance-db-2';
   .graph {
     position: relative;
     aspect-ratio: 400 / 200;
+  }
+
+  /* With `sequence="both"` the two scenes share one cell. */
+  .stage {
+    display: grid;
+  }
+
+  .scene {
+    grid-area: 1 / 1;
+    transition: opacity 0.6s;
+  }
+
+  .scene-declare,
+  [data-scene='declare'] .scene-ask,
+  [data-scene='none'] .scene-ask {
+    opacity: 0;
+  }
+
+  [data-scene='declare'] .scene-declare {
+    opacity: 1;
+  }
+
+  .decl {
+    position: absolute;
+    translate: -50% calc(-50% + 26px);
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--sl-color-accent-high);
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  .decl.shown {
+    opacity: 1;
+  }
+
+  /* A delivery target: its class, the attribute path its port lands under,
+     and the port once it arrives. Right-aligned, so its left edge sits where
+     the edges meet it at every width. */
+  .target {
+    position: absolute;
+    right: 0;
+    width: 55%;
+    box-sizing: border-box;
+    translate: 0 -50%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 8px;
+    background: var(--sl-color-bg);
+    line-height: 1;
+    transition:
+      border-color 0.4s,
+      background-color 0.4s;
+  }
+
+  .cls {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sl-color-gray-1);
+  }
+
+  .port {
+    color: var(--sl-color-accent-high);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+
+  .path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--sl-color-gray-3);
+  }
+
+  .target.lit {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+  }
+
+  .target.lit .port {
+    opacity: 1;
   }
 
   .graph svg {
@@ -571,6 +760,9 @@ const blocker = 'maintenance-db-2';
     .elabel {
       translate: -50% calc(-50% + var(--dyn));
     }
+    .path {
+      display: none;
+    }
   }
 
   /* Answers stack in one cell, which reserves the tallest. */
@@ -596,6 +788,11 @@ const blocker = 'maintenance-db-2';
     display: grid;
     grid-template-columns: max-content max-content;
     column-gap: 1.5rem;
+  }
+
+  .table.three {
+    grid-template-columns: max-content max-content max-content;
+    column-gap: 1rem;
   }
 
   .head {
