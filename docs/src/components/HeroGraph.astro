@@ -1,254 +1,343 @@
 ---
 /*
- * The landing hero: a question asked of a real graph, answered one edge at a time.
+ * The landing hero: a fleet built from its declarations, queried, then changed.
  *
- * The graph, the calls and the answers are the Inspection page's example
- * (features/inspection.mdx), shortened for space but never extended: every
- * call and every value shown here is printed on that page.
+ * Everything shown comes from ./hero: the fixture (fleet.nix), its changed version
+ * (fleet-maintenance.nix), the queries run against them (queries.json) and their outputs
+ * (out/*.json, written by regen.py). Nodes, edges, query strings and answers are read from
+ * those files, and the build refuses a typed declaration that is not in the fixture.
+ * Only where each node sits is placed by hand here.
  *
- * The markup renders the answered first question, so a reader without
- * JavaScript, or with reduced motion, sees the finished state. The script
- * snapshots that state, clears it, and plays the questions in a loop.
+ * Containment (`in` edges: host in region, region in environment) is drawn as nesting.
+ * Arrows are reserved for relations between peers: declared service dependencies and
+ * replicas, solid, and the rule's derived `reaches` edges, dashed.
  *
- * Node pills and labels are HTML over an SVG of edges: the text keeps a fixed
- * pixel size while the graph scales with the column, so it stays readable at
- * the column's narrowest (240px). The pills are opaque, so an edge drawn
- * centre to centre appears to end at the pill's border.
+ * The markup is the still frame: the built graph with the `reaches` query on lb-1
+ * answered. Without JavaScript, or with reduced motion, that is what shows; without the
+ * data files, the labelled fleet alone. The script snapshots the frame, clears it, and
+ * plays build, ask and change in a loop.
+ *
+ * The graph is SVG scaled to the column, laid out twice: 340 units wide for columns of
+ * 340px and up, so a label never renders under 12px, and 240 units wide, without the
+ * services strip, for narrower columns.
  */
 
 interface Props {
   hero?: boolean;
-  /* `both` first plays the Delivery page's example, one declaration reaching
-     three targets, then hands over to the questions. */
-  sequence?: 'ask' | 'both';
 }
 
-const { hero = false, sequence = 'ask' } = Astro.props;
-const both = sequence === 'both';
+const { hero = false } = Astro.props;
 
-const W = 400;
-const H = 200;
+type Query = { name: string; file: string; apply: string };
+type Facts = { nodes: { id: string; kind: string }[]; edges: { src: string; dst: string; label: string; origin: string }[] };
+type Witness = ({ edge: string; from: string; to: string } | { id: string; kind: string })[][];
+type Row = Record<string, string> & { witness: Witness };
+type Why = { kind: string; derivations: { fired: { atom: string; sign: string; verdict: string }[] }[] };
 
-type Pt = { x: number; y: number };
+const outputs = import.meta.glob<unknown>('./hero/out/*.json', { eager: true, import: 'default' });
+const manifests = import.meta.glob<Query[]>('./hero/queries.json', { eager: true, import: 'default' });
+const sources = import.meta.glob<string>('./hero/fleet*.nix', { eager: true, query: '?raw', import: 'default' });
 
-const nodes: Record<string, Pt & { env?: boolean }> = {
-  'web-1': { x: 50, y: 68 },
-  prod: { x: 200, y: 68, env: true },
-  'db-1': { x: 350, y: 68 },
-  'web-2': { x: 50, y: 144 },
-  dev: { x: 200, y: 144, env: true },
-  'db-2': { x: 350, y: 144 },
+const out = <T,>(name: string) => outputs[`./hero/out/${name}.json`] as T | undefined;
+const manifest = manifests['./hero/queries.json'];
+const before = out<Facts>('before-facts');
+const after = out<Facts>('after-facts');
+const prod = out<Row[]>('before-prod');
+const lb1 = out<Row[]>('before-lb-1');
+const why = out<Why>('before-why');
+const lb1After = out<Row[]>('after-lb-1');
+const live = Boolean(manifest && before && after && prod && lb1 && why && lb1After);
+
+const shown = (name: string) => {
+  const q = manifest?.find((m) => m.name === name);
+  if (!q) throw new Error(`HeroGraph: queries.json has no query '${name}'`);
+  return q.apply.replace(/^i: /, '');
 };
 
-const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+// A typed declaration must appear in the file it claims to come from. The formatter spreads a
+// declaration over several lines and the hero shows it on one, so whitespace is not compared.
+const squash = (s: string) => s.replace(/\s+/g, ' ');
+const lineOf = (file: string, text: string) => {
+  const src = sources[`./hero/${file}`];
+  if (!src || !squash(src).includes(squash(text))) throw new Error(`HeroGraph: '${text}' is not in hero/${file}`);
+  return text;
+};
 
-// Every path has a vertex at its middle, where the arrowhead sits (marker-mid).
-// A quadratic arc is split there into two halves.
-const geometry = (a: Pt, b: Pt, c?: Pt) => {
-  if (!c) {
-    const m = mid(a, b);
-    return { m, d: `M ${a.x} ${a.y} L ${m.x} ${m.y} L ${b.x} ${b.y}` };
+/* ── Layout: where each node sits, by hand ─────────────────────────────────────────────── */
+
+const CH = 7.2; // the mono advance at 12 units
+const pillW = (s: string) => s.length * CH + 12;
+
+type Pill = { id: string; x: number; y: number; w: number; service?: boolean };
+type Rect = { id: string; x: number; y: number; w: number; h: number; env?: boolean };
+
+// Region, then [host, column, row]. Columns put each region's hosts in the same places.
+const grid: Record<string, [string, number, number][]> = {
+  'us-east': [['lb-1', 0, 0], ['api-1', 1, 0], ['cache-1', 2, 0], ['worker-1', 0, 1], ['queue-1', 1, 1], ['db-1', 2, 1]],
+  'eu-west': [['lb-2', 0, 0], ['api-2', 1, 0], ['db-2', 2, 0], ['cache-2', 1, 1]],
+  'us-west': [['api-3', 0, 0], ['db-3', 1, 0]],
+};
+const serviceOrder = ['lb', 'api', 'db', 'cache', 'queue', 'worker'];
+
+const layout = (W: number, cols: number[], staging: number[], strip: boolean) => {
+  const top = strip ? 56 : 8;
+  const rects: Rect[] = [
+    { id: 'prod', env: true, x: 0, y: top, w: W, h: 154 },
+    { id: 'us-east', x: 6, y: top + 12, w: W - 12, h: 64 },
+    { id: 'eu-west', x: 6, y: top + 84, w: W - 12, h: 64 },
+    { id: 'staging', env: true, x: 0, y: top + 162, w: 160, h: 52 },
+    { id: 'us-west', x: 6, y: top + 174, w: 148, h: 34 },
+  ];
+  const pills: Pill[] = [];
+  for (const [region, cells] of Object.entries(grid)) {
+    const r = rects.find((b) => b.id === region)!;
+    const xs = region === 'us-west' ? staging : cols;
+    for (const [id, c, row] of cells) pills.push({ id, x: xs[c], y: r.y + 20 + row * 30, w: pillW(id) });
   }
-  const m = { x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4 };
-  const c1 = mid(a, c);
-  const c2 = mid(c, b);
-  return { m, d: `M ${a.x} ${a.y} Q ${c1.x} ${c1.y} ${m.x} ${m.y} Q ${c2.x} ${c2.y} ${b.x} ${b.y}` };
+  if (strip) {
+    let x = 4;
+    for (const s of serviceOrder) {
+      const w = pillW(s);
+      pills.push({ id: s, x: x + w / 2, y: 36, w, service: true });
+      x += w + 18;
+    }
+  }
+  return { W, H: top + 214, rects, pills, strip };
 };
 
-// `dy` places the edge's label above (negative) or below its middle, in px;
-// `dyNarrow` replaces it where the column is narrow and the graph taller.
-type Edge = { id: string; label: string; from: string; to: string; bend?: Pt; dy: number; dyNarrow?: number; dur: number };
-
-const declared: Edge[] = [
-  { id: 'runsIn-web-1', label: 'runsIn', from: 'web-1', to: 'prod', dy: 13, dyNarrow: 22, dur: 900 },
-  { id: 'runsIn-db-1', label: 'runsIn', from: 'db-1', to: 'prod', dy: 13, dyNarrow: 22, dur: 900 },
-  { id: 'runsIn-web-2', label: 'runsIn', from: 'web-2', to: 'dev', dy: -13, dyNarrow: -22, dur: 900 },
-  { id: 'runsIn-db-2', label: 'runsIn', from: 'db-2', to: 'dev', dy: -13, dyNarrow: -22, dur: 900 },
-  { id: 'maintenance-db-2', label: 'maintenance', from: 'db-2', to: 'dev', bend: { x: 275, y: 196 }, dy: 11, dur: 900 },
+const layouts = [
+  { name: 'wide', ...layout(340, [50, 170, 292], [44, 128], true) },
+  { name: 'narrow', ...layout(240, [44, 128, 200], [44, 128], false) },
 ];
 
-const derived: Edge = { id: 'reaches', label: 'reaches', from: 'web-1', to: 'db-1', bend: { x: 200, y: -8 }, dy: -11, dur: 1300 };
+/* ── Edges, from the fixture's outputs ─────────────────────────────────────────────────── */
 
-const draw = (e: Edge) => ({ ...e, ...geometry(nodes[e.from], nodes[e.to], e.bend) });
-const edges = declared.map(draw);
-const reach = draw(derived);
+const key = (label: string, src: string, dst: string) => `${label}|${src}|${dst}`;
+const peer = (e: Facts['edges'][number]) => e.label !== 'in';
+const beforeKeys = new Set((before?.edges ?? []).filter(peer).map((e) => key(e.label, e.src, e.dst)));
+const afterKeys = new Set((after?.edges ?? []).filter(peer).map((e) => key(e.label, e.src, e.dst)));
+const allEdges = [...(before?.edges ?? []), ...(after?.edges ?? []).filter((e) => !beforeKeys.has(key(e.label, e.src, e.dst)))].filter(peer);
 
-const at = ({ x, y }: Pt) => `left:${(x / W) * 100}%; top:${(y / H) * 100}%`;
-const offset = (e: Edge) => `--dy:${e.dy}px; --dyn:${e.dyNarrow ?? e.dy}px`;
+// Every host and service the fixture declares has a place, and every place a node.
+if (live) {
+  const placed = layouts[0].pills.map((p) => p.id);
+  const declared = before!.nodes.filter((n) => n.kind === 'host' || n.kind === 'service').map((n) => n.id);
+  const missing = declared.filter((id) => !placed.includes(id));
+  const extra = placed.filter((id) => !declared.includes(id));
+  if (missing.length || extra.length) throw new Error(`HeroGraph: layout and fixture disagree: missing ${missing}, extra ${extra}`);
+}
 
-// The Delivery page's example: `api` declares its port once, and its aspect's
-// content for three classes reads it. Each target shows the attribute path its
-// 8080 lands under in that page's output.
-const api: Pt = { x: 65, y: 100 };
-const reachX = 300;
-const arrowX = 130;
-const fan = [
-  { cls: 'nixos', path: 'nginx.virtualHosts', y: 36, fields: ['port'] },
-  { cls: 'terranix', path: 'aws_security_group_rule', y: 100, fields: ['from_port', 'to_port'] },
-  { cls: 'kubernetes', path: 'spec.ports', y: 164, fields: ['port'] },
-].map((f) => {
-  const ay = api.y + ((f.y - api.y) * (arrowX - api.x)) / (reachX - api.x);
-  return { ...f, d: `M ${api.x} ${api.y} L ${arrowX} ${ay} L ${reachX} ${f.y}` };
-});
+const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-const questions = {
-  declare: `services.api = { name = "api"; port = 8080; aspects = [ "api" ]; };`,
-  sql: `i.query "SELECT src, dst FROM edge WHERE label = 'reaches'"`,
-  why: `i.why (toJSON [ "reaches" "web-1" "db-1" ])`,
-};
+// Each path has a vertex at its middle, where the arrowhead sits (marker-mid).
+const edgesFor = (l: (typeof layouts)[number]) =>
+  allEdges.flatMap((e) => {
+    const a = l.pills.find((p) => p.id === e.src);
+    const b = l.pills.find((p) => p.id === e.dst);
+    if (!a || !b) return [];
+    const k = key(e.label, e.src, e.dst);
+    const only = beforeKeys.has(k) && afterKeys.has(k) ? undefined : beforeKeys.has(k) ? 'before' : 'after';
+    const gap = a.service ? Math.abs(serviceOrder.indexOf(e.src) - serviceOrder.indexOf(e.dst)) : 1;
+    let d: string;
+    if (gap > 1) {
+      // A service edge that skips a neighbour arcs over it.
+      const c = { x: (a.x + b.x) / 2, y: a.y - 22 * gap };
+      const m = { x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4 };
+      const c1 = mid(a, c);
+      const c2 = mid(c, b);
+      d = `M ${a.x} ${a.y} Q ${c1.x} ${c1.y} ${m.x} ${m.y} Q ${c2.x} ${c2.y} ${b.x} ${b.y}`;
+    } else {
+      const m = mid(a, b);
+      d = `M ${a.x} ${a.y} L ${m.x} ${m.y} L ${b.x} ${b.y}`;
+    }
+    return [{ id: `e:${k}`, d, derived: e.origin === 'rule', only }];
+  });
 
-const fired = [
-  ['runsIn:web-1:prod', 'true'],
-  ['runsIn:db-1:prod', 'true'],
-  ['maintenance:db-1:prod', 'false'],
-  ['kind', 'rule'],
-];
+/* ── The plan the script plays, and the still frame ────────────────────────────────────── */
 
-const delivery =
-  "First, from gen's Delivery page: one service, api, declares port = 8080 once, and the same aspect delivers " +
-  'it to three classes, each reading 8080: nixos as nginx.virtualHosts listen port, terranix as an ' +
-  'aws_security_group_rule from_port and to_port, kubernetes as spec.ports port. Then, ';
+const reachesOf = (w: Witness) =>
+  w.flat().flatMap((k) => ('edge' in k && k.edge === 'reaches' ? [`e:${key('reaches', k.from, k.to)}`] : []));
+const uniq = (ids: string[]) => [...new Set(ids)];
 
-const inspection =
-  "An example from gen's Inspection page. Four hosts: web-1 and db-1 run in prod, web-2 and db-2 run in dev, " +
-  'and db-2 is in maintenance. A rule lets a web server reach a database in its own environment unless the ' +
-  "database is in maintenance. Asked which edges are labelled 'reaches', gen answers web-1 to db-1, an edge " +
-  'the rule derived and nobody declared; web-2 does not reach db-2, because db-2 is in maintenance. Asked why ' +
-  'web-1 reaches db-1, it answers runsIn:web-1:prod true, runsIn:db-1:prod true, maintenance:db-1:prod false, ' +
-  'kind rule.';
+// A reachability answer lights its source, then each row's path, edge by edge, and the row.
+const reachPlan = (rows: Row[], src: string) =>
+  uniq([`n:${src}`, ...rows.filter((r) => r.dst !== src).flatMap((r) => [...reachesOf(r.witness), `n:${r.dst}`])]);
 
-const description = both ? delivery + inspection.replace(/^An/, 'an') : inspection;
+// An edge answer lights each row: its source, its edge, its target.
+const edgePlan = (rows: Row[]) =>
+  uniq(rows.flatMap((r) => [`n:${r.src}`, ...reachesOf(r.witness), `n:${r.dst}`]));
 
-const blocker = 'maintenance-db-2';
+const hostsOf = (region: string) => grid[region].map(([id]) => `n:${id}`);
+const ruleEdges = (f?: Facts) => (f?.edges ?? []).filter((e) => e.origin === 'rule').map((e) => `e:${key(e.label, e.src, e.dst)}`);
+
+const plan = live
+  ? {
+      build: [
+        {
+          text: lineOf('fleet.nix', 'dependsOn = { lb = [ "api" ]; api = [ "db" "cache" "queue" ]; worker = [ "queue" ]; };'),
+          reveal: [
+            ...serviceOrder.map((s) => `n:${s}`),
+            ...allEdges.filter((e) => e.label === 'dependsOn').map((e) => `e:${key(e.label, e.src, e.dst)}`),
+          ],
+        },
+        {
+          text: lineOf('fleet.nix', 'regions = { us-east = "prod"; eu-west = "prod"; us-west = "staging"; };'),
+          reveal: ['b:prod', 'b:us-east', 'b:eu-west', 'b:staging', 'b:us-west'],
+        },
+        { text: lineOf('fleet.nix', 'hosts.us-east = [ "lb-1" "api-1" "db-1" "cache-1" "queue-1" "worker-1" ];'), reveal: hostsOf('us-east') },
+        { text: lineOf('fleet.nix', 'hosts.eu-west = [ "lb-2" "api-2" "db-2" "cache-2" ];'), reveal: hostsOf('eu-west') },
+        { text: lineOf('fleet.nix', 'hosts.us-west = [ "api-3" "db-3" ];'), reveal: hostsOf('us-west') },
+        { text: lineOf('fleet.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'), reveal: [`e:${key('replicaOf', 'db-2', 'db-1')}`] },
+        {
+          text: lineOf(
+            'fleet.nix',
+            'needs = a: b: atom a b "needs:${a}:${b}" [ "dependsOn:${role a}:${role b}" "in:${a}:${region a}" "in:${b}:${region a}" ] [ ];'
+          ),
+          reveal: [],
+        },
+        {
+          text: lineOf('fleet.nix', 'reaches = a: b: edge "reaches" a b [ "needs:${a}:${b}" ] [ "maintenance:${b}" ];'),
+          reveal: [],
+          derive: ruleEdges(before),
+        },
+        {
+          text: lineOf(
+            'fleet.nix',
+            'failover = a: r: p: edge "reaches" a r [ "needs:${a}:${p}" "maintenance:${p}" "replicaOf:${r}:${p}" ] [ "maintenance:${r}" ];'
+          ),
+          reveal: [],
+        },
+      ],
+      asks: [
+        { text: shown('before-prod'), boxes: ['b:prod', 'b:us-east', 'b:eu-west'], lit: edgePlan(prod!), answer: 'prod' },
+        { text: shown('before-lb-1'), boxes: [], lit: reachPlan(lb1!, 'lb-1'), answer: 'lb-1' },
+        { text: shown('before-why'), boxes: [], lit: ['n:api-1', `e:${key('reaches', 'api-1', 'db-1')}`, 'n:db-1'], answer: 'why' },
+      ],
+      change: {
+        text: lineOf('fleet-maintenance.nix', 'maintenance = [ "db-1" ];'),
+        block: 'n:db-1',
+        vanish: [...beforeKeys].filter((k) => !afterKeys.has(k)).map((k) => `e:${k}`),
+        appear: [...afterKeys].filter((k) => !beforeKeys.has(k)).map((k) => `e:${k}`),
+      },
+      rerun: { text: shown('after-lb-1'), boxes: [], lit: reachPlan(lb1After!, 'lb-1'), answer: 'lb-1-after' },
+    }
+  : null;
+
+const frame = new Set(plan?.asks[1].lit ?? []);
+const dsts = (rows: Row[]) => rows.map((r) => r.dst);
+const fired = why?.derivations.flatMap((d) => d.fired) ?? [];
+const longest = plan ? [...plan.build.map((b) => b.text), ...plan.asks.map((a) => a.text), plan.change.text].sort((a, b) => b.length - a.length)[0] : '';
+const hostCount = Object.values(grid).flat().length;
+
+const description = live
+  ? `A fleet declared in gen and built from its declarations: services ${serviceOrder.join(', ')}, where lb depends on api, ` +
+    `api on db, cache and queue, and worker on queue; environment prod holding regions us-east and eu-west, and staging ` +
+    `holding us-west; ${hostCount} hosts, with db-2 a replica of db-1. A rule derives ${ruleEdges(before).length} reaches edges ` +
+    `that nobody declared, from host to host within each region. Asked for every derived edge in prod, gen answers ` +
+    `${prod!.length} rows. Asked what lb-1 reaches, it answers ${dsts(lb1!).join(', ')}. Asked why api-1 reaches db-1: ` +
+    `${fired.map((f) => `${f.atom} ${f.verdict}`).join(', ')}, kind ${why!.kind}. Then db-1 is put into maintenance: ` +
+    `api-1's edge to db-1 is gone, api-1 fails over to db-2, and lb-1 now reaches ${dsts(lb1After!).join(', ')}.`
+  : `A fleet of ${hostCount} hosts: regions us-east and eu-west in prod, us-west in staging, running the services ${serviceOrder.join(', ')}.`;
 ---
 
 {hero && (
-<figure class="hero-graph" role="img" aria-label={description} data-hero-ask data-sequence={sequence}>
+<figure class:list={['hero-graph', { dimming: live }]} role="img" aria-label={description} data-hero-fleet={live ? '' : undefined} data-state="before">
   <div class="frame" aria-hidden="true">
-    <div class="ask">
-      <span class="prompt">›</span>
-      <span class="line">
-        {both && <span class="reserve" data-q="declare">{questions.declare}</span>}
-        <span class="reserve" data-q="sql">{questions.sql}</span>
-        <span class="reserve" data-q="why">{questions.why}</span>
-        <span class="typing"><span data-typed>{questions.sql}</span><span class="caret"></span></span>
-      </span>
-    </div>
+    <svg class="defs" width="0" height="0">
+      {['quiet', 'lit', 'derived'].map((tone) => (
+        <marker id={`hgf-${tone}`} class={`arrow arrow-${tone}`} viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 0.5 0.8 L 7.5 4 L 0.5 7.2 z" />
+        </marker>
+      ))}
+    </svg>
 
-    <div class="stage">
-    {both && (
-      <div class="graph scene scene-declare">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-          {fan.map((f) => <path class="edge" d={f.d} />)}
-          {fan.map((f) => (
-            <path class="trace" d={f.d} pathLength="1" data-trace={`deliver-${f.cls}`} data-dur="900" style="--dur:900ms" />
-          ))}
-        </svg>
-        <span class="node" data-node="api" style={at(api)}>api</span>
-        <span class="decl" data-decl style={at(api)}>port = 8080</span>
-        {fan.map((f) => (
-          <span class="target" data-target={f.cls} style={`top:${(f.y / H) * 100}%`}>
-            <span class="cls">{f.cls}<span class="port">8080</span></span>
-            <span class="path">{f.path}</span>
-          </span>
-        ))}
+    {live && (
+      <div class="bar" data-mode="ask">
+        <span class="tag" data-tag>fleet.nix</span>
+        <span class="prompt">›</span>
+        <span class="line">
+          <span class="reserve">{longest}</span>
+          <span class="typing"><span data-typed>{plan!.asks[1].text}</span><span class="caret"></span></span>
+        </span>
       </div>
     )}
 
-    <div class="graph scene scene-ask">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-        <defs>
-          {['quiet', 'lit', 'block'].map((tone) => (
-            <marker
-              id={`hga-${tone}`}
-              class={`arrow arrow-${tone}`}
-              viewBox="0 0 8 8"
-              refX="4"
-              refY="4"
-              markerWidth="7"
-              markerHeight="7"
-              markerUnits="userSpaceOnUse"
-              orient="auto"
-            >
-              <path d="M 0.5 0.8 L 7.5 4 L 0.5 7.2 z" />
-            </marker>
+    <div class="graph">
+      {layouts.map((l) => (
+        <svg class={`layout layout-${l.name}`} viewBox={`0 0 ${l.W} ${l.H}`} style={`--ratio:${l.W} / ${l.H}`}>
+          {l.strip && <text class="caption" x="0" y="10">services</text>}
+          {l.rects.map((r) => (
+            <g class:list={['box', { env: r.env }]} data-id={`b:${r.id}`}>
+              <rect x={r.x + 0.5} y={r.y + 0.5} width={r.w - 1} height={r.h - 1} rx={r.env ? 9 : 7} />
+              <text x={r.x + 10} y={r.y + 0.5}>{r.id}</text>
+            </g>
           ))}
-        </defs>
-        {edges.map((e) => <path class="edge" d={e.d} data-edge={e.id} />)}
-        <path class="derived shown" d={reach.d} data-edge="reaches" />
-        {[...edges, reach].map((e) => (
-          <path
-            class:list={['trace', { 'lit done block': e.id === blocker }]}
-            d={e.d}
-            pathLength="1"
-            data-trace={e.id}
-            data-dur={e.dur}
-            style={`--dur:${e.dur}ms`}
-          />
-        ))}
-      </svg>
-
-      {edges.map((e) => (
-        <span class:list={['elabel', { block: e.id === blocker }]} data-elabel={e.id} style={`${at(e.m)}; ${offset(e)}`}>
-          {e.label}
-        </span>
+          {edgesFor(l).map((e) => (
+            <path class:list={['edge', { derived: e.derived, gone: e.only === 'after' }]} d={e.d} data-id={e.id} />
+          ))}
+          {edgesFor(l).map((e) => (
+            <path class:list={['trace', { lit: frame.has(e.id) }]} d={e.d} pathLength="1" data-trace={e.id} />
+          ))}
+          {l.pills.map((p) => (
+            <g class:list={['pill', { service: p.service, lit: frame.has(`n:${p.id}`) }]} data-id={`n:${p.id}`}>
+              <rect x={p.x - p.w / 2} y={p.y - 10} width={p.w} height="20" rx="10" />
+              <text x={p.x} y={p.y}>{p.id}</text>
+            </g>
+          ))}
+        </svg>
       ))}
-      <span class="elabel derived-label shown" data-elabel="reaches" style={`${at(reach.m)}; ${offset(reach)}`}>
-        {reach.label}
-      </span>
 
-      {Object.entries(nodes).map(([name, n]) => (
-        <span class:list={['node', { env: n.env, lit: name === 'web-1' || name === 'db-1' }]} data-node={name} style={at(n)}>
-          {name}
-        </span>
-      ))}
-    </div>
-    </div>
-
-    <div class="answers">
-      {both && (
-        <div class="answer" data-answer="declare">
-          <div class="table three">
-            {fan.flatMap((f) =>
-              f.fields.map((field, i) => (
+      {live && (
+        <div class="answers">
+          <div class="answer legend" data-answer="legend">
+            <span><i class="swatch dashed"></i>reaches, derived</span>
+            <span><i class="swatch"></i>dependsOn, replicaOf</span>
+          </div>
+          <div class="answer" data-answer="prod">
+            <span class="count">{prod!.length} rows</span>
+          </div>
+          <div class="answer shown" data-answer="lb-1">
+            <span class="count">dst · {lb1!.length} rows</span>
+            <span>{dsts(lb1!).join(' ')}</span>
+          </div>
+          <div class="answer" data-answer="why">
+            <span class="rows">
+              {fired.map((f, i) => (
                 <>
-                  <span class="row" data-drow={f.cls}>{i === 0 ? f.cls : ''}</span>
-                  <span class="row" data-drow={f.cls}>{field}</span>
-                  <span class="row value" data-drow={f.cls}>8080</span>
+                  <span class="row" data-row={i}>{f.atom}</span>
+                  <span class="row value" data-row={i}>{f.verdict}</span>
                 </>
-              ))
-            )}
+              ))}
+              <span class="row" data-row={fired.length}>kind</span>
+              <span class="row value" data-row={fired.length}>{why!.kind}</span>
+            </span>
+          </div>
+          <div class="answer" data-answer="lb-1-after">
+            <span class="count">dst · {lb1After!.length} rows</span>
+            <span>{dsts(lb1After!).join(' ')}</span>
           </div>
         </div>
       )}
-      <div class="answer shown" data-answer="sql">
-        <div class="table">
-          <span class="head">src</span><span class="head">dst</span>
-          <span class="hit">web-1</span><span class="hit">db-1</span>
-        </div>
-        <p class="note shown" data-note>web-2 does not reach db-2, because db-2 is in maintenance.</p>
-      </div>
-      <div class="answer" data-answer="why">
-        <div class="table">
-          {fired.map(([atom, value], i) => (
-            <>
-              <span class="row" data-row={i}>{atom}</span>
-              <span class="row value" data-row={i}>{value}</span>
-            </>
-          ))}
-        </div>
-      </div>
     </div>
   </div>
+  {live && <script is:inline type="application/json" data-plan set:html={JSON.stringify(plan)} />}
 </figure>
 )}
 
 <script>
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const STATE = ['lit', 'done', 'shown', 'block', 'fired', 'gone'];
+  type Step = { text: string; reveal: string[]; derive?: string[] };
+  type Ask = { text: string; boxes: string[]; lit: string[]; answer: string };
+  type Plan = {
+    build: Step[];
+    asks: Ask[];
+    change: { text: string; block: string; vanish: string[]; appear: string[] };
+    rerun: Ask;
+  };
 
-  // A clock that only advances while the figure is on screen and the tab is
-  // visible, so a paused demo resumes mid-step instead of skipping ahead.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const STATE = ['lit', 'shown', 'hidden', 'gone', 'block', 'drawn', 'dimming'];
+
+  // A clock that only advances while the figure is on screen and the tab is visible.
   function clock() {
     let running = false;
     let last = 0;
@@ -279,14 +368,17 @@ const blocker = 'maintenance-db-2';
   }
 
   function play(root: HTMLElement) {
-    const all = [...root.querySelectorAll<Element>('*')];
+    const plan: Plan = JSON.parse(root.querySelector('[data-plan]')!.textContent!);
+    const all = [root, ...root.querySelectorAll<Element>('*')];
     const initial = all.map((el) => [el, el.getAttribute('class')] as const);
+    const bar = root.querySelector<HTMLElement>('.bar')!;
+    const tag = root.querySelector<HTMLElement>('[data-tag]')!;
     const typed = root.querySelector<HTMLElement>('[data-typed]')!;
     const typing = root.querySelector<HTMLElement>('.typing')!;
-    const text = (q: string) => root.querySelector(`[data-q="${q}"]`)!.textContent!.trim();
+    const frameText = typed.textContent;
     const pick = (sel: string) => [...root.querySelectorAll<Element>(sel)];
-    const add = (sel: string, ...cls: string[]) => pick(sel).forEach((el) => el.classList.add(...cls));
-    const drop = (sel: string, ...cls: string[]) => pick(sel).forEach((el) => el.classList.remove(...cls));
+    const byId = (id: string) => pick(`[data-id="${id}"]`);
+    const traceOf = (id: string) => pick(`[data-trace="${id}"]`);
 
     const { wait, set } = clock();
     let onScreen = false;
@@ -308,145 +400,145 @@ const blocker = 'maintenance-db-2';
       void root.offsetWidth;
       root.classList.remove('no-tx');
     };
-    const clear = () => all.forEach((el) => el.classList.remove(...STATE));
 
-    // Motion switched off mid-loop: stop, and show the still answer.
+    // Motion switched off mid-loop: stop, and show the still frame.
     reduce.addEventListener('change', () => {
       if (!reduce.matches) return;
       alive = false;
       update();
-      root.classList.remove('live');
       instantly(() => {
-        delete root.dataset.scene;
         initial.forEach(([el, cls]) => (cls === null ? el.removeAttribute('class') : el.setAttribute('class', cls)));
-        typed.textContent = text('sql');
+        root.dataset.state = 'before';
+        bar.dataset.mode = 'ask';
+        typed.textContent = frameText;
       });
     });
 
-    const type = async (q: string) => {
-      const full = text(q);
+    const type = async (text: string, mode: string, file = '') => {
+      bar.dataset.mode = mode;
+      tag.textContent = file;
       typing.classList.remove('gone');
-      for (let i = 1; i <= full.length; i++) {
-        typed.textContent = full.slice(0, i);
-        await wait(24 + Math.random() * 30);
+      typed.textContent = '';
+      const pace = mode === 'declare' ? 14 : 26;
+      for (let i = 1; i <= text.length; i++) {
+        typed.textContent = text.slice(0, i);
+        await wait(pace + Math.random() * 18);
       }
     };
-
-    const trace = async (id: string, ...tone: string[]) => {
-      const sel = `[data-trace="${id}"]`;
-      add(sel, 'lit', ...tone);
-      await wait(Number(root.querySelector(sel)!.getAttribute('data-dur')));
-      add(sel, 'done');
-    };
-
-    const node = (name: string) => add(`[data-node="${name}"]`, 'lit');
-
     const forget = async () => {
       typing.classList.add('gone');
-      await wait(450);
+      await wait(400);
       typed.textContent = '';
     };
 
-    // Scenes fade out, then in: two graphs half-visible at once read as one.
-    const scene = async (name: string) => {
-      if (root.dataset.scene === name) return;
-      root.dataset.scene = 'none';
-      await wait(650);
-      root.dataset.scene = name;
+    const reveal = async (id: string) => {
+      byId(id).forEach((el) => el.classList.remove('hidden', 'gone'));
+      await wait(id.startsWith('e:') ? 260 : 170);
+    };
+    // A derived edge arrives as a stroke drawn along it, then settles dashed.
+    const derive = async (id: string) => {
+      traceOf(id).forEach((el) => el.classList.add('drawn'));
+      await wait(520);
+      byId(id).forEach((el) => el.classList.remove('hidden', 'gone'));
+      traceOf(id).forEach((el) => el.classList.remove('drawn'));
+      await wait(220);
+    };
+    const light = async (id: string) => {
+      if (id.startsWith('e:')) {
+        traceOf(id).forEach((el) => el.classList.add('lit'));
+        await wait(620);
+      } else {
+        byId(id).forEach((el) => el.classList.add('lit'));
+        await wait(260);
+      }
+    };
+    const answer = (name: string) => pick(`[data-answer="${name}"]`).forEach((el) => el.classList.add('shown'));
+    const unlight = () => {
+      root.classList.remove('dimming');
+      pick('.lit').forEach((el) => el.classList.remove('lit'));
+      pick('.answer, .row').forEach((el) => el.classList.remove('shown'));
     };
 
-    // One declaration, delivered along three edges in turn.
-    async function declare() {
-      await scene('declare');
-      await wait(700);
-      await type('declare');
+    const ask = async (q: Ask) => {
+      await type(q.text, 'ask');
       await wait(500);
-      node('api');
-      add('[data-decl]', 'shown');
-      await wait(900);
-      add('[data-answer="declare"]', 'shown');
-      for (const cls of ['nixos', 'terranix', 'kubernetes']) {
-        await trace(`deliver-${cls}`);
-        add(`[data-target="${cls}"]`, 'lit');
-        add(`[data-drow="${cls}"]`, 'shown');
+      root.classList.add('dimming');
+      pick('[data-answer="legend"]').forEach((el) => el.classList.remove('shown'));
+      for (const b of q.boxes) byId(b).forEach((el) => el.classList.add('lit'));
+      if (q.boxes.length) await wait(500);
+      for (const id of q.lit) await light(id);
+      await wait(400);
+      answer(q.answer);
+      // why: each fired condition, then the kind, one at a time.
+      for (let row = 0; pick(`[data-answer="${q.answer}"] [data-row="${row}"]`).length; row++) {
+        pick(`[data-answer="${q.answer}"] [data-row="${row}"]`).forEach((el) => el.classList.add('shown'));
         await wait(800);
       }
-      await wait(2800);
-      clear();
+      await wait(4200);
+      unlight();
+      answer('legend');
       await forget();
-      await scene('ask');
-      await wait(300);
-    }
+      await wait(600);
+    };
 
     async function loop() {
       for (;;) {
-        if (both) await declare();
-
-        // Which edges are labelled reaches?
-        await wait(700);
-        await type('sql');
+        // Build: each declaration adds what it declares.
         await wait(500);
-        node('web-1');
-        await wait(300);
-        await trace('reaches');
-        node('db-1');
-        add('[data-edge="reaches"], [data-elabel="reaches"]', 'shown');
-        drop('[data-trace="reaches"]', 'lit', 'done');
-        await wait(600);
-        add('[data-answer="sql"]', 'shown');
-        await wait(1800);
-
-        // The pair that does not: db-2's maintenance edge blocks web-2.
-        await trace('maintenance-db-2', 'block');
-        add('[data-elabel="maintenance-db-2"]', 'block');
-        add('[data-note]', 'shown');
-        await wait(3400);
-
-        drop('[data-answer="sql"], [data-note], [data-node]', 'shown', 'lit');
-        drop('[data-trace="maintenance-db-2"], [data-elabel="maintenance-db-2"]', 'lit', 'done', 'block');
+        for (const step of plan.build) {
+          await type(step.text, 'declare', 'fleet.nix');
+          await wait(350);
+          for (const id of step.reveal) await reveal(id);
+          for (const id of step.derive ?? []) await derive(id);
+          await wait(step.reveal.length || step.derive ? 700 : 500);
+        }
         await forget();
-        await wait(500);
+        await wait(900);
 
-        // Why does the derived edge exist?
-        await type('why');
+        for (const q of plan.asks) await ask(q);
+
+        // Change one declaration: the graph re-solves.
+        await type(plan.change.text, 'declare', 'fleet-maintenance.nix');
         await wait(500);
-        add('[data-answer="why"]', 'shown');
-        node('web-1');
-        await wait(300);
-        await trace('runsIn-web-1');
-        node('prod');
-        add('[data-row="0"]', 'shown');
+        byId(plan.change.block).forEach((el) => el.classList.add('block'));
+        root.dataset.state = 'after';
         await wait(700);
-        node('db-1');
-        await wait(300);
-        await trace('runsIn-db-1');
-        add('[data-row="1"]', 'shown');
-        await wait(900);
-        add('[data-row="2"]', 'shown');
-        await wait(900);
-        add('[data-row="3"]', 'shown');
-        await wait(300);
-        add('[data-edge="reaches"]', 'fired');
-        await wait(4000);
-
-        clear();
+        for (const id of plan.change.vanish) {
+          byId(id).forEach((el) => el.classList.add('gone'));
+          await wait(900);
+        }
+        for (const id of plan.change.appear) await derive(id);
+        await wait(1400);
         await forget();
-        await wait(700);
+        await wait(400);
+        await ask(plan.rerun);
+
+        // Clear, and build again.
+        pick('.block').forEach((el) => el.classList.remove('block'));
+        pick('[data-id]').forEach((el) => el.classList.add('hidden'));
+        await wait(900);
+        instantly(() => {
+          root.dataset.state = 'before';
+          pick('[data-id]').forEach((el) => el.classList.remove('gone'));
+          plan.change.appear.forEach((id) => byId(id).forEach((el) => el.classList.add('gone')));
+        });
       }
     }
 
-    const both = root.dataset.sequence === 'both';
     instantly(() => {
-      clear();
+      all.forEach((el) => el.classList.remove(...STATE));
+      pick('[data-id]').forEach((el) => el.classList.add('hidden'));
+      plan.change.appear.forEach((id) => byId(id).forEach((el) => el.classList.add('gone')));
       typed.textContent = '';
-      if (both) root.dataset.scene = 'declare';
+      bar.dataset.mode = 'declare';
+      answer('legend');
     });
     root.classList.add('live');
     update();
     loop();
   }
 
-  if (!reduce.matches) document.querySelectorAll<HTMLElement>('[data-hero-ask]').forEach(play);
+  if (!reduce.matches) document.querySelectorAll<HTMLElement>('[data-hero-fleet]').forEach(play);
 </script>
 
 <style>
@@ -464,23 +556,49 @@ const blocker = 'maintenance-db-2';
     font-family: var(--sl-font-mono, var(--__sl-font-mono));
   }
 
-  /* The query bar reserves the height of the longer question, so typing never
-     moves the graph. */
-  .ask {
+  .defs {
+    position: absolute;
+  }
+
+  /* One bar for both: the declaration being typed into a file, then the question. It
+     reserves the height of the longest text, so typing never moves the graph; the file's
+     name sits on its border. */
+  .bar {
+    position: relative;
     display: flex;
     gap: 0.5rem;
     padding: 0.55rem 0.75rem;
     border: 1px solid var(--sl-color-gray-5);
     border-radius: 0.6rem;
     background: var(--sl-color-gray-6);
-    font-size: 12.5px;
+    font-size: 12px;
     line-height: 1.5;
     color: var(--sl-color-gray-1);
+  }
+
+  .tag {
+    position: absolute;
+    top: 0;
+    right: 0.75rem;
+    translate: 0 -50%;
+    padding: 0 0.35rem;
+    border-radius: 0.3rem;
+    background: var(--sl-color-bg);
+    line-height: 1.3;
+    color: var(--sl-color-gray-3);
   }
 
   .prompt {
     color: var(--sl-color-accent-high);
     font-weight: 600;
+  }
+
+  .bar[data-mode='declare'] .prompt {
+    visibility: hidden;
+  }
+
+  .bar[data-mode='ask'] .tag {
+    display: none;
   }
 
   .line {
@@ -499,7 +617,7 @@ const blocker = 'maintenance-db-2';
   }
 
   .typing {
-    transition: opacity 0.4s;
+    transition: opacity 0.35s;
   }
 
   .typing.gone {
@@ -522,108 +640,109 @@ const blocker = 'maintenance-db-2';
 
   .graph {
     position: relative;
-    aspect-ratio: 400 / 200;
   }
 
-  /* With `sequence="both"` the two scenes share one cell. */
-  .stage {
-    display: grid;
-  }
-
-  .scene {
-    grid-area: 1 / 1;
-    transition: opacity 0.6s;
-  }
-
-  .scene-declare,
-  [data-scene='declare'] .scene-ask,
-  [data-scene='none'] .scene-ask {
-    opacity: 0;
-  }
-
-  [data-scene='declare'] .scene-declare {
-    opacity: 1;
-  }
-
-  .decl {
-    position: absolute;
-    translate: -50% calc(-50% + 26px);
-    white-space: nowrap;
-    font-size: 12px;
-    line-height: 1;
-    color: var(--sl-color-accent-high);
-    opacity: 0;
-    transition: opacity 0.5s;
-  }
-
-  .decl.shown {
-    opacity: 1;
-  }
-
-  /* A delivery target: its class, the attribute path its port lands under,
-     and the port once it arrives. Right-aligned, so its left edge sits where
-     the edges meet it at every width. */
-  .target {
-    position: absolute;
-    right: 0;
-    width: 55%;
-    box-sizing: border-box;
-    translate: 0 -50%;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 8px;
-    border: 1px solid var(--sl-color-gray-4);
-    border-radius: 8px;
-    background: var(--sl-color-bg);
-    line-height: 1;
-    transition:
-      border-color 0.4s,
-      background-color 0.4s;
-  }
-
-  .cls {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--sl-color-gray-1);
-  }
-
-  .port {
-    color: var(--sl-color-accent-high);
-    opacity: 0;
-    transition: opacity 0.4s;
-  }
-
-  .path {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px;
-    color: var(--sl-color-gray-3);
-  }
-
-  .target.lit {
-    border-color: var(--sl-color-accent);
-    background: var(--sl-color-accent-low);
-  }
-
-  .target.lit .port {
-    opacity: 1;
-  }
-
-  .graph svg {
-    position: absolute;
-    inset: 0;
+  .layout {
+    display: block;
     width: 100%;
-    height: 100%;
+    height: auto;
+    aspect-ratio: var(--ratio);
     overflow: visible;
+    font-size: 12px;
+  }
+
+  .layout-narrow {
+    display: none;
+  }
+
+  @container (max-width: 339px) {
+    .layout-wide {
+      display: none;
+    }
+    .layout-narrow {
+      display: block;
+    }
+  }
+
+  .layout text {
+    dominant-baseline: central;
+    text-anchor: middle;
+  }
+
+  .layout .caption {
+    text-anchor: start;
+    fill: var(--sl-color-gray-3);
+  }
+
+  /* Containment is nesting: an environment holds its regions, a region its hosts. A box's
+     name sits on its border, cut out of it by a halo in the page colour. */
+  .box rect {
+    fill: none;
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1;
+  }
+
+  .box:not(.env) rect {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .layout .box text {
+    text-anchor: start;
+    fill: var(--sl-color-gray-3);
+    stroke: var(--sl-color-bg);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+
+  .layout .box.env text {
+    fill: var(--sl-color-gray-2);
+    font-weight: 600;
+  }
+
+  .box.lit rect {
+    stroke: var(--sl-color-accent);
+  }
+
+  .layout .box.lit text {
+    fill: var(--sl-color-accent-high);
+  }
+
+  .pill rect {
+    fill: var(--sl-color-bg);
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1;
+  }
+
+  .pill text {
+    fill: var(--sl-color-gray-1);
+  }
+
+  .pill.service rect {
+    fill: var(--sl-color-gray-5);
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .pill.lit rect {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+  }
+
+  .pill.lit text {
+    fill: var(--sl-color-accent-high);
+  }
+
+  .pill.block rect {
+    stroke: var(--sl-color-red);
+    stroke-width: 1.6;
+  }
+
+  .pill.block text {
+    fill: var(--sl-color-red);
   }
 
   .edge,
-  .derived,
   .trace {
     fill: none;
     stroke-linecap: round;
@@ -631,40 +750,28 @@ const blocker = 'maintenance-db-2';
 
   .edge {
     stroke: var(--sl-color-gray-4);
-    stroke-width: 1.4;
-    marker-mid: url(#hga-quiet);
+    stroke-width: 1.3;
+    marker-mid: url(#hgf-quiet);
+  }
+
+  /* A derived edge is dashed, as gen's own renderers draw it. */
+  .edge.derived {
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    marker-mid: url(#hgf-derived);
   }
 
   .arrow-quiet path {
     fill: var(--sl-color-gray-4);
   }
-  .arrow-lit path {
+  .arrow-lit path,
+  .arrow-derived path {
     fill: var(--sl-color-accent);
   }
-  .arrow-block path {
-    fill: var(--sl-color-red);
-  }
 
-  /* A derived edge is dashed, as gen's own renderers draw it. */
-  .derived {
-    stroke: var(--sl-color-accent);
-    stroke-width: 2;
-    stroke-dasharray: 6 5;
-    opacity: 0;
-    transition: opacity 0.6s;
-  }
-
-  .derived.shown {
-    opacity: 1;
-    marker-mid: url(#hga-lit);
-  }
-
-  .derived.fired {
-    animation: fire 1.4s ease-in-out;
-  }
-
-  /* An edge lights by drawing a stroke along it, source to target. Going out,
-     it fades, then rewinds unseen. */
+  /* A stroke drawn along an edge, source to target: a derived edge arriving (`drawn`), or
+     part of an answer (`lit`). Going out it fades, then rewinds unseen. */
   .trace {
     stroke: var(--sl-color-accent);
     stroke-width: 2.4;
@@ -672,110 +779,95 @@ const blocker = 'maintenance-db-2';
     stroke-dashoffset: 1;
     opacity: 0;
     transition:
-      opacity 0.5s,
-      stroke-dashoffset 0s 0.5s;
+      opacity 0.45s,
+      stroke-dashoffset 0s 0.45s;
   }
 
+  .trace.drawn,
   .trace.lit {
     stroke-dashoffset: 0;
     opacity: 1;
-    transition: stroke-dashoffset var(--dur) cubic-bezier(0.45, 0, 0.35, 1);
+    transition: stroke-dashoffset 0.5s cubic-bezier(0.45, 0, 0.35, 1);
   }
 
-  .trace.done {
-    marker-mid: url(#hga-lit);
+  .trace.lit {
+    marker-mid: url(#hgf-lit);
   }
 
-  .trace.block {
-    stroke: var(--sl-color-red);
+  .box,
+  .pill,
+  .edge {
+    transition: opacity 0.5s;
   }
 
-  .trace.block.done {
-    marker-mid: url(#hga-block);
-  }
-
-  .elabel,
-  .node {
-    position: absolute;
-    white-space: nowrap;
-    line-height: 1;
+  .box rect,
+  .box text,
+  .pill rect,
+  .pill text {
     transition:
-      color 0.4s,
-      border-color 0.4s,
-      background-color 0.4s,
-      opacity 0.5s;
+      fill 0.4s,
+      stroke 0.4s;
   }
 
-  .node {
-    translate: -50% -50%;
-    padding: 6px 8px;
-    border: 1px solid var(--sl-color-gray-4);
-    border-radius: 999px;
-    background: var(--sl-color-bg);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--sl-color-gray-2);
-  }
-
-  .node.env {
-    border-color: var(--sl-color-gray-5);
-    background: var(--sl-color-gray-5);
-    color: var(--sl-color-gray-1);
-  }
-
-  .node.lit {
-    border-color: var(--sl-color-accent);
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent-high);
-  }
-
-  .elabel {
-    translate: -50% calc(-50% + var(--dy));
-    padding: 1px 3px;
-    border-radius: 3px;
-    background: var(--sl-color-bg);
-    font-size: 12px;
-    color: var(--sl-color-gray-3);
-  }
-
-  .elabel.block {
-    color: var(--sl-color-red);
-  }
-
-  .derived-label {
-    color: var(--sl-color-accent-high);
+  .hidden,
+  .gone {
     opacity: 0;
   }
 
-  .derived-label.shown {
-    opacity: 1;
+  .edge.gone {
+    transition-duration: 0.8s;
   }
 
-  /* In the narrowest column the rows move apart and the labels clear the
-     pills. The SVG stretches with the box, so the edges still meet them. */
-  @container (max-width: 330px) {
-    .graph {
-      aspect-ratio: 400 / 270;
-    }
-    .elabel {
-      translate: -50% calc(-50% + var(--dyn));
-    }
-    .path {
-      display: none;
-    }
+  /* While a question is answered, what is not part of the answer steps back: edges fade,
+     and labels drop to gray-3, which still clears 4.5:1 on every surface they sit on. */
+  .dimming .edge {
+    opacity: 0.3;
   }
 
-  /* Answers stack in one cell, which reserves the tallest. */
+  .dimming .pill:not(.lit) rect,
+  .dimming .box:not(.lit) rect {
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .dimming .pill:not(.lit) text,
+  .dimming .layout .box:not(.lit) text {
+    fill: var(--sl-color-gray-3);
+  }
+
+  .dimming .hidden,
+  .dimming .gone {
+    opacity: 0;
+  }
+
+  /* Answers sit beside staging where the column is wide, under the graph where it is
+     narrow. They share one cell, which reserves the tallest. */
   .answers {
     display: grid;
-    padding-inline: 0.75rem;
     font-size: 12px;
-    line-height: 1.45;
+    line-height: 1.4;
     color: var(--sl-color-gray-2);
+  }
+
+  @container (min-width: 340px) {
+    .answers {
+      position: absolute;
+      left: calc(168 / 340 * 100%);
+      right: 0;
+      top: calc(218 / 270 * 100%);
+    }
+  }
+
+  @container (max-width: 339px) {
+    .answers {
+      margin-top: 0.6rem;
+      padding-inline: 0.25rem;
+    }
   }
 
   .answer {
     grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
     opacity: 0;
     transition: opacity 0.45s;
   }
@@ -784,58 +876,43 @@ const blocker = 'maintenance-db-2';
     opacity: 1;
   }
 
-  .table {
-    display: grid;
-    grid-template-columns: max-content max-content;
-    column-gap: 1.5rem;
-  }
-
-  .table.three {
-    grid-template-columns: max-content max-content max-content;
-    column-gap: 1rem;
-  }
-
-  .head {
-    color: var(--sl-color-gray-3);
-  }
-
-  .hit {
+  .count {
     color: var(--sl-color-accent-high);
   }
 
+  .legend {
+    color: var(--sl-color-gray-3);
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 1.4em;
+    height: 0;
+    margin-right: 0.5em;
+    vertical-align: 0.3em;
+    border-top: 1.5px solid var(--sl-color-gray-4);
+  }
+
+  .swatch.dashed {
+    border-top: 1.5px dashed var(--sl-color-accent);
+  }
+
+  .rows {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    column-gap: 1rem;
+  }
+
   .row {
-    opacity: 0;
     transition: opacity 0.45s;
   }
 
-  .row.shown {
-    opacity: 1;
+  .live .row:not(.shown) {
+    opacity: 0;
   }
 
   .row.value {
     color: var(--sl-color-gray-1);
-  }
-
-  .note {
-    margin: 0.4rem 0 0;
-    color: var(--sl-color-gray-3);
-    opacity: 0;
-    transition: opacity 0.45s;
-  }
-
-  .note.shown {
-    opacity: 1;
-  }
-
-  .note::before {
-    content: '';
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    margin-right: 0.45em;
-    border-radius: 50%;
-    background: var(--sl-color-red);
-    vertical-align: 0.05em;
   }
 
   .no-tx,
@@ -851,16 +928,6 @@ const blocker = 'maintenance-db-2';
     50.01%,
     100% {
       opacity: 0;
-    }
-  }
-
-  @keyframes fire {
-    0%,
-    100% {
-      stroke-width: 2;
-    }
-    40% {
-      stroke-width: 3.6;
     }
   }
 

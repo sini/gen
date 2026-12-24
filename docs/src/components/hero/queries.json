@@ -1,0 +1,32 @@
+[
+  {
+    "name": "before-facts",
+    "file": "fleet.nix",
+    "apply": "i: { nodes = map (n: { inherit (n) id kind; }) i.facts.nodes; edges = map (e: { inherit (e) src dst label; origin = e.origin.kind; }) i.facts.edges; }"
+  },
+  {
+    "name": "before-prod",
+    "file": "fleet.nix",
+    "apply": "i: i.query \"SELECT e.src, e.dst FROM edge e JOIN reaches r ON e.src = r.src WHERE e.origin = 'rule' AND r.via = 'in' AND r.dst = 'prod'\""
+  },
+  {
+    "name": "before-lb-1",
+    "file": "fleet.nix",
+    "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches'\""
+  },
+  {
+    "name": "before-why",
+    "file": "fleet.nix",
+    "apply": "i: i.why (builtins.toJSON [ \"reaches\" \"api-1\" \"db-1\" ])"
+  },
+  {
+    "name": "after-facts",
+    "file": "fleet-maintenance.nix",
+    "apply": "i: { nodes = map (n: { inherit (n) id kind; }) i.facts.nodes; edges = map (e: { inherit (e) src dst label; origin = e.origin.kind; }) i.facts.edges; }"
+  },
+  {
+    "name": "after-lb-1",
+    "file": "fleet-maintenance.nix",
+    "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches'\""
+  }
+]
