@@ -1,6 +1,7 @@
 # `checks.perf-bench-stamp` — the committed PERF-BENCH block in BENCHMARKS.md opens on a well-formed
 # report stamp (hub commit, UTC date, evaluator version), or on the one legacy marker for the report
-# that predates the stamp (landed in aab7bac on 2026-10-12).
+# that predates the stamp (landed in aab7bac on 2026-10-12), above that report's exact body: an edited
+# figure under the legacy marker reds.
 #
 # ★ PROVENANCE ONLY, NEVER FRESHNESS. The check reads the stamp's shape. It does not run the bench,
 # does not compare a figure with a fresh run, and does not fail a report for being old: benchmarks stay
@@ -10,8 +11,8 @@
 # ★ THE WRITER IS ARMED IN THE SAME BUILD. `perf-bench-stamp.sh selftest` runs the splice `--update`
 # runs on a fixture document and fixture report, then the check over the result and over seeded
 # defects (a deleted stamp, a 39-hex commit, an impossible date, an empty evaluator, a moved stamp, a
-# second stamp, a second block, a legacy marker with other provenance). Any arm that reads otherwise
-# reds this check before the committed file is read.
+# second stamp, a second block, a legacy marker with other provenance or above an edited body). Any
+# arm that reads otherwise reds this check before the committed file is read.
 #
 # Only BENCHMARKS.md's text enters the derivation, with its store context dropped, so the check
 # rebuilds when that file changes and not on every commit to the hub.

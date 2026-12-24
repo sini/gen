@@ -22,8 +22,12 @@ PREFIX='> Report stamp:'
 
 # The block written before the writer stamped anything. It names where that report came from: the
 # commit that landed it and that commit's date, and the evaluator its own identity line records. It is
-# accepted verbatim and in no other form, so it cannot be copied forward under a new report.
+# accepted verbatim, and only above the report it was written for: the block's body (every line after
+# the marker, up to END) must hash to LEGACY_SHA256, the body aab7bac landed, byte for byte. A new
+# report, an edited figure or a formatter re-pad under the marker is refused; the remedy is an
+# `--update`, which replaces the marker with a stamp.
 LEGACY='> Report stamp: legacy, unstamped. This report predates the `--update` stamp; it landed in hub commit `aab7bac` on 2026-10-12 and was measured with `nix-instantiate (Nix) 2.34.8` (its identity line below).'
+LEGACY_SHA256=8ee7b80de08b32b130fd270c3f00e86c38312cb22ea5dc1b7bcba1e861972b1e
 
 REV_RE='^[0-9a-f]{40}(-dirty)?$'
 DATE_RE='^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
@@ -77,10 +81,10 @@ splice() {
   mv "$file.tmp" "$file"
 }
 
-# 0: the block's first non-blank line is a well-formed stamp or the legacy marker, and no other line in
-# the file starts with the stamp prefix. 1: anything else, with the reason. 2: FILE cannot be read.
+# 0: the block's first non-blank line is a well-formed stamp or the legacy marker above its own report
+# body, and no other line in the file starts with the stamp prefix. 1: anything else, with the reason. 2: FILE cannot be read.
 check() {
-  local file=$1 begin end first n
+  local file=$1 begin end first n body
   if [[ ! -r $file ]]; then
     echo "perf-bench-stamp: cannot read '$file'" >&2
     return 2
@@ -98,7 +102,13 @@ check() {
     return 1
   fi
   if [[ $first == "$LEGACY" ]]; then
-    echo "STAMP: legacy marker (unstamped report, landed in aab7bac on 2026-10-12)"
+    body=$(awk '/<!-- BEGIN PERF-BENCH -->/ { inb=1; next } /<!-- END PERF-BENCH -->/ { exit } inb && !seen && NF { seen=1; next } inb && seen { print }' "$file" | sha256sum)
+    body=${body%% *}
+    if [[ $body != "$LEGACY_SHA256" ]]; then
+      echo "STAMP: the legacy marker sits above a report body with sha256 $body, not the $LEGACY_SHA256 it was written for; regenerate the block with --update"
+      return 1
+    fi
+    echo "STAMP: legacy marker (unstamped report, landed in aab7bac on 2026-10-12; body sha256 matches)"
     return 0
   fi
   if [[ $first =~ $STAMP_RE ]]; then
@@ -193,9 +203,18 @@ selftest() {
   mutate twoblocks 's/^after$/<!-- BEGIN PERF-BENCH -->\n<!-- END PERF-BENCH -->/'
   arm "check: a second block is refused" 1 check "$t/twoblocks.md"
   { sed -n '1,5p' "$t/doc.md"; echo; echo "$LEGACY"; sed -n '6,$p' "$t/doc.md"; } >"$t/legacy.md"
-  arm "check: the legacy marker is accepted" 0 check "$t/legacy.md"
+  arm "check: the legacy marker above another body than aab7bac's is refused" 1 check "$t/legacy.md"
+  # The remaining legacy arms bind the marker to the fixture's own body, as LEGACY_SHA256 binds it to
+  # the real report's.
+  local real_sha=$LEGACY_SHA256
+  LEGACY_SHA256=$(printf '\nold report\n\n' | sha256sum)
+  LEGACY_SHA256=${LEGACY_SHA256%% *}
+  arm "check: the legacy marker above its own body is accepted" 0 check "$t/legacy.md"
+  sed 's/^old report$/old report, one figure edited/' "$t/legacy.md" >"$t/legacy-edited.md"
+  arm "check: the legacy marker above an edited body is refused" 1 check "$t/legacy-edited.md"
   sed 's/`aab7bac`/`aab7bad`/' "$t/legacy.md" >"$t/legacy-moved.md"
   arm "check: a legacy marker with other provenance is refused" 1 check "$t/legacy-moved.md"
+  LEGACY_SHA256=$real_sha
   arm "check: an unreadable file is not a pass" 2 check "$t/absent.md"
 
   echo "selftest: $ok arms as expected, $bad not"
