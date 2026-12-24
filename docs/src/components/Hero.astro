@@ -78,8 +78,9 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		align-items: center;
 	}
 	/* Narrow screens and tablets: one column, the graph under the actions, up to the width at
-	   which it lays out with the result beside it, as it does beside the copy. */
-	@media (max-width: 53.75rem) {
+	   which it lays out with the result beside it, as it does beside the copy. Two columns
+	   begin where the figure's own column is wide enough for that layout. */
+	@media (max-width: 62rem) {
 		.gen-hero {
 			grid-template-columns: minmax(0, 1fr);
 			row-gap: 1.5rem;
