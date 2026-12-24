@@ -1,15 +1,20 @@
 ---
 title: Automatic Argument Injection
-description: A module names the values it needs, such as the host it configures, and gen passes them in, with optional checks on each value (implicit parameters).
+description: Bind a host to a monitoring module, check the values it reads and share a service port across three targets.
 ---
 
-A server's monitoring feature needs to know which host it runs on, so that it can publish a
-scrape target such as `web-1:9100`. The feature is written once and used on many hosts. The
-module asks for `host` in its argument list, and gen supplies the right host for each use.
+A monitoring module needs a target such as `web-1:9100`. Write the module once
+and let it ask for `host` by name. The framework supplies a different host each
+time it uses the module. That is **argument injection**.
 
-```nix
+Save the file as `monitoring.nix`. Enable `nix-command` and run the command below
+the file. The first run fetches Gen from GitHub. For the flake route, enable
+`flakes` too and replace the value of `gen` with
+`(builtins.getFlake "github:sini/gen").lib.roster`.
+
+```nix title="monitoring.nix"
 let
-  gen = inputs.gen.lib.roster;
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
   m = gen.merge;
 
   # A feature module that asks for the host it configures.
@@ -29,20 +34,22 @@ in
 web1.config.monitoring.target
 ```
 
-```text
+```console
+$ nix eval --impure --json --file monitoring.nix
 "web-1:9100"
 ```
 
 ## How it works
 
-`wrap` reads the argument names the module declares. For each name that has a binding, it passes
-the bound value in. Arguments without a binding, such as `config` or `lib`, are left for the
-module system to supply as usual. Bindings the module does not ask for are ignored, so one set of
-bindings can serve every feature a host uses.
+`wrap` reads the module's named arguments. Here it finds `host` and supplies
+the value from `bindings.host`. The module system still supplies arguments
+such as `config` that have no binding. You can share a set of bindings across
+features because each module receives only the names it asks for.
 
-The wrapped result also describes the module's interface. `forWeb1.signature` lists the arguments
-that were bound and the ones still required, so a framework can check a module's needs before it
-evaluates anything. If a module asks for `host` and nothing binds it, evaluation fails with:
+Inspect `forWeb1.signature.bound` to see the names already supplied and
+`forWeb1.signature.requires` for the arguments left to the module system.
+Replace `forWeb1.module` with `monitoring` and run the command again.
+The module now asks for a host that nobody supplies:
 
 ```text
 gen-merge: module argument `host' is not defined
@@ -50,40 +57,38 @@ gen-merge: module argument `host' is not defined
 
 ## Checking what is passed in
 
-A binding can carry a contract and a note of where its value came from:
+Restore `forWeb1.module`. Add these two lines below `bindings.host` inside
+the argument to `wrap` (partial excerpt of `monitoring.nix`):
 
 ```nix
-gen.bind.wrap {
-  bindings.host = { name = "web-1"; };
-  contracts.host = gen.bind.contract.hasFields [ "name" "system" ];
-  provenance.host = { source = "fleet"; scope = "host=web-1"; };
-} monitoring
+    contracts.host = gen.bind.contract.hasFields [ "name" "system" ];
+    provenance.host = { source = "fleet"; scope = "host=web-1"; };
 ```
 
-The host value above has no `system` field, so reading it fails with a message that names the
-missing field and the source:
+The **contract** says which fields the host must have. The **provenance**
+records where the binding came from. The host has a name but no system,
+so reading the target fails with this diagnostic:
 
 ```text
-gen-bind: contract violation: value must have fields: name, system
-(provided by 'fleet' at scope 'host=web-1')
+gen-bind: contract violation: value must have fields: name, system (provided by 'fleet' at scope 'host=web-1')
 ```
 
-The contract runs when the module reads `host`. A module that never reads a binding never pays
-for its check.
+Gen checks a binding when the module reads it. Change the target to the
+literal string `"fixed:9100"` and the same contract stays unevaluated.
 
-When a binding has the same name as an argument the module system already provides, such as
-`lib`, the binding wins by default. You can choose per name to let the module system win or to
-make the collision an error.
+If the module system also supplies an argument such as `lib`, the binding
+wins by default. Set a merge strategy per name to prefer the module system's
+value or reject the collision.
 
 ## One value, any module system
 
-A service `api` listens on port 8080. Its NixOS host, its cloud firewall rule and its Kubernetes
-Service all need that port. Each target has its own module format, and the same binding reaches
-all three.
+An API listens on port 8080. Its NixOS host, cloud firewall rule and
+Kubernetes Service all need that port. Save the next file as `service.nix`.
+It uses the same loading options as `monitoring.nix`.
 
-```nix
+```nix title="service.nix"
 let
-  gen = inputs.gen.lib.roster;
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
   m = gen.merge;
 
   service = { name = "api"; port = 8080; };
@@ -116,31 +121,29 @@ in
 }
 ```
 
-```text
-{ kubernetes = { services.api.spec.ports = [ { port = 8080; } ]; };
-  nixos = { services.nginx.virtualHosts.api.listen = [ { port = 8080; } ]; };
-  terranix = { resource.aws_security_group_rule.api = { from_port = 8080; to_port = 8080; }; }; }
+```console
+$ nix eval --impure --json --file service.nix
+{
+  "kubernetes": {"services":{"api":{"spec":{"ports":[{"port":8080}]}}}},
+  "nixos": {"services":{"nginx":{"virtualHosts":{"api":{"listen":[{"port":8080}]}}}}},
+  "terranix": {"resource":{"aws_security_group_rule":{"api":{"from_port":8080,"to_port":8080}}}}
+}
 ```
 
-gen composes a configuration in its own evaluation, without nixpkgs, and passes the target tool
-plain values such as `service`. gen's own types stay on gen's side, so the target never has to
-understand them. This boundary is a declared interim: the target's own checks on these values are
-off by default, and each place a value is handed over without that check is recorded as a declared
-opt-out. Full nixpkgs is loaded only where a target needs it, for example when building a NixOS
-system.
-
-The example above evaluates each module with gen's engine to show the values. In a framework, a
-**terminal** hands the same wrapped modules to the target's own evaluator
-([Delivery](/features/delivery/)). The [adios](https://github.com/adisbladis/adios) module system
-uses the same value-passing boundary.
+Gen evaluates the three modules here to show the data each produces. The
+shared value is a plain Nix record. Gen's types stay on the Gen side of the
+boundary. In a framework, a **terminal** passes the wrapped modules to the
+target's evaluator, which applies its own checks. Only targets that need
+nixpkgs load it. See [Delivery](/features/delivery/) for the handoff and
+[adios](https://github.com/adisbladis/adios) for another module system.
 
 ## The theory
 
-An **implicit parameter** is a value a function uses without every caller passing it by hand.
-The nearest enclosing binding supplies it. Lewis et al. showed how to give such parameters static
-types, so a function's type records which implicit values it needs. A gen module's argument list
-plays the same role: it declares what the module needs, and the framework binds it where the
-module is used. See our reading of
-[Lewis et al. (2000)](/reference/papers/lewis-2000-implicit-parameters/).
+An **implicit parameter** is a value a function uses without each caller
+passing it explicitly. Lewis and colleagues describe a type system that
+records which implicit parameters an expression needs. Gen uses the names
+in a Nix function's argument list to identify what to supply. The framework
+chooses the bindings and checks contracts at evaluation time.
+See [Lewis et al. (2000)](/reference/papers/lewis-2000-implicit-parameters/).
 
 Next: [Rules That Add Relationships](/understand/rules/).
