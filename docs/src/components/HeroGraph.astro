@@ -14,10 +14,11 @@
  * declared service dependencies, a single line; replicas, a double line; and the rules'
  * derived `reaches` edges, dashed.
  *
- * Two stories play the same beats in a different order. `build` (the default) declares the
- * fleet a group of lines at a time, each line staying in the file card as the next is typed,
- * then asks, then changes one declaration. `payoff` opens on the built fleet, asks, changes,
- * and asks why, with the build as a replay. `?hero=build|payoff` overrides the prop.
+ * Two stories share their beats. `build` (the default) declares the fleet in three groups of
+ * lines, each line staying in the file card as the next comes in, then asks which services
+ * lb-1 can reach, changes one declaration, asks again, and asks why. `payoff` opens on the
+ * built fleet and plays the same questions, with the build as a replay. `?hero=build|payoff`
+ * overrides the prop.
  *
  * The markup is the still frame: the built graph with the `reaches` query on lb-1 answered.
  * Without JavaScript that is what shows; without the data files, the labelled fleet alone.
@@ -56,13 +57,11 @@ const out = <T,>(name: string) => outputs[`./hero/out/${name}.json`] as T | unde
 const manifest = manifests['./hero/queries.json'];
 const before = out<Facts>('before-facts');
 const after = out<Facts>('after-facts');
-const prod = out<Row[]>('before-prod');
 const lb1 = out<Row[]>('before-lb-1');
-const why = out<Why>('before-why');
 const lb1After = out<Row[]>('after-lb-1');
 const whyAfter = out<Why>('after-why');
 const delta = out<Delta>('delta');
-const live = Boolean(manifest && before && after && prod && lb1 && why && lb1After && whyAfter && delta);
+const live = Boolean(manifest && before && after && lb1 && lb1After && whyAfter && delta);
 
 const shown = (name: string) => {
   const q = manifest?.find((m) => m.name === name);
@@ -334,8 +333,6 @@ const reachWaves = (rows: Row[], src: string) => {
   return waves.map(uniq);
 };
 
-// An edge answer lights a row at a time: its source, its edge, its target.
-const edgeWaves = (rows: Row[]) => rows.map((r) => uniq([`n:${r.src}`, ...reachEdges(r.witness).map(([f, t]) => `e:${key('reaches', f, t)}`), `n:${r.dst}`]));
 
 // A why lights the edge asked about, then what its rule fired on: hosts, and declared edges.
 const whyOf = (w: Why) => {
@@ -432,10 +429,6 @@ const decls: DeclSource[] = live
         derived: ruleEdges(before).length,
         added: `+ ${ruleEdges(before).length} reaches, derived`,
       },
-      {
-        ...decl('fleet.nix', 'failover = a: r: p: edge "reaches" a r [ "needs:${a}:${p}" "maintenance:${p}" "replicaOf:${r}:${p}" ] [ "maintenance:${r}" ];'),
-        added: 'no new edges',
-      },
     ]
   : [];
 
@@ -454,11 +447,13 @@ if (live) {
     throw new Error(`HeroGraph: build totals ${JSON.stringify(got)} are not the fixture's ${JSON.stringify(want)}, ${before!.edges.length} edges`);
 }
 
-// The change: one declaration of fleet-maintenance.nix, shown under the one before it.
+// The change: one declaration of fleet-maintenance.nix, shown under the one before it, and the
+// rule that acts on it, introduced here, where it first derives anything.
 const changeRows = live
   ? [
       { ...decl('fleet-maintenance.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'), row: 'c0' },
       { ...decl('fleet-maintenance.nix', 'maintenance = [ "db-1" ];'), row: 'c1' },
+      { ...decl('fleet-maintenance.nix', 'failover = a: r: p: edge "reaches" a r [ "needs:${a}:${p}" "maintenance:${p}" "replicaOf:${r}:${p}" ] [ "maintenance:${r}" ];'), row: 'c2' },
     ]
   : [];
 const maintained = changeRows[1]?.text.match(/"([^"]+)"/g)?.map((s) => s.slice(1, -1)) ?? [];
@@ -477,15 +472,17 @@ if (live) {
   if (decl('fleet.nix', 'maintenance = [ ];').line !== changeRows[1].line) throw new Error('HeroGraph: maintenance moved');
 }
 
-const whyB = why ? whyOf(why) : undefined;
 const whyA = whyAfter ? whyOf(whyAfter) : undefined;
 const dsts = (rows: Row[]) => rows.map((r) => r.dst);
 const lbBefore = dsts(lb1 ?? []);
 const lbAfter = dsts(lb1After ?? []);
 const lbGone = lbBefore.filter((d) => !lbAfter.includes(d));
 const lbNew = lbAfter.filter((d) => !lbBefore.includes(d));
-const askText = { prod: shown('before-prod'), 'lb-1': shown('before-lb-1'), why: shown('before-why'), 'why-after': shown('after-why') };
+const askText = { 'lb-1': shown('before-lb-1'), 'why-after': shown('after-why') };
 if (shown('after-lb-1') !== askText['lb-1']) throw new Error('HeroGraph: the re-run is not the same query');
+// The question the narrator asks in plain words is the one the query asks.
+const asked = askText['lb-1'].match(/^i\.query "SELECT dst FROM reaches WHERE src = '([^']+)' AND via = 'reaches'"$/)?.[1];
+if (live && asked !== 'lb-1') throw new Error(`HeroGraph: the lb-1 question no longer asks what lb-1 reaches: ${askText['lb-1']}`);
 
 // The narrator: one sentence a beat, its claims read from the same outputs.
 const envOf = (r: string) => factEdges.find((e) => e.label === 'in' && e.src === r)?.dst ?? '';
@@ -497,14 +494,12 @@ const caps: Record<string, string> = live
       regions: `Put ${uniq(regionOrder.map(envOf))
         .map((e) => `${list(regionOrder.filter((r) => envOf(r) === e))} in ${e}`)
         .join(', and ')}.`,
-      hosts: `Place ${hostCount} hosts in their regions, one list per region.`,
+      hosts: `Place ${hostCount} hosts in their regions, a list for each.`,
       replica: `Declare ${list(replicas.map((e) => `${e.src} a replica of ${e.dst}`))}.`,
       needs: 'A rule: a host needs a host of a service its own depends on, in its own region.',
       reaches: `A host reaches what it needs unless that host is in maintenance, so gen derives ${plural(ruleEdges(before).length, 'edge')} nobody declared.`,
-      failover: 'A third rule covers a replica of a primary in maintenance. No host is in maintenance, so it derives nothing yet.',
-      'ask-prod': 'Ask for every derived edge in prod.',
-      'ask-lb1': 'Ask what lb-1 reaches.',
-      'ask-why': `Ask why ${whyB!.a} reaches ${whyB!.b}: ${list(whyB!.because)}.`,
+      failover: 'Another rule: a host reaches a replica of a primary it needs that is in maintenance.',
+      'ask-lb1': `Which services can ${asked} reach?`,
       maintain: `Change one declaration: put ${list(maintained)} in maintenance.`,
       derive: `Gen now derives ${list(appear.map(arrow))} instead of ${list(vanish.map(arrow))}; the other ${delta!.edges.unchanged} relationships are unchanged.`,
       rerun: `Ask again: lb-1 now reaches ${list(lbNew)} instead of ${list(lbGone)}.`,
@@ -512,18 +507,38 @@ const caps: Record<string, string> = live
     }
   : {};
 
-const line = (i: number, cap?: string) => ({ row: build[i].row, len: build[i].text.length, reveal: build[i].reveal, derive: build[i].derive, answer: build[i].answer, cap });
+// How long a line stays the newest once it is in: time to read it, capped, so a long rule
+// does not stall the story. A line in the middle of a group holds only until the next arrives;
+// it stays in the card, so the group's last hold covers it too.
+const read = (chars: number) => Math.min(3000, 1200 + 20 * chars);
+const GROUP = 3000;
+// Literal lists arrive whole; a line that says something new about the fleet is typed.
+const line = (i: number, o: { cap?: string; typed?: boolean; hold?: number } = {}) => ({
+  row: build[i].row,
+  reveal: build[i].reveal,
+  derive: build[i].derive,
+  answer: build[i].answer,
+  cap: o.cap,
+  whole: !o.typed,
+  hold: o.hold ?? read(build[i].text.length),
+});
 const beats = live
   ? [
-      { id: 'services', kind: 'declare', step: 'build', lines: [line(0, 'services')] },
-      { id: 'regions', kind: 'declare', step: 'build', lines: [line(1, 'regions')] },
-      { id: 'hosts', kind: 'declare', step: 'build', lines: [line(2, 'hosts'), line(3), line(4)] },
-      { id: 'replica', kind: 'declare', step: 'build', lines: [line(5, 'replica')] },
-      { id: 'rules', kind: 'declare', step: 'build', lines: [line(6, 'needs'), line(7, 'reaches'), line(8, 'failover')] },
-      { id: 'ask-prod', kind: 'ask', step: 'ask', cap: 'ask-prod', q: 'prod', boxes: ['b:prod', 'b:us-east', 'b:eu-west'], waves: edgeWaves(prod!), answer: 'prod' },
+      { id: 'services', kind: 'declare', step: 'build', lines: [line(0, { cap: 'services' })] },
+      { id: 'places', kind: 'declare', step: 'build', lines: [line(1, { cap: 'regions', hold: 1500 }), line(2, { cap: 'hosts', hold: 800 }), line(3, { hold: 800 }), line(4, { hold: GROUP })] },
+      { id: 'rules', kind: 'declare', step: 'build', lines: [line(5, { cap: 'replica' }), line(6, { cap: 'needs', hold: 1200 }), line(7, { cap: 'reaches', typed: true })] },
       { id: 'ask-lb1', kind: 'ask', step: 'ask', cap: 'ask-lb1', q: 'lb-1', boxes: [], waves: reachWaves(lb1!, 'lb-1'), answer: 'lb-1' },
-      { id: 'ask-why', kind: 'ask', step: 'why', cap: 'ask-why', q: 'why', boxes: [], waves: whyB!.waves, answer: 'why' },
-      { id: 'maintain', kind: 'maintain', step: 'change', cap: 'maintain', context: 'c0', row: 'c1', len: changeRows[1].text.length, block: maintained.map((h) => `n:${h}`) },
+      {
+        id: 'maintain',
+        kind: 'maintain',
+        step: 'change',
+        cap: 'maintain',
+        context: 'c0',
+        row: 'c1',
+        hold: read(changeRows[1].text.length),
+        block: maintained.map((h) => `n:${h}`),
+        rule: { row: 'c2', cap: 'failover', hold: read(changeRows[2].text.length) },
+      },
       { id: 'derive', kind: 'derive', step: 'change', cap: 'derive', vanish: vanish.map((k) => `e:${k}`), appear: appear.map((k) => `e:${k}`), answer: 'change' },
       { id: 'rerun', kind: 'ask', step: 'change', cap: 'rerun', q: 'lb-1', boxes: [], waves: reachWaves(lb1After!, 'lb-1'), answer: 'lb-1-after' },
       { id: 'why-after', kind: 'ask', step: 'why', cap: 'why-after', q: 'why-after', boxes: [], waves: whyA!.waves, answer: 'why-after' },
@@ -537,17 +552,18 @@ for (const b of beats) {
   for (const id of named) if (!ids.has(id)) throw new Error(`HeroGraph: beat ${b.id} names ${id}, which is not drawn`);
 }
 
-const buildIds = ['services', 'regions', 'hosts', 'replica', 'rules'];
+const buildIds = ['services', 'places', 'rules'];
+const answerIds = ['ask-lb1', 'maintain', 'derive', 'rerun', 'why-after'];
 const stories = {
-  build: { beats: [...buildIds, 'ask-prod', 'ask-lb1', 'ask-why', 'maintain', 'derive', 'rerun'], loop: 0, start: 0, still: 6, end: 'ghost' },
-  payoff: { beats: [...buildIds, 'ask-lb1', 'maintain', 'derive', 'rerun', 'why-after'], loop: 5, start: 5, still: 5, end: 'settled' },
+  build: { beats: [...buildIds, ...answerIds], loop: 0, start: 0, still: 3, end: 'ghost' },
+  payoff: { beats: [...buildIds, ...answerIds], loop: 3, start: 3, still: 3, end: 'settled' },
 };
 const steps = {
   build: [
     { id: 'build', text: 'Build' },
     { id: 'ask', text: 'Ask' },
-    { id: 'why', text: 'Ask why' },
     { id: 'change', text: 'Change one declaration' },
+    { id: 'why', text: 'Ask why' },
   ],
   payoff: [
     { id: 'ask', text: 'Ask' },
@@ -571,9 +587,8 @@ const description = live
   ? `A fleet declared in gen and built from its declarations: services ${serviceOrder.join(', ')}, where lb depends on api, ` +
     `api on db, cache and queue, and worker on queue; environment prod holding regions us-east and eu-west, and staging ` +
     `holding us-west; ${hostCount} hosts, with db-2 a replica of db-1. A rule derives ${ruleEdges(before).length} reaches edges ` +
-    `that nobody declared, from host to host within each region. Asked for every derived edge in prod, gen answers ` +
-    `${prod!.length} rows. Asked what lb-1 reaches, it answers ${lbBefore.join(', ')}. Asked why api-1 reaches db-1: ` +
-    `${list(whyB!.because)}. Then one declaration changes, putting db-1 in maintenance: gen derives ` +
+    `that nobody declared, from host to host within each region. Asked which services lb-1 can reach, it answers ` +
+    `${lbBefore.join(', ')}. Then one declaration changes, putting db-1 in maintenance, and a second rule applies: gen derives ` +
     `${list(appear.map(arrow))} instead of ${list(vanish.map(arrow))}, ${delta!.edges.unchanged} relationships unchanged, ` +
     `and lb-1 now reaches ${lbAfter.join(', ')}. Asked why api-1 reaches db-2: ${list(whyA!.because)}.`
   : `A fleet of ${hostCount} hosts: regions us-east and eu-west in prod, us-west in staging, running the services ${serviceOrder.join(', ')}.`;
@@ -583,7 +598,7 @@ const description = live
 <figure class:list={['hero-graph', { dimming: live }]} data-hero-fleet={live ? '' : undefined} data-story={sequence}>
   <div class="frame">
     <svg class="defs" width="0" height="0" aria-hidden="true">
-      {['quiet', 'lit', 'derived', 'removing'].map((tone) => (
+      {['quiet', 'lit', 'derived', 'removing', 'fresh'].map((tone) => (
         <marker id={`hgf-${tone}`} class={`arrow arrow-${tone}`} viewBox="0 0 8 7" refX="8" refY="3.5" markerWidth="8" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
           <path d="M 0 0 L 8 3.5 L 0 7 L 1.6 3.5 z" />
         </marker>
@@ -729,10 +744,6 @@ const description = live
               <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> edges declared · <b>{derivedTotal}</b> derived
             </span>
           </div>
-          <div class="answer" data-answer="prod">
-            <span><b>{prod!.length} rows</b> <span class="muted">src → dst</span></span>
-            <span class="detail optional">{prod!.map((r) => `${r.src}→${r.dst}`).join('  ')}</span>
-          </div>
           <div class="answer shown" data-answer="lb-1">
             <span><b>{lb1!.length} rows</b> <span class="muted">dst</span></span>
             <span class="detail">
@@ -741,10 +752,7 @@ const description = live
               ))}
             </span>
           </div>
-          {[
-            { name: 'why', w: whyB! },
-            { name: 'why-after', w: whyA! },
-          ].map(({ name, w }) => (
+          {[{ name: 'why-after', w: whyA! }].map(({ name, w }) => (
             <div class="answer" data-answer={name}>
               <span><span class="muted">kind</span> {w.kind}  <span class="muted">head</span> reaches:{w.a}:{w.b}</span>
               <span class="atoms">
@@ -825,24 +833,21 @@ const description = live
 
 <script>
   type Wave = string[];
-  type Line = { row: string; len: number; reveal: string[]; derive: string[]; answer: string; cap?: string };
+  type Line = { row: string; reveal: string[]; derive: string[]; answer: string; cap?: string; whole: boolean; hold: number };
   type Beat = { id: string; step: string; cap?: string } & (
     | { kind: 'declare'; lines: Line[] }
     | { kind: 'ask'; q: string; boxes: string[]; waves: Wave[]; answer: string }
-    | { kind: 'maintain'; context: string; row: string; len: number; block: string[] }
+    | { kind: 'maintain'; context: string; row: string; hold: number; block: string[]; rule: { row: string; cap: string; hold: number } }
     | { kind: 'derive'; vanish: string[]; appear: string[]; answer: string }
   );
   type Story = { beats: string[]; loop: number; start: number; still: number; end: 'ghost' | 'settled' };
   type Plan = { beats: Beat[]; stories: Record<string, Story>; appear: string[]; vanish: string[]; first: string };
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const STATE = ['lit', 'shown', 'ghost', 'gone', 'block', 'drawn', 'dimming', 'removing', 'pop', 'ghosting', 'in', 'cur', 'preview'];
+  const STATE = ['lit', 'shown', 'ghost', 'gone', 'block', 'drawn', 'dimming', 'removing', 'pop', 'ghosting', 'in', 'cur', 'preview', 'arrive', 'fresh'];
   const CANCEL = Symbol('cancel');
   const DECLARE = 24; // ms a character, typing a declaration
   const ASK = 15; // ms a character, typing a question
-  // How long a declaration stays the newest line once typed: time to read it, and to see what
-  // it added land while it is still highlighted.
-  const dwell = (chars: number) => 1500 + 40 * chars;
 
   // A clock that only advances while the figure is on screen, the tab is visible and nobody
   // has paused it. Jumping to a step cancels every wait, which ends whatever was waiting on it.
@@ -954,17 +959,17 @@ const description = live
     };
     // A new line goes under the last and becomes the highlighted one; once the card is full,
     // the lines above slide up to make room.
-    const addRow = (id: string) => {
+    const addRow = (id: string, keep = false) => {
       const row = one(`[data-r="${id}"]`);
       const sheet = row.parentElement!;
-      sheet.querySelectorAll('.cur').forEach((r) => r.classList.remove('cur'));
+      if (!keep) sheet.querySelectorAll('.cur').forEach((r) => r.classList.remove('cur'));
       row.classList.add('in', 'cur');
       sheet.style.setProperty('--scroll', `${-Math.max(0, sheet.offsetHeight - card.clientHeight)}px`);
       return row;
     };
     const clearRows = () => {
       pick('.dl').forEach((r) => {
-        r.classList.remove('in', 'cur', 'preview');
+        r.classList.remove('in', 'cur', 'preview', 'arrive');
         fill(r.querySelector('.typed-t')!, 0);
       });
       pick('.sheet').forEach((s) => s.style.removeProperty('--scroll'));
@@ -1041,20 +1046,32 @@ const description = live
     };
 
     /* The beats. */
+    // A line comes in whole, fading up, or is typed.
+    const arrive = async (row: HTMLElement, whole: boolean) => {
+      const text = row.querySelector('.typed-t')!;
+      if (whole) {
+        fill(text, size(text));
+        if (!instant) row.classList.add('arrive');
+      } else {
+        fill(text, 0);
+        await typeIn(text, DECLARE);
+      }
+      row.classList.remove('preview');
+    };
+
     const declare = async (b: Extract<Beat, { kind: 'declare' }>) => {
       root.classList.remove('dimming');
       useSheet('build');
       for (const l of b.lines) {
         if (l.cap) caption(l.cap);
         const row = addRow(l.row);
-        await typeIn(row.querySelector('.typed-t')!, DECLARE);
-        row.classList.remove('preview');
+        await arrive(row, l.whole);
         await wait(300);
         const stagger = Math.min(60, 600 / Math.max(1, l.reveal.length));
         l.reveal.forEach((id, i) => solidify(id, Math.round(i * stagger)));
         l.derive.forEach((id, i) => later(i * 110, () => drawIn(id)));
         show(l.answer);
-        await wait(dwell(l.len) - 300);
+        await wait(l.hold - 300);
         settle(l.reveal);
       }
     };
@@ -1086,7 +1103,7 @@ const description = live
         rowsOf(b.answer, n).forEach((el) => el.classList.add('shown'));
         await wait(450);
       }
-      await wait(3600);
+      await wait(2800);
     };
 
     const maintain = async (b: Extract<Beat, { kind: 'maintain' }>) => {
@@ -1096,12 +1113,14 @@ const description = live
       const context = one(`[data-r="${b.context}"]`);
       context.classList.add('in');
       fill(context.querySelector('.typed-t')!, size(context));
-      const row = addRow(b.row);
-      fill(row.querySelector('.typed-t')!, 0);
-      await typeIn(row.querySelector('.typed-t')!, DECLARE);
+      await arrive(addRow(b.row), false);
       await wait(300);
       add(b.block, 'block');
-      await wait(dwell(b.len) - 300);
+      await wait(b.hold - 300);
+      // The rule that acts on it, highlighted with it.
+      caption(b.rule.cap);
+      await arrive(addRow(b.rule.row, true), true);
+      await wait(b.rule.hold);
     };
 
     // The edge the change removes goes red and fades; then the one it adds is drawn in.
@@ -1115,13 +1134,18 @@ const description = live
         add([id], 'gone');
         await wait(700);
       }
+      // The edge it adds stands out from the rest for a moment, then settles.
       for (const id of b.appear) {
-        drawIn(id);
+        drawIn(id, () => {
+          if (instant) return;
+          add([id], 'fresh');
+          later(1800, () => drop([id], 'fresh'));
+        });
         rowsOf(b.answer, 1).forEach((el) => el.classList.add('shown'));
         await wait(800);
       }
       rowsOf(b.answer, 2).forEach((el) => el.classList.add('shown'));
-      await wait(4500);
+      await wait(3200);
     };
 
     const beat = (b: Beat) =>
@@ -1172,7 +1196,7 @@ const description = live
             caption(capOf(seq[i]));
             stepTo(i);
             toStart(story.end);
-            await wait(story.end === 'ghost' ? 1600 : 1200);
+            await wait(1200);
           }
         }
       } catch (e) {
@@ -1439,6 +1463,10 @@ const description = live
     box-shadow: inset 2px 0 #8fb0ff;
   }
 
+  .live .dl.arrive .typed-t {
+    animation: arrive 0.45s ease-out;
+  }
+
   /* The graph's cell: as tall as the layout at this width, or taller if the row is. */
   .graph {
     position: relative;
@@ -1625,6 +1653,14 @@ const description = live
     marker-end: url(#hgf-removing);
   }
 
+  /* The edge a change adds, for a moment: the page's strongest ink, heavier. */
+  .hero-graph .edge.fresh {
+    stroke: var(--sl-color-white);
+    stroke-width: 2.6;
+    opacity: 1;
+    marker-end: url(#hgf-fresh);
+  }
+
   .arrow-quiet path {
     fill: var(--sl-color-gray-4);
   }
@@ -1636,6 +1672,9 @@ const description = live
   }
   .arrow-removing path {
     fill: var(--sl-color-red);
+  }
+  .arrow-fresh path {
+    fill: var(--sl-color-white);
   }
   .arrow-rep path {
     fill: none;
@@ -1998,19 +2037,11 @@ const description = live
     color: var(--sl-color-accent-high);
   }
 
-  .hero-graph[data-story='payoff'] .focus {
+  .focus {
     color: var(--sl-color-accent-high);
     font-weight: 600;
   }
 
-  /* On a phone the panel keeps each answer's head; the list of prod's rows is in the graph. */
-  @media (max-width: 50rem) {
-    @container (max-width: 420px) {
-      .optional {
-        display: none;
-      }
-    }
-  }
 
   .paused * {
     animation-play-state: paused !important;
@@ -2019,6 +2050,12 @@ const description = live
   .no-tx,
   .no-tx * {
     transition: none !important;
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
   }
 
   @keyframes pop {
