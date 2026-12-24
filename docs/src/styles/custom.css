@@ -44,6 +44,22 @@
   outline-offset: 2px;
 }
 
+/* The sidebar is a popover below 72rem (PageFrame.astro), as on den's site;
+   Starlight's page inset and stock menu button still switch at 50rem. */
+@media (50rem <= width < 72rem) {
+  :root[data-has-sidebar] {
+    --sl-content-inline-start: 0rem;
+  }
+
+  .sl-menu-button {
+    display: flex;
+  }
+
+  body:has(#starlight__sidebar:popover-open) {
+    overflow: hidden;
+  }
+}
+
 /* ── Header ───────────────────────────────────────────────────────────── */
 
 .mnav .site-title {
@@ -52,9 +68,7 @@
   color: var(--sl-color-white);
 }
 
-/* gen keeps Starlight's 50rem sidebar breakpoint, so the shortcuts and the
-   compact search button switch on there rather than at den's 72rem. */
-@media (min-width: 50rem) {
+@media (min-width: 72rem) {
   .mnav.header {
     gap: 1rem;
   }
