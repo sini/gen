@@ -1,0 +1,66 @@
+---
+// A row of in-page links under the hero, for readers who want the code first.
+interface Props {
+	links: [string, string][];
+}
+const { links } = Astro.props;
+---
+
+<nav class="not-content jump" aria-label="On this page">
+	<span class="label">On this page</span>
+	<ul>
+		{
+			links.map(([text, href]) => (
+				<li>
+					<a href={href}>{text}</a>
+				</li>
+			))
+		}
+	</ul>
+</nav>
+
+<style>
+	.jump {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1.25rem;
+		margin: 0 0 clamp(0.5rem, 2vw, 1rem);
+		padding-block: 0.875rem;
+		border-block: 1px solid var(--sl-color-gray-5);
+		font-size: 0.875rem;
+	}
+	.label {
+		font-weight: 600;
+		color: var(--sl-color-gray-3);
+	}
+	ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		margin: 0;
+	}
+	a {
+		display: inline-block;
+		padding: 0.25rem 0.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		color: var(--sl-color-white);
+		font-weight: 500;
+		text-decoration: none;
+		transition: border-color 0.15s;
+	}
+	a:hover {
+		border-color: var(--sl-color-text-accent);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		a {
+			transition: none;
+		}
+	}
+</style>
