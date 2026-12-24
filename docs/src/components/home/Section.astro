@@ -46,7 +46,7 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 	   as a pause between the denser ones. */
 	.gen-sec.band,
 	.gen-sec.story {
-		padding-block: clamp(2rem, 4vw, 3rem);
+		padding-block: clamp(2.5rem, 5vw, 3.75rem);
 		border-top: 0;
 		background: var(--sl-color-gray-7);
 		box-shadow: 0 0 0 100vmax var(--sl-color-gray-7);
@@ -69,10 +69,6 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 		gap: 0.5rem;
 		align-content: start;
 	}
-	/* The editorial split stays tight, so code is a short scroll away. */
-	.gen-sec.split {
-		padding-block: clamp(1.5rem, 4vw, 2.75rem);
-	}
 	.split .sechead {
 		gap: 1.5rem;
 		margin-bottom: 0;
@@ -91,7 +87,10 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 		.split .sechead {
 			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 			column-gap: clamp(2rem, 5vw, 4rem);
-			align-items: center;
+			align-items: start;
+		}
+		.split .sechead > :global(.pull) {
+			margin-top: 2.25rem;
 		}
 	}
 	.kicker {
@@ -155,29 +154,33 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 			margin-top: 1.25rem;
 		}
 	}
-	/* How it started: a compact founder-story band, its label small and the
-	   text in two columns on wide screens. */
-	.gen-sec.story .sechead {
-		margin-bottom: 0.625rem;
+	/* How it started closes the ideas band, on the same two columns as the
+	   quote and the thesis. */
+	.split > :global(.story) {
+		display: grid;
+		gap: 0.75rem;
+		margin-top: clamp(2rem, 4vw, 2.75rem);
+		padding-top: clamp(1.5rem, 3vw, 2rem);
+		border-top: 1px solid var(--sl-color-gray-5);
 	}
-	.gen-sec.story h2 {
-		font-size: 1rem;
-		letter-spacing: -0.01em;
-	}
-	.gen-sec.story > :global(div) {
-		color: var(--sl-color-gray-2);
-		font-size: 0.9375rem;
-		line-height: 1.65;
-	}
-	.gen-sec.story > :global(div p) {
+	.split > :global(.story h3) {
 		margin: 0;
+		font-size: clamp(1.125rem, 2vw, 1.25rem);
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		color: var(--sl-color-white);
 	}
-	.gen-sec.story > :global(div p + p) {
-		margin-top: 0.75rem;
+	.split > :global(.story p) {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+		line-height: 1.7;
 	}
-	@media (min-width: 72rem) {
-		.gen-sec.story > :global(div) {
-			columns: 2;
+	.split > :global(.story p + p) {
+		margin-top: 0.875rem;
+	}
+	@media (min-width: 50rem) {
+		.split > :global(.story) {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 			column-gap: clamp(2rem, 5vw, 4rem);
 		}
 	}
