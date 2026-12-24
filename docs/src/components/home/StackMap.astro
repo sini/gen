@@ -1,67 +1,61 @@
 ---
 import Arrow from './Arrow.astro';
-// gen's libraries as a map: one row per layer, top layer first, each with its
-// libraries as linked chips and their one-line descriptions behind a disclosure.
-// Every library depends only on peers in its own layer or on layers below
-// (checked against each flake's inputs); keep it so when a library gains an
-// input. Each line paraphrases the library's row on /reference/libraries/.
+// gen's libraries as a map: one row per stratum of the roster's own declaration,
+// gen.lib.roster.strata (lib/mkGenLibs.nix), framework first and substrate last, each with its
+// libraries as linked chips and their one-line descriptions behind a disclosure. A row's
+// membership is the declaration's, so a library that changes stratum changes row here. The
+// retiring stratum has no members and so no row. Each row's line glosses the stratum's meaning
+// in that declaration; each library's line paraphrases its row on /reference/libraries/.
 const layers = [
 	{
 		name: 'Framework',
-		line: 'Describe systems through aspects, compose them across projects, deliver configuration to the right destinations, and ask why it arrived there.',
-		href: '/features/aspects/',
+		line: 'Above the stack rather than a layer of it: what a configuration framework assembles with to deliver configuration, run rules and logic programs, and explain the result.',
+		href: '/features/delivery/',
 		libs: [
-			['aspects', 'define features, guard them, and describe their relationships'],
 			['delivery', 'project and realize the content each node receives'],
-			['link', 'compose aspect graphs from separate flakes'],
 			['inspect', 'query and visualize a graph, and explain its relationships'],
 			['rules', 'lower Nix closures into structured rule programs'],
-		],
-	},
-	{
-		name: 'Logic',
-		line: 'Express relationships as rules. Compute the consequences together, including the cases where an answer is undefined.',
-		href: '/features/rules/',
-		libs: [
 			['program', 'build and evaluate logic programs'],
-			['dispatch', 'turn rule outcomes into ordered, tagged actions'],
-		],
-	},
-	{
-		name: 'Selection and composition',
-		line: 'Select the entities that matter, combine graphs, and assemble one model from independently declared contributions.',
-		href: '/features/graphs/',
-		libs: [
-			['select', 'select nodes by kind, attributes and position'],
-			['product', 'compose dimensions such as hosts and users'],
-			['view', 'project and move content along graph edges'],
-			['class', 'identify common configuration across a group of nodes for shared evaluation work'],
+			['settings', 'resolve settings against ordered override layers'],
 			['assemble', 'combine contributions into a node set'],
 		],
 	},
 	{
-		name: 'Modules, data and evaluation',
-		line: 'Define and merge typed configuration, resolve dependencies, compute values on demand, and reuse earlier work when inputs change.',
-		href: '/features/configuration/',
+		name: 'Aspect layer',
+		line: 'Built on the module system: define features as aspects, compose them across flakes, and share evaluation across nodes with common configuration.',
+		href: '/features/aspects/',
 		libs: [
-			['merge', 'a full module system with priorities, submodules and provenance'],
-			['schema', 'typed kinds and registries of their instances'],
-			['settings', 'resolve settings against ordered override layers'],
-			['bind', 'bind values to functions and connect content to its destinations'],
-			['graph', 'reachability, ordering and cycles over your own data'],
-			['scope', 'demand-driven attributes, dynamic node trees and path queries'],
-			['memo', 'incremental computation with early cutoff'],
+			['aspects', 'define features, guard them, and describe their relationships'],
+			['link', 'compose aspect graphs from separate flakes'],
+			['class', 'identify common configuration across a group of nodes for shared evaluation work'],
 		],
 	},
 	{
-		name: 'Foundations',
-		line: 'A standard library for building Nix libraries, independent of nixpkgs.lib.',
-		href: '/reference/libraries/',
+		name: 'Module system',
+		line: 'The checking half and the merging half: composable types with readable errors, and a full module system that merges typed configuration.',
+		href: '/features/configuration/',
+		libs: [
+			['types', 'composable type checkers with readable errors'],
+			['merge', 'a full module system with priorities, submodules and provenance'],
+		],
+	},
+	{
+		name: 'Substrate',
+		line: 'The base layer, independent of nixpkgs.lib: values and identity, graphs and selection, and evaluation on demand that reuses earlier work.',
+		href: '/features/graphs/',
 		libs: [
 			['prelude', 'the shared utility functions'],
-			['types', 'composable type checkers with readable errors'],
 			['algebra', 'records, functions and algebraic building blocks'],
 			['identity', 'content-derived identity for typed instances'],
+			['schema', 'typed kinds and registries of their instances'],
+			['bind', 'bind values to functions and connect content to its destinations'],
+			['graph', 'reachability, ordering and cycles over your own data'],
+			['select', 'select nodes by kind, attributes and position'],
+			['product', 'compose dimensions such as hosts and users'],
+			['view', 'project and move content along graph edges'],
+			['dispatch', 'turn rule outcomes into ordered, tagged actions'],
+			['scope', 'demand-driven attributes, dynamic node trees and path queries'],
+			['memo', 'incremental computation with early cutoff'],
 		],
 	},
 ];
