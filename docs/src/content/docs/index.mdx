@@ -26,8 +26,20 @@ import Stack from '../../components/home/Stack.astro';
 import QuickStep from '../../components/home/QuickStep.astro';
 import PullQuote from '../../components/home/PullQuote.astro';
 import Outcome from '../../components/home/Outcome.astro';
+import Jump from '../../components/home/Jump.astro';
 
-<Section kicker="In practice" title="Two machines. One graph." id="in-practice" first pace="roomy">
+<Jump links={[["Example", "#in-practice"], ["Libraries", "#architecture"], ["Get started", "#get-started"]]} />
+
+<Section kicker="The ideas behind gen" title="Composition, from an art to a science." split first>
+<PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
+Science is what we understand well enough to explain to a computer. Art is everything else we do.
+</PullQuote>
+<Fragment slot="lede">
+Knuth wrote that about a corner of mathematics that had just gone from needing brilliant insight to following a procedure. Composing Nix has been an art for a long time: merge order, override tricks, and relationships that live in someone's head. gen treats it as a science. Each problem underneath has a settled answer in the literature. Scope graphs give name resolution a formal model, well-founded logic gives recursive rules a meaning, and demand-driven evaluation with early cutoff lets computation follow what changed. gen builds on those answers, and [the reading list](/reference/reading-list/) names every one.
+</Fragment>
+</Section>
+
+<Section kicker="In practice" title="Two machines. One graph." id="in-practice" pace="roomy">
 <Fragment slot="lede">
 Start with a web server and a database. Write their features once, describe which machines need them, then evaluate the graph to see what each machine receives.
 </Fragment>
@@ -166,9 +178,21 @@ in
 Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each one works as a flake or as plain Nix.
 </Fragment>
 <Stack />
+
+<Tiles cols={3}>
+  <Tile title="Scope graphs and logic" href="/reference/reading-list/" more="The research behind gen">
+    Model scope, relationships and rule consequences explicitly. An unresolved cycle through negation yields an undefined result.
+  </Tile>
+  <Tile title="A foundation you can build on" href="/trust/" more="Architecture and guarantees">
+    Independent of nixpkgs.lib, with a shared set of contracts and tests across upstream Nix, Determinate Nix and Lix.
+  </Tile>
+  <Tile title="Den is built with gen" href="/guides/den-on-gen/" more="Den on gen">
+    Den, the aspect-oriented configuration framework, is built entirely on gen's primitives. Build your own framework, or use individual libraries wherever they fit.
+  </Tile>
+</Tiles>
 </Section>
 
-<Section kicker="Make it yours" title="Take one library, or build with the whole set.">
+<Section kicker="Make it yours" title="Take one library, or build with the whole set." id="get-started">
 <Fragment slot="lede">
 Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own, with or without flakes.
 </Fragment>
@@ -186,37 +210,6 @@ inputs.gen.url = "github:sini/gen";
 Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the same set, and the quick start below runs exactly that way. The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
 </Section>
 
-<Section kicker="The ideas behind gen" title="Composition, from an art to a science." split pace="band">
-<PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
-Science is what we understand well enough to explain to a computer. Art is everything else we do.
-</PullQuote>
-<Fragment slot="lede">
-Knuth wrote that about a corner of mathematics that had just gone from needing brilliant insight to following a procedure. Composing Nix has been an art for a long time: merge order, override tricks, and relationships that live in someone's head. gen treats it as a science. Each problem underneath has a settled answer in the literature. Scope graphs give name resolution a formal model, well-founded logic gives recursive rules a meaning, and demand-driven evaluation with early cutoff lets computation follow what changed. gen builds on those answers, and [the reading list](/reference/reading-list/) names every one.
-</Fragment>
-<Tiles cols={3}>
-  <Tile title="Scope graphs and logic" href="/reference/reading-list/" more="The research behind gen">
-    Model scope, relationships and rule consequences explicitly. An unresolved cycle through negation yields an undefined result.
-  </Tile>
-  <Tile title="A foundation you can build on" href="/trust/" more="Architecture and guarantees">
-    Independent of nixpkgs.lib, with a shared set of contracts and tests across upstream Nix, Determinate Nix and Lix.
-  </Tile>
-  <Tile title="Den is built with gen" href="/guides/den-on-gen/" more="Den on gen">
-    Den, the aspect-oriented configuration framework, is built entirely on gen's primitives. Build your own framework, or use individual libraries wherever they fit.
-  </Tile>
-</Tiles>
-
-<div class="not-content story">
-<p class="story-label">How it started</p>
-<div>
-
-gen grew out of the Den project, as a collaboration between sini and vic. A shared love of functional programming, and of Nix's truly declarative nature, made them fast friends. gen was first architected to replace Den's internals with a series of small, composable modules. It quickly outgrew that brief: a module system, logic programs, graph theory, and anything its architects thought you would ever need to express a complex relation in pure Nix.
-
-What does gen mean? Next-gen Den? Graph Enabled Nix? Who knows.
-
-</div>
-</div>
-</Section>
-
 <Section kicker="Start here" title="Build what you need." id="start-here">
 <Fragment slot="lede">
 gen gives you the primitives to build the tools you need. Each library has a precise job, and together they form the foundation for expressive Nix frameworks.
@@ -232,4 +225,14 @@ gen gives you the primitives to build the tools you need. Each library has a pre
     Describe machines, users and services as connected entities. Explore their relationships and understand what depends on what.
   </Tile>
 </Tiles>
+</Section>
+
+<Section title="How it started" pace="story">
+<div class="not-content">
+
+gen grew out of the Den project, as a collaboration between sini and vic. A shared love of functional programming, and of Nix's truly declarative nature, made them fast friends. gen was first architected to replace Den's internals with a series of small, composable modules. It quickly outgrew that brief: a module system, logic programs, graph theory, and anything its architects thought you would ever need to express a complex relation in pure Nix.
+
+What does gen mean? Next-gen Den? Graph Enabled Nix? Who knows.
+
+</div>
 </Section>
