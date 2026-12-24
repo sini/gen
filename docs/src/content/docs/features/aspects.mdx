@@ -110,8 +110,9 @@ gen-aspects.includes (aspect 'monitoring', include position 0): reference 'sshd'
 ### Includes and delivery
 
 Use a name in `includes` to refer to a declared aspect. If you pass the aspect by value,
-Gen uses its key to find the declaration. To change what the aspect does, declare a new
-aspect with its own key. A copy made with `//` still carries the original key.
+Gen uses its key to find the declaration. A copy edited with `//` still carries the
+original key. Gen refuses the edited copy by name. To change the feature, declare
+a new aspect with its own key.
 
 `project` follows the include edges for you. It gives each node the content of the
 aspects it selects and those they include. The example asks for the dependencies
