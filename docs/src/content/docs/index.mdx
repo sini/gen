@@ -24,58 +24,15 @@ import Tiles from '../../components/home/Tiles.astro';
 import Tile from '../../components/home/Tile.astro';
 import Stack from '../../components/home/Stack.astro';
 import QuickStep from '../../components/home/QuickStep.astro';
-import LinkRow from '../../components/home/LinkRow.astro';
 import PullQuote from '../../components/home/PullQuote.astro';
+import Outcome from '../../components/home/Outcome.astro';
 
-<Section kicker="Built to compose" title="One foundation. A world of possibilities." first>
-<Fragment slot="lede">
-gen gives you the primitives to build the tools you need. Each library has a precise job, and together they form the foundation for expressive Nix frameworks.
-</Fragment>
-<Tiles>
-  <Tile title="Build a configuration framework" href="/guides/den-on-gen/" tinted>
-    Compose features, entities and relationships into a system of your own. Den is built with gen.
-  </Tile>
-  <Tile title="Configuration that explains itself" href="/features/configuration/" tinted>
-    Declare typed options, merge definitions by priority, and see which definitions contributed to a value.
-  </Tile>
-  <Tile title="See your infrastructure as a graph" href="/features/graphs/" tinted>
-    Describe machines, users and services as connected entities. Explore their relationships and understand what depends on what.
-  </Tile>
-  <Tile title="Model your own domain" href="/features/registries/" tinted>
-    Define the kinds of data your software works with, validate instances, and catch undeclared keys where they occur.
-  </Tile>
-</Tiles>
-</Section>
-
-<Section kicker="The architecture" title="Small libraries. One coherent system.">
-<Fragment slot="lede">
-Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each one works as a flake or as plain Nix.
-</Fragment>
-<Stack />
-</Section>
-
-<Section kicker="Make it yours" title="Take one library, or build with the whole set.">
-<Fragment slot="lede">
-Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own, with or without flakes.
-</Fragment>
-
-```nix title="One library"
-inputs.gen-schema.url = "github:sini/gen-schema";
-# then, in outputs: inputs.gen-schema.lib
-```
-
-```nix title="The whole set"
-inputs.gen.url = "github:sini/gen";
-# then, in outputs: inputs.gen.lib.roster.schema, .graph, .merge, …
-```
-
-Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the same set, and the quick start below runs exactly that way. The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
-</Section>
-
-<Section kicker="In practice" title="Two machines. One graph." id="in-practice">
+<Section kicker="In practice" title="Two machines. One graph." id="in-practice" first pace="roomy">
 <Fragment slot="lede">
 Start with a web server and a database. Write their features once, describe which machines need them, then evaluate the graph to see what each machine receives.
 </Fragment>
+
+<Outcome />
 
 <ol class="not-content qwalk">
 <QuickStep n="01" title="Declare the features">
@@ -204,7 +161,32 @@ in
 
 </Section>
 
-<Section kicker="The ideas behind gen" title="Composition, from an art to a science." split>
+<Section kicker="The architecture" id="architecture" title="Small libraries. One coherent system.">
+<Fragment slot="lede">
+Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each one works as a flake or as plain Nix.
+</Fragment>
+<Stack />
+</Section>
+
+<Section kicker="Make it yours" title="Take one library, or build with the whole set.">
+<Fragment slot="lede">
+Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own, with or without flakes.
+</Fragment>
+
+```nix title="One library"
+inputs.gen-schema.url = "github:sini/gen-schema";
+# then, in outputs: inputs.gen-schema.lib
+```
+
+```nix title="The whole set"
+inputs.gen.url = "github:sini/gen";
+# then, in outputs: inputs.gen.lib.roster.schema, .graph, .merge, …
+```
+
+Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the same set, and the quick start below runs exactly that way. The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
+</Section>
+
+<Section kicker="The ideas behind gen" title="Composition, from an art to a science." split pace="band">
 <PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
 Science is what we understand well enough to explain to a computer. Art is everything else we do.
 </PullQuote>
@@ -235,25 +217,19 @@ What does gen mean? Next-gen Den? Graph Enabled Nix? Who knows.
 </div>
 </Section>
 
-<Section kicker="Start here" title="Build what you need.">
+<Section kicker="Start here" title="Build what you need." id="start-here">
+<Fragment slot="lede">
+gen gives you the primitives to build the tools you need. Each library has a precise job, and together they form the foundation for expressive Nix frameworks.
+</Fragment>
 <Tiles cols={3}>
-  <Tile who="Building a framework" title="Explore the architecture" href="/reference/libraries/" more="See every library">
-    Combine the libraries into your own system, with the abstractions your domain needs.
+  <Tile who="Building a framework" title="Build a configuration framework" href="/reference/libraries/" more="See every library">
+    Compose features, entities and relationships into a system of your own. Den is built with gen.
   </Tile>
   <Tile who="Writing a library" title="Model your data" href="/features/configuration/" more="Read the guide">
     Define types, validate records, compose typed options and explain configuration results.
   </Tile>
-  <Tile who="Running a fleet" title="Try the aspect model" href="/guides/getting-started/" more="Get started">
-    Describe your existing machines and features, then follow their relationships through the graph.
+  <Tile who="Running a fleet" title="See your infrastructure as a graph" href="/guides/getting-started/" more="Get started">
+    Describe machines, users and services as connected entities. Explore their relationships and understand what depends on what.
   </Tile>
 </Tiles>
-</Section>
-
-<Section kicker="Explore" title="Learn the ideas. Follow the code.">
-<LinkRow links={[
-  { title: 'Overview', body: "Understand gen's purpose and its place in Nix", href: '/overview/' },
-  { title: 'Understand gen', body: 'Explore the concepts behind the architecture', href: '/understand/core-concepts/' },
-  { title: 'Features', body: 'Take a closer look at each capability', href: '/features/graphs/' },
-  { title: 'Roadmap', body: 'See where gen is going', href: '/roadmap/' },
-]} />
 </Section>
