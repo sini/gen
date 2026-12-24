@@ -69,9 +69,9 @@ Gen checks plain first-order values at boundaries and reports caller-supplied pr
 
 **Signatures (`gen-bind/lib/signature.nix`).** `mkSignature` inspects a module's formals and returns `{ requires, bound, unsatisfied, declaredMergeStrategies }`, recording what the module asks for, what was bound with its provenance, and what a declared vocabulary left unsatisfied.
 
-### gen-schema and gen-types
+### gen-schema
 
-`gen-schema` and `gen-types` check first-order predicate refinements on typed values, without two-party blame or function monitoring:
+`gen-schema` (and `gen-types`, which shares its refinement predicate pattern as eager pure checkers) checks first-order predicate refinements on typed values, without two-party blame or function monitoring:
 
 **Refinement predicates (`gen-schema/lib/refined.nix`, `gen-types/lib/refined.nix`).** `refined` attaches `{ check; message; lazy?; }` records to a base type — analogous to Findler's flat `contract(lambda x. ...)` case, where `check` is the predicate and `message` is the diagnostic string. Multiple refinements on one type are checked in sequence as a conjunction.
 
