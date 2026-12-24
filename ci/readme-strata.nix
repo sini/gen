@@ -18,7 +18,16 @@
 let
   text = import ./doc-text.nix { inherit lib; };
   inherit (text) sort spans;
-  s1Of = strata: import ./roster-strata.nix { gen.lib.roster.strata = strata; };
+  # S1 over a seeded declaration: the flake's own `lib`, with `roster.strata` replaced.
+  s1Of =
+    strata:
+    import ./roster-strata.nix {
+      gen = gen // {
+        lib = gen.lib // {
+          roster = { inherit strata; };
+        };
+      };
+    };
   live = import ./roster-strata.nix { inherit gen; };
   doc = builtins.readFile ../README.md;
 
@@ -136,11 +145,16 @@ let
   # Declaration seeds: the README unchanged, the roster moved under it.
   declSeeds = {
     member-moved-in-roster =
-      verdict.fence-agrees
-      && !(verdictOf (s1Of (live.strata // { ${moved} = "substrate"; })) reading).fence-agrees;
+      !(verdictOf (s1Of (live.strata // { ${moved} = "substrate"; })) reading).fence-agrees;
     member-retiring-in-roster =
-      verdict.retiring-claim-agrees
-      && !(verdictOf (s1Of (live.strata // { ${moved} = "retiring"; })) reading).retiring-claim-agrees;
+      !(verdictOf (s1Of (live.strata // { ${moved} = "retiring"; })) reading).retiring-claim-agrees;
+    # the flake stops publishing a bucket the README still lists
+    bucket-unpublished =
+      !(verdictOf (import ./roster-strata.nix {
+        gen = gen // {
+          lib = builtins.removeAttrs gen.lib [ (lib.last (map (g: g.stratum) live.published)) ];
+        };
+      }) reading).fence-agrees;
     stratum-unordered =
       !(verdictOf (s1Of (live.strata // { ${moved} = "elsewhere"; })) reading).strata-ordered;
   };
