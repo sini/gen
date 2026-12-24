@@ -6,11 +6,12 @@ interface Props {
 	title: string;
 	id?: string;
 	first?: boolean;
-	// Heading and quote on the left, a long lede on the right.
+	// An editorial opening: the quote on the left; kicker, heading and lede on
+	// the right.
 	split?: boolean;
 	// Vertical rhythm: `roomy` for the worked example, `band` for a compact
-	// tinted prose band.
-	pace?: 'roomy' | 'band';
+	// tinted band, `story` for that band holding a short prose aside.
+	pace?: 'roomy' | 'band' | 'story';
 }
 const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 ---
@@ -18,12 +19,13 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 <section class:list={['gen-sec', pace, { first, split }]} id={id}>
 	{!split && <slot name="quote" />}
 	<header class="not-content sechead">
+		{split && <slot name="quote" />}
 		<div class="title">
 			{kicker && <span class="kicker">{kicker}</span>}
 			<h2 set:html={title} />
-			{split && <slot name="quote" />}
+			{split && Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
 		</div>
-		{Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
+		{!split && Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
 	</header>
 	<slot />
 </section>
@@ -42,14 +44,16 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 	}
 	/* A tinted band that runs to the viewport edges, so the prose section reads
 	   as a pause between the denser ones. */
-	.gen-sec.band {
+	.gen-sec.band,
+	.gen-sec.story {
 		padding-block: clamp(2rem, 4vw, 3rem);
 		border-top: 0;
 		background: var(--sl-color-gray-7);
 		box-shadow: 0 0 0 100vmax var(--sl-color-gray-7);
 		clip-path: inset(0 -100vmax);
 	}
-	.gen-sec.band + :global(.gen-sec) {
+	.gen-sec.band + :global(.gen-sec),
+	.gen-sec.story + :global(.gen-sec) {
 		border-top: 0;
 	}
 	.band :global(.tile) {
@@ -65,17 +69,29 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 		gap: 0.5rem;
 		align-content: start;
 	}
-	.split .title :global(.pull) {
-		margin: 1.25rem 0 0;
+	/* The editorial split stays tight, so code is a short scroll away. */
+	.gen-sec.split {
+		padding-block: clamp(1.5rem, 4vw, 2.75rem);
+	}
+	.split .sechead {
+		gap: 1.5rem;
+		margin-bottom: 0;
+	}
+	.split .sechead > :global(.pull) {
+		margin: 0;
+	}
+	.split .sechead > :global(.pull blockquote) {
+		font-size: clamp(1.125rem, 2vw, 1.5rem);
+	}
+	.split .lede {
+		max-width: none;
+		margin-top: 0.25rem;
 	}
 	@media (min-width: 50rem) {
 		.split .sechead {
 			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 			column-gap: clamp(2rem, 5vw, 4rem);
-		}
-		.split .lede {
-			max-width: none;
-			padding-top: 1.6rem;
+			align-items: center;
 		}
 	}
 	.kicker {
@@ -139,34 +155,28 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 			margin-top: 1.25rem;
 		}
 	}
-	/* How it started: a compact aside under the cards, the label above and the
-	   text flowing in two columns on wide screens, so it fills its row. */
-	.gen-sec :global(.story) {
-		display: block;
-		margin-top: clamp(1.5rem, 3vw, 2rem);
-		padding-top: 1.25rem;
-		border-top: 1px solid var(--sl-color-gray-5);
+	/* How it started: a compact founder-story band, its label small and the
+	   text in two columns on wide screens. */
+	.gen-sec.story .sechead {
+		margin-bottom: 0.625rem;
+	}
+	.gen-sec.story h2 {
+		font-size: 1rem;
+		letter-spacing: -0.01em;
+	}
+	.gen-sec.story > :global(div) {
 		color: var(--sl-color-gray-2);
 		font-size: 0.9375rem;
 		line-height: 1.65;
 	}
-	.gen-sec :global(.story p) {
+	.gen-sec.story > :global(div p) {
 		margin: 0;
 	}
-	.gen-sec :global(.story p + p) {
+	.gen-sec.story > :global(div p + p) {
 		margin-top: 0.75rem;
 	}
-	.gen-sec :global(.story-label) {
-		margin-bottom: 0.5rem;
-		color: var(--sl-color-white);
-		font-weight: 600;
-	}
-	.gen-sec :global(.story strong) {
-		color: var(--sl-color-white);
-		font-weight: 600;
-	}
 	@media (min-width: 72rem) {
-		.gen-sec :global(.story > div) {
+		.gen-sec.story > :global(div) {
 			columns: 2;
 			column-gap: clamp(2rem, 5vw, 4rem);
 		}
