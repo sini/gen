@@ -1,6 +1,6 @@
 # The arms of the docs-examples planted-failure checks (`docs-examples-planted.nix`).
-# Run as `bash docs-examples-planted.sh <case>` from a writable copy of the repository whose
-# flake.lock the caller has re-pinned to local paths, with DOCS_NIX and DOCS_NIX_VERSION set.
+# Run as `bash docs-examples-planted.sh <case>` from a writable copy of the repository, on a store
+# that already holds every root-lock source, with DOCS_NIX and DOCS_NIX_VERSION set.
 # Each case runs its control arm, then its planted arm, and exits non-zero naming the arm that
 # read otherwise than expected.
 set -euo pipefail
