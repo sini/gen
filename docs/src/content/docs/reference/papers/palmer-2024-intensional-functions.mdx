@@ -1,6 +1,6 @@
 ---
 title: "Palmer et al. (2024) -- Intensional Functions"
-description: "A summary of Intensional functions and how gen uses it."
+description: "A summary of Intensional functions and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ Z. Palmer, N. W. Filardo, and K. Wu, "Intensional functions," *Proceedings of th
 
 [doi:10.1145/3689714](https://doi.org/10.1145/3689714)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 Palmer, Zachary, Nathaniel Wesley Filardo, and Ke Wu. "Intensional Functions." Proc. ACM Program. Lang. 8, OOPSLA2, Article 274 (October 2024), 26 pages. https://doi.org/10.1145/3689714
@@ -29,7 +29,7 @@ The paper's core formal contribution is the lambda-ITS calculus, a call-by-name 
 - **Theorem 1** -- any initial program remains closure consistent throughout execution
 - **Theorem 2 (Soundness)** -- the lambda-ITS type system is sound, proven via encoding into System F with GADTs
 
-The practical consequence: **conservative function equality** by comparing program points and (substituted) closure environments is sound -- functions deemed equal under this comparison always exhibit identical behavior. This is formally weaker than semantic equality (functions with different program points may still behave identically) but strong enough for deduplication.
+The practical consequence: **conservative function equality** by comparing program points and (substituted) closure environments is sound for the initial programs the paper considers (Definition 5.7), provided that captured values deemed equal by `Eq` also behave identically (§5.3, p. 17). This is formally weaker than semantic equality (functions with different program points may still behave identically) but strong enough for deduplication.
 
 Section 3 introduces **intensional monads** -- a reconstruction of the functor hierarchy using intensional Kleisli arrows. The motivating example is an idempotent Search monad with indexed state: `lookup` retrieves values from an index, `insert` adds entries, and continuations bound via `itsBind` are intensional functions subject to `Ord`. This enables the monad to deduplicate redundant continuations by comparing their captured closures, pruning redundant computation paths in deductive closure algorithms.
 
@@ -37,9 +37,9 @@ The implementation (Haskell+ItsFn, a GHC 9.2 extension) demonstrates a 25% reduc
 
 ## Key Concepts
 
-- **Program-point identity (S2.2)** -- each intensional function carries a unique label l corresponding to its definition site in the source program. Two functions with the same l were defined at the same syntactic location.
-- **Closure inspection (S2.3)** -- the `inspect` eliminator yields the function's captured environment as a list of type-tagged existential values, each carrying proof of the constraint function.
-- **Conservative equality (S2.3, S5.3)** -- two intensional functions are equal if they share the same program point AND their closures are element-wise equal. Sound but incomplete (false negatives possible, false positives impossible).
+- **Program-point identity (§2.3)** -- each intensional function carries a unique label l corresponding to its definition site in the source program. Two functions with the same l were defined at the same syntactic location.
+- **Closure inspection (§2.3)** -- the `inspect` eliminator yields the function's captured environment as a list of type-tagged existential values, each carrying proof of the constraint function.
+- **Conservative equality (§2.3, §5.3)** -- two intensional functions are equal if they share the same program point AND their closures are element-wise equal (after a runtime type check, §2.4.2, §5.5). Sound for initial programs when `Eq` on captured values implies operational equivalence (§5.3, p. 17); incomplete (false negatives possible).
 - **Constraint functions (S5.1)** -- single-method typeclasses (`Eq`, `Ord`, `Hashable`) that bound closure-captured values. Both a requirement (all captured values must satisfy) and a guarantee (the function itself satisfies).
 - **Lazy substitution (S4)** -- substitutions accumulate in lambda terms' theta-position rather than being applied eagerly. Bisimilar to traditional substitution but simplifies proofs about closure structure.
 - **Closure consistency (Def. 5.6)** -- the invariant that same-program-point functions differ only by substitutions, and equivalent substituted closures imply equivalent substituted bodies. Preserved throughout evaluation (Lemma 5.13).
@@ -48,55 +48,55 @@ The implementation (Haskell+ItsFn, a GHC 9.2 extension) demonstrates a 25% reduc
 - **Saturation-aware application (S6.2)** -- fully-applied intensional functions need not construct closures, avoiding unnecessary constraint obligations at saturated call sites.
 - **Canonical closure (Def. 5.5)** -- a deterministic representation of a function's free variables and free type variables as a packed list, ensuring closure representations are comparable across function instances.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-algebra: intensional functions and conservative equality
 
-`mkIntensional hashIdentity registry ctor args` (`lib/intensional.nix`) is an encoder in Palmer's sense. The author names a constructor `ctor` in a registry and passes inert arguments `args`. The registry builds the function, so the closure is derived from the construction and cannot be under-supplied. The result carries the paper's three eliminators:
+`mkIntensional hashIdentity registry ctor args` (`gen-algebra/lib/intensional.nix`) is an encoder after Palmer et al. (2024). The author supplies a registry with a required `revision` and `members` map, names a constructor `ctor`, and passes inert arguments `args`. The registry builds the function, so the closure is derived from the construction and cannot be under-supplied. The result carries the paper's three eliminators:
 
 - `__functor` (application), which calls `registry.members.${ctor} args`.
-- `name` (identify, S2.2), the program point. It equals `ctor`, so it is constant across a constructor's instances and is never used as a key on its own.
-- `closure` (inspect, S2.3), which is `args`.
+- `name` (identify, §2.3), the constructor name `ctor` — constant across a constructor's instances, used only by shape guards and never as a key on its own.
+- `closure` (inspect, §2.3), which is `args`.
 
-The identity is minted lazily in `__mint`, a digest over the registry coordinate, the constructor and the arguments. The minting function `hashIdentity` is passed in from gen-identity, gen's one identity mint, which keeps gen-algebra free of dependencies.
+Because the registry coordinate discharges only conditionally on the declared `revision`, `mkIntensional` does not mint a digest: it records a declared comparison subject `{ registry, ctor, args }` under `__mint.unmintable.subject` (`isExact` is `false`). Give each registry its own `revision`: two registries with the same member names and `revision` share a coordinate and count as one.
 
-`conservativeEq a b` is Palmer's conservative equality (S2.3, Fig. 5), a conjunction over identity and closure. Two minted values compare by digest, which covers both conjuncts. Any other pair compares the values themselves under Nix `==`, which on lambda-carrying values can only separate more pairs than Fig. 5 does. There is no name-only arm: comparing the program point alone would call two values with different closures equal, the direction S2.3 forbids. `identityOf` reads a value's identity regime (minted, unmintable, or unmigrated), and `isExact` tells a caller whether the identity it got is an exact key.
+`conservativeEq a b` compares values by declared subject, sealed-component marks, or minted digests, with no name-only arm. Any other pair (and compared subjects themselves) uses Nix `==`, which treats `2` and `2.0`, strings that differ only in context, and derivations with the same output path as equal — unlike Figure 5, which checks runtime types before `Eq` (§2.4.2, §5.5). Two functions Gen calls equal can therefore behave differently on such arguments. `identityOf` reads a value's identity regime (`minted`, `unmintable`, or `unmigrated`), and `isExact` reports whether the value carries an exact minted digest.
 
 ### gen-aspects: guards as first-order data
 
-- **Guard defunctionalization (S5.1)** -- `lib/guard.nix` gives guards a closed predicate vocabulary with one global `applyGuard`. The predicate is first-order data, so an aspect's identity never has to hash a closure.
-- **Context closures refused** -- a raw function such as `{ host, ... }: { nixos = ...; }` is told apart from a module function by `canTake`, which reads its formals without calling it, and is refused by name: it crosses the gen-rules door, which lowers it to a door node.
-- **Diamond dedup (S5.3, Lemma 5.12)** -- an aspect's identity is its path key (`lib/identity.nix`). When one aspect is included through several paths, equal identities deduplicate its contributions.
+- **Guard records** (`gen-aspects/lib/guard.nix`) are informed by [Reynolds (1972) §6](/reference/papers/reynolds-1972-definitional-interpreters/), not Palmer §5.1 (defunctionalization is the technique Palmer replaces in §2.1): authors write first-order predicate and body terms, and one `applyGuard` interprets them.
+- **Context closures refused** -- a raw function such as `{ host, ... }: { nixos = ...; }` is told apart from a module function by `canTake`, which reads its formals without calling it, and is refused by name at an aspect position; a framework invokes `gen-rules` separately to lower such functions into first-order data.
+- **Path-based aspect identity** (`gen-aspects/lib/identity.nix`) -- aspects are identified by their path, and instances by a hash of their kind and fields, not by Palmer's program-point identity or Lemma 5.12 (which is one preservation step for same-label functions with equivalent closures). An aspect reached along several paths is one node because it has one path.
 
 ### gen-dispatch: rule identity
 
-`fromFunction` turns a function into a rule. When the function is intensional (it has `name`, `__functor` and `closure`), the rule's `identity` is derived from its minted identity. That identity is the rule's override handle: a later rule can override it by identity. An unminted function gets no handle, and overriding it fails with an error naming it as an anonymous rule. Using the program-point name instead would give every instance of one constructor the same handle, so an override would replace the wrong rule.
+`fromFunction` (`gen-dispatch/lib/core/rule.nix`) turns a function (or functor) into a rule and checks whether it carries an exact minted identity (`isExact`). Because a `mkIntensional` value is compared by declared subject rather than minted (`isExact` is `false`), `fromFunction` gives it no override handle unless an explicit minted identity is supplied; attempting to override an anonymous rule fails by name rather than keying on `name` alone and replacing the wrong rule.
 
 ### gen-select: identified selectors
 
-- **`sel.when fn`** wraps a lambda as a selector.
-- **`isIdentified`** is true when a `when` selector wraps an intensional function (the `name`, `__functor`, `closure` shape), the paper's runtime distinction between intensional and extensional functions.
-- **`selectorEq`** compares two identified `when` selectors with gen-algebra's `conservativeEq`, and returns false for any unidentified `when` selector, as extensional functions cannot be compared.
+- **`sel.when fn`** wraps a function as a selector (`gen-select/lib/constructors.nix`).
+- **`isIdentified`** checks whether a `when` selector wraps an intensional record (`name`, `__functor`, `closure`), paralleling the paper's runtime distinction between intensional and extensional functions.
+- **`selectorEq`** compares two identified `when` selectors with `gen-algebra`'s `conservativeEq`, and returns `false` for unidentified `when` selectors, since extensional functions cannot be compared.
 
 ## Further directions
 
 ### Unexploited Ideas
 
-**Constraint function polymorphism (S2.4)**: The paper supports polymorphic constraint functions (`\%c x y -> ...` where `c` is a type variable). gen uses one fixed constraint on closures: they must be inert values the identity mint can encode. Parameterizing `mkIntensional` over constraint strategies could allow domain-specific equality.
+**Constraint function polymorphism (§2.4)**: The paper supports polymorphic constraint functions (`\%c x y -> ...` where `c` is a type variable). Gen uses one fixed constraint on closures: they must be inert values. Parameterizing `mkIntensional` over constraint strategies could allow domain-specific equality.
 
-**Intensional monads (S3)**: The paper's intensional monad reconstruction applies to any monad. Intensional State, Writer, or Reader monads could enable inspection and dedup of monadic computations, e.g. inspectable configuration transformations.
+**Intensional monads (§3)**: The paper's intensional monad reconstruction applies to any monad. Intensional State, Writer, or Reader monads could enable inspection and dedup of monadic computations, e.g. inspectable configuration transformations.
 
-**Saturation-aware application (S6.2)**: The paper's optimization avoids constructing closures when all arguments are applied at once. In Nix, this maps to skipping `mkIntensional` wrapping when a function is called immediately rather than stored for comparison.
+**Saturation-aware application (§6.2)**: The paper's optimization avoids constructing closures when all arguments are applied at once. In Nix, this maps to skipping `mkIntensional` wrapping when a function is called immediately rather than stored for comparison.
 
-**Runtime type comparison for heterogeneous closures (S5.1, E-Like/E-Unlike rules)**: The paper's `tyrep t1 ~ tyrep t2 ? e3 : e4` enables branch-aware type comparison of closure elements. This could let gen compare closures holding heterogeneous Nix values, including functions, where structural `==` gives no useful answer.
+**Runtime type comparison for heterogeneous closures (§5.1, E-Like/E-Unlike rules)**: The paper's `tyrep t1 ~ tyrep t2 ? e3 : e4` compares runtime type representations before dispatching to `Eq` (§2.4.2, §5.5). Adding an explicit type check (`builtins.typeOf`) before `==` on compared subjects would separate values such as `2` and `2.0` that Nix `==` equates.
 
 ### Research Directions
 
 **Nix as an intensional language**: `builtins.functionArgs` already provides a limited form of function inspection (formal parameter names and whether each has a default). Whether Nix's evaluation model (lazy, pure, attrset-based closures) could support deeper intensional functions without language changes is open.
 
-**Intensional identity and incremental evaluation**: The paper's Theorem 1 proves that identity is stable across evaluation steps. gen-identity's identities are consistent within one evaluation and may differ across evaluations (a lazy source path mints a per-evaluation identity). Knowing which identities stay valid across evaluations would decide which cached results could be reused across them, connecting Palmer's work to Mokhov et al. (2018).
+**Intensional identity and incremental evaluation**: The paper's Theorem 1 (p. 16) preserves closure consistency within one evaluation run; it does not speak of reuse across runs or edited programs. `gen-identity`'s identities are consistent within one evaluation and may differ across evaluations (a lazy source path mints a per-evaluation identity). Knowing which identities stay valid across evaluations would decide which cached results could be reused across them, connecting Palmer's work to [Mokhov et al. (2018)](/reference/papers/mokhov-2018-build-systems-a-la-carte/).
 
-**Convergence bounds from intensional structure**: Intensional identity bounds the number of distinct continuations (one per program point and closure). Formalizing this could yield termination bounds for gen's fixpoint loops over rules, bounded by the number of identified rules.
+**Convergence bounds from intensional structure**: Intensional identity bounds the number of distinct continuations (one per program point and closure). Formalizing this could yield termination bounds for Gen's fixpoint loops over rules, bounded by the number of identified rules.
 
 **Composition of intensional identity**: When intensional functions are composed (f . g), what is the identity of the composition? The paper does not address this. A theory of compositional identity would let composed rules and composed attribute equations keep an identity, which they lose today.
 
