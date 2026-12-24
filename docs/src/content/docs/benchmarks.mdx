@@ -17,7 +17,9 @@ but gives a different result fails before its cost is compared.
 
 These rows evaluate the same configuration shapes through Gen's module system and through the
 nixpkgs module system, measured with Nix 2.34.8 at the largest size of each workload. A ratio below
-1.00 means Gen does less work.
+1.00 means Gen does less work. The figures are the live report in the hub's
+[`BENCHMARKS.md`](https://github.com/sini/gen/blob/aab7bac/BENCHMARKS.md#live-regression-report), as
+regenerated at commit `aab7bac`; the linearity and reuse figures below come from the same report.
 
 | workload | what it models | n | thunks, Gen ÷ nixpkgs | allocation, Gen ÷ nixpkgs |
 |---|---|---:|---:|---:|
@@ -32,6 +34,26 @@ Three shapes cost Gen more than nixpkgs. Mounting option roots on a stock nixpkg
 (foreignMount, n 2000) costs 1.03 on both counters. One option declared by each of 1600 modules
 (sameLocFanIn) costs 0.97 in thunks and 1.28 in allocation. Startup, the fixed cost of a single
 evaluation with no per-item slope, is 1.25 in thunks and 1.21 in allocation.
+
+<details>
+<summary>Historical figures, from an earlier report</summary>
+
+This page showed these figures at revision `e38de55`, before the report above was regenerated.
+They are kept for reference and are superseded by the table above.
+
+| workload | n | thunks, Gen ÷ nixpkgs | allocation, Gen ÷ nixpkgs |
+|---|---:|---:|---:|
+| deepSubmodule | 1600 | 0.52 | 0.41 |
+| registry | 2000 | 0.70 | 0.56 |
+| lazyRegistry | 2000 | 0.70 | 0.56 |
+| scalar | 8000 | 0.88 | 0.72 |
+| schemaHosts | 1600 | 0.89 | 0.79 |
+| wideFreeform | 8000 | 1.10 | 0.81 |
+
+At the same revision, linearity read 3.95× to 4.00× for a 4× step, and the reuse allocation ratios
+read 0.24 (overrideWarm) and 0.17 (classShare).
+
+</details>
 
 Every workload measured at two sizes grows linearly: counters grow between 3.67× and 3.99× when the input grows 4×. CI
 fails if any workload grows faster than 5.5× for a 4× step, which catches quadratic behaviour.
