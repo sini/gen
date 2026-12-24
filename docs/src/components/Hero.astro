@@ -33,12 +33,12 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 </div>
 
 <style>
-	/* Two columns, about 55/45: the title, tagline and actions as one group, centred on the
-	   row, and the graph filling the row's height down to the rule under the hero. The row is
-	   as tall as the taller of the two; the graph's is set by its width. */
+	/* Two even columns: the title, tagline and actions as one group, centred on the row, and
+	   the figure beside them, about as tall. The row is as tall as the taller of the two; the
+	   figure's height is set by its width. */
 	.gen-hero {
 		display: grid;
-		grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		align-items: stretch;
 		column-gap: clamp(1.5rem, 3.5vw, 3rem);
 		padding-block: clamp(0.75rem, 2vw, 1.5rem) 0.5rem;
