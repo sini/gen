@@ -109,10 +109,17 @@ gen-aspects.includes (aspect 'monitoring', include position 0): reference 'sshd'
 
 ### Includes and delivery
 
-Use a name in `includes` to refer to a declared aspect. If you pass the aspect by value,
-Gen uses its key to find the declaration. A copy edited with `//` still carries the
-original key. Gen refuses the edited copy by name. To change the feature, declare
-a new aspect with its own key.
+Include an aspect by name. If you pass the aspect by value, Gen uses its key to find the
+declaration, so a copy made with `//` keeps the original's key and Gen includes the original
+aspect, not the copy. To change a feature, declare a new aspect with its own key. It can include
+the original and override what differs with the module system's priorities, such as `mkForce`:
+
+```nix
+aspects.ssh-alt.includes = [ "ssh" ];
+aspects.ssh-alt.nixos.services.openssh.port = mkForce 2222;
+```
+
+A host that selects `ssh-alt` gets everything `ssh` sets, with port 2222. `ssh` itself is unchanged.
 
 `project` follows the include edges for you. It gives each node the content of the
 aspects it selects and those they include. The example asks for the dependencies
