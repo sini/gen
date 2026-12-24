@@ -247,7 +247,7 @@ language of the base category".
 
 ## How Gen uses this
 
-`gen-bind` supplies module functions with the arguments they name in their formal parameters (`gen-bind/lib/wrap.nix`, `lib/signature.nix`). `wrap` reads the formals with `builtins.functionArgs` (or `__functionArgs` on a functor) and partially applies the matching bindings, so a module asks for `host` and receives it without anyone threading it through. See [Automatic Argument Injection](/understand/argument-injection/) for the walkthrough. That is ambient context resolved by name, the problem this paper types. No Gen library cites the paper in its source. The points below are where it bears on that design.
+`gen-bind` supplies module functions with the arguments they name in their formal parameters (`gen-bind/lib/wrap.nix`, `lib/signature.nix`). `wrap` reads the formals with `builtins.functionArgs` (or `__functionArgs` on a functor) and partially applies the matching bindings, so a module asks for `host` and receives it without anyone threading it through. See [Automatic Argument Injection](/understand/argument-injection/) for the walkthrough. Unlike Lewis et al., who infer implicit requirements from `?x` uses inside an expression, `gen-bind` reads binding names from a module's declared formals. The points below are where the paper bears on that design.
 
 ### Points that bear on Gen
 
