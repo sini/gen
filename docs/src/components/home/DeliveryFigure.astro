@@ -1,0 +1,163 @@
+---
+// Step 01's result: one service's port carried into each target's output.
+// Every label is copied from the step's snippet or its `nix eval` output.
+type Card = { title: string; wide: string[]; tall: string[]; value: string[]; tallValue: string[] };
+const cards: Card[] = [
+	{
+		title: 'nixos',
+		wide: ['services.nginx.virtualHosts.api.listen'],
+		tall: ['services.nginx.virtualHosts', '.api.listen'],
+		value: ['"port": 8080'],
+		tallValue: ['"port": 8080'],
+	},
+	{
+		title: 'terranix',
+		wide: ['resource.aws_security_group_rule.api'],
+		tall: ['resource', '.aws_security_group_rule.api'],
+		value: ['"from_port": 8080, "to_port": 8080'],
+		tallValue: ['"from_port": 8080,', '"to_port": 8080'],
+	},
+	{
+		title: 'kubernetes',
+		wide: ['services.api.spec.ports'],
+		tall: ['services.api.spec.ports'],
+		value: ['"port": 8080'],
+		tallValue: ['"port": 8080'],
+	},
+];
+
+const step = 21;
+const lineSets = (c: Card, tall: boolean) => [
+	...(tall ? c.tall : c.wide).map((t) => ({ t, kind: 'path' })),
+	...(tall ? c.tallValue : c.value).map((t) => ({ t, kind: 'value' })),
+];
+const heightOf = (n: number) => 26 + n * step + 10;
+
+// Wide: the source on the left, the targets stacked on the right.
+const wideCards = cards.map((c, i) => ({ c, x: 250, y: 8 + i * 96, w: 400, lines: lineSets(c, false) }));
+// Tall: the source on top, the targets stacked under it off a rail.
+let ty = 96;
+const tallCards = cards.map((c) => {
+	const lines = lineSets(c, true);
+	const card = { c, x: 36, y: ty, w: 276, lines };
+	ty += heightOf(lines.length) + 12;
+	return card;
+});
+const tallH = ty;
+
+const split = (t: string) => t.split(/(8080)/).filter(Boolean);
+const label =
+	'services.api declares port = 8080. Gen delivers it to three targets: to nixos as services.nginx.virtualHosts.api.listen with "port": 8080, to terranix as resource.aws_security_group_rule.api with "from_port": 8080 and "to_port": 8080, and to kubernetes as services.api.spec.ports with "port": 8080.';
+---
+
+<figure class="not-content qfig deliv" role="img" aria-label={label}>
+	<svg class="wide" viewBox="0 0 660 296" aria-hidden="true">
+		<defs>
+			<marker id="dv-tip-w" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" class="tip" /></marker>
+		</defs>
+		{wideCards.map(({ y }) => <path class="edge" d={`M 178 148 C 214 148, 214 ${y + 41}, 248 ${y + 41}`} marker-end="url(#dv-tip-w)" />)}
+		<g class="src">
+			<rect x="8" y="108" width="170" height="80" rx="10" />
+			<text x="93" y="140" text-anchor="middle" class="name">services.api</text>
+			<text x="93" y="166" text-anchor="middle" class="val">port = <tspan class="hot">8080</tspan></text>
+		</g>
+		{
+			wideCards.map(({ c, x, y, w, lines }) => (
+				<g class="card">
+					<rect x={x} y={y} width={w} height="82" rx="10" />
+					<text x={x + 16} y={y + 26} class="title">{c.title}</text>
+					{lines.map((l, i) => (
+						<text x={x + 16} y={y + 26 + (i + 1) * step} class={l.kind}>
+							{split(l.t).map((s) => (s === '8080' ? <tspan class="hot">{s}</tspan> : s))}
+						</text>
+					))}
+				</g>
+			))
+		}
+	</svg>
+	<svg class="tall" viewBox={`0 0 320 ${tallH}`} aria-hidden="true">
+		<defs>
+			<marker id="dv-tip-t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" class="tip" /></marker>
+		</defs>
+		<path class="edge" d={`M 70 40 H 18 V ${tallCards[2].y + 21}`} />
+		{tallCards.map(({ y }) => <path class="edge" d={`M 18 ${y + 21} H 34`} marker-end="url(#dv-tip-t)" />)}
+		<g class="src">
+			<rect x="70" y="8" width="180" height="64" rx="10" />
+			<text x="160" y="34" text-anchor="middle" class="name">services.api</text>
+			<text x="160" y="57" text-anchor="middle" class="val">port = <tspan class="hot">8080</tspan></text>
+		</g>
+		{
+			tallCards.map(({ c, x, y, w, lines }) => (
+				<g class="card">
+					<rect x={x} y={y} width={w} height={heightOf(lines.length)} rx="10" />
+					<text x={x + 14} y={y + 26} class="title">{c.title}</text>
+					{lines.map((l, i) => (
+						<text x={x + 14} y={y + 26 + (i + 1) * step} class={l.kind}>
+							{split(l.t).map((s) => (s === '8080' ? <tspan class="hot">{s}</tspan> : s))}
+						</text>
+					))}
+				</g>
+			))
+		}
+	</svg>
+</figure>
+
+<style>
+	.deliv svg {
+		display: block;
+		width: 100%;
+		max-width: 44rem;
+		height: auto;
+		margin-inline: auto;
+	}
+	.deliv .tall {
+		display: none;
+		max-width: 22rem;
+		margin-inline: auto;
+	}
+	@media (max-width: 44rem) {
+		.deliv .wide {
+			display: none;
+		}
+		.deliv .tall {
+			display: block;
+		}
+	}
+	.edge {
+		fill: none;
+		stroke: var(--sl-color-text-accent);
+		stroke-width: 1.75;
+	}
+	.tip {
+		fill: var(--sl-color-text-accent);
+	}
+	rect {
+		fill: var(--sl-color-black);
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.25;
+	}
+	.src rect {
+		fill: var(--sl-color-accent-low);
+		stroke: var(--sl-color-text-accent);
+		stroke-width: 1.75;
+	}
+	text {
+		font-family: var(--__sl-font-mono);
+		font-size: 13.5px;
+		fill: var(--sl-color-gray-2);
+	}
+	.name,
+	.title {
+		font-size: 14px;
+		font-weight: 700;
+		fill: var(--sl-color-white);
+	}
+	.val,
+	.value {
+		fill: var(--sl-color-white);
+	}
+	.hot {
+		font-weight: 700;
+		fill: var(--sl-color-text-accent);
+	}
+</style>
