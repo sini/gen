@@ -9,44 +9,51 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 ---
 
 <div class="gen-hero not-content">
-	<h1 id="_top" data-page-title set:html={title} />
-	{tagline && <p class="lede" set:html={tagline} />}
-	<div class="gen-actions">
-		{
-			actions.map(({ link: href, text, variant }, i) => (
-				<a
-					class:list={[
-						'gen-btn',
-						i === 0 && variant !== 'minimal' && variant !== 'secondary' ? 'primary' : 'quiet',
-					]}
-					{href}
-				>
-					{text}
-					<Arrow />
-				</a>
-			))
-		}
+	<div class="copy">
+		<h1 id="_top" data-page-title set:html={title} />
+		{tagline && <p class="lede" set:html={tagline} />}
+		<div class="gen-actions">
+			{
+				actions.map(({ link: href, text, variant }, i) => (
+					<a
+						class:list={[
+							'gen-btn',
+							i === 0 && variant !== 'minimal' && variant !== 'secondary' ? 'primary' : 'quiet',
+						]}
+						{href}
+					>
+						{text}
+						<Arrow />
+					</a>
+				))
+			}
+		</div>
 	</div>
 	<HeroGraph hero />
 </div>
 
 <style>
-	/* The graph sits beside the title and tagline together and is centred on
-	   them, so a short title doesn't leave a gap the height of the graph. */
+	/* Two columns, about 55/45: the title, tagline and actions as one group, centred on the
+	   row, and the graph filling the row's height down to the rule under the hero. The row is
+	   as tall as the taller of the two; the graph's is set by its width. */
 	.gen-hero {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		column-gap: clamp(1rem, 4vw, 3rem);
-		row-gap: 1.375rem;
-		padding-block: clamp(2rem, 5vw, 4.5rem) clamp(1.5rem, 3vw, 2.5rem);
+		grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+		align-items: stretch;
+		column-gap: clamp(1.5rem, 3.5vw, 3rem);
+		padding-block: clamp(0.75rem, 2vw, 1.5rem) 0.5rem;
+	}
+	.copy {
+		align-self: center;
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+		min-width: 0;
 	}
 	h1 {
-		grid-column: 1;
-		align-self: center;
 		margin: 0;
-		min-width: 0;
 		max-width: 20ch;
-		font-size: clamp(2rem, 5.2vw, 3.5rem);
+		font-size: clamp(2rem, 4.6vw, 3.5rem);
 		line-height: 1.04;
 		letter-spacing: -0.035em;
 		font-weight: 800;
@@ -58,7 +65,6 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		color: var(--gen-accent);
 	}
 	.lede {
-		grid-column: 1;
 		margin: 0;
 		max-width: 60ch;
 		font-size: clamp(1rem, 1.7vw, 1.125rem);
@@ -66,30 +72,23 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		color: var(--gen-muted);
 	}
 	.gen-actions {
-		grid-column: 1 / -1;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.625rem;
 		align-items: center;
 	}
-	.gen-hero :global(.hero-graph) {
-		grid-column: 2;
-		grid-row: 1 / span 2;
-		align-self: center;
-		width: clamp(240px, 30vw, 400px);
-		margin: 0;
-	}
-	/* Narrow screens: the graph is too wide to sit beside the title, so it
-	   takes its own row under the actions. */
+	/* Narrow screens: one column, the graph under the actions, as wide as reads well. */
 	@media (max-width: 50rem) {
 		.gen-hero {
 			grid-template-columns: minmax(0, 1fr);
+			row-gap: 1.5rem;
+		}
+		.copy {
+			gap: 1.25rem;
 		}
 		.gen-hero :global(.hero-graph) {
-			grid-column: 1;
-			grid-row: auto;
 			justify-self: center;
-			width: min(100%, 24rem);
+			width: min(100%, 26rem);
 		}
 	}
 	.gen-btn {
