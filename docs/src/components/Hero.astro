@@ -77,8 +77,9 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		gap: 0.625rem;
 		align-items: center;
 	}
-	/* Narrow screens: one column, the graph under the actions, as wide as reads well. */
-	@media (max-width: 50rem) {
+	/* Narrow screens and tablets: one column, the graph under the actions, up to the width at
+	   which it lays out with the result beside it, as it does beside the copy. */
+	@media (max-width: 53.75rem) {
 		.gen-hero {
 			grid-template-columns: minmax(0, 1fr);
 			row-gap: 1.5rem;
@@ -88,7 +89,7 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		}
 		.gen-hero :global(.hero-graph) {
 			justify-self: center;
-			width: min(100%, 26rem);
+			width: min(100%, 32.25rem);
 		}
 	}
 	.gen-btn {
