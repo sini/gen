@@ -10,12 +10,16 @@
 # extra. The catalogue's own count sentences ("all N Gen libraries", "Browse the N libraries")
 # must equal the roster size.
 #
-# Every table line that opens with `|` and is not the header or delimiter must parse as a row, so a
-# malformed row is named in `unparsed` rather than dropping out of the comparison as an absence.
+# Tables are read as GFM renders them (`ci/doc-text.nix` `tables`): a header, a delimiter row, then
+# every line up to the first blank one, leading pipe optional and up to three spaces of indent; a line
+# in a code block or a multi-line comment is never a row. Every body line must parse as a row, and a
+# `|` line outside every table is reported with them, so a malformed row is named in `unparsed`
+# rather than dropping out of the comparison as an absence.
 #
 # ARMING, as in `ci/readme-strata.nix`: the `arming-*` keys run the verdict over seeded documents
-# (a member renamed, a row dropped, gen-vars added, a malformed row, a wrong count) and a seeded
-# roster, every evaluation; each must refuse, and every text seed must change the text.
+# (a member renamed, a row dropped or listed twice, gen-vars added with and without its leading pipe
+# or indented, a malformed row, a row moved into a code block or a comment, a wrong count) and a
+# seeded roster, every evaluation; each must refuse, and every text seed must change the text.
 {
   gen,
   lib,
@@ -42,8 +46,10 @@ let
   excluded = [ "gen-vars" ];
 
   # POSIX ERE: a literal bracket is a one-member bracket expression (`[[]`, `[]]`); `\\]` is refused.
-  readmeRowRe = "\\| [[](gen-[a-z]+)[]]\\(https://github\\.com/sini/([A-Za-z0-9_.-]+)\\) *\\|.*";
-  catalogueRowRe = "\\| (gen-[a-z]+) \\|.*";
+  # A row reaches these normalised by `doc-text.tables` (indent stripped, leading `| ` restored);
+  # cell padding is free, as it renders the same.
+  readmeRowRe = "\\| *[[](gen-[a-z]+)[]]\\(https://github\\.com/sini/([A-Za-z0-9_.-]+)\\) *\\|.*";
+  catalogueRowRe = "\\| *(gen-[a-z]+) *\\|.*";
 
   readingOf =
     {
@@ -53,7 +59,8 @@ let
     }:
     let
       sec = text.section startRe "## .*" doc;
-      lines = text.tableRows sec.body;
+      t = text.tables sec.body;
+      lines = t.rows;
       parsed = map (l: {
         line = l;
         m = builtins.match rowRe l;
@@ -64,8 +71,10 @@ let
     {
       inherit (sec) found;
       inherit lines;
+      inherit (t) tableCount raw;
       names = sort names;
-      unparsed = map (p: p.line) (lib.filter (p: p.m == null) parsed);
+      # a table line that is not a row, and a `|` line outside every table, are both named
+      unparsed = map (p: p.line) (lib.filter (p: p.m == null) parsed) ++ t.strays;
       # README rows link a repository; the link must name the row's own library.
       linkMismatch = map (p: p.line) (
         lib.filter (p: builtins.length p.m > 1 && builtins.elemAt p.m 0 != builtins.elemAt p.m 1) rows
@@ -131,7 +140,16 @@ let
   edit =
     from: to: s:
     builtins.replaceStrings [ from ] [ to ] s;
-  firstLine = r: if r.lines == [ ] then "" else builtins.head r.lines;
+  # seeds edit the document, so they anchor on rows as written, never on their normalised form
+  firstLine = r: if r.raw == [ ] then "" else builtins.head r.raw;
+  lastLine = r: if r.raw == [ ] then "" else lib.last r.raw;
+  # The first row taken out of its table and re-set after the last row inside `open`…`close`
+  # (a code block, a comment): it still reads in the source, and no longer renders as a row.
+  moveOut =
+    r: open: close: doc:
+    edit "${lastLine r}\n" "${lastLine r}\n\n${open}\n${firstLine r}\n${close}\n" (
+      edit "${firstLine r}\n" "" doc
+    );
   firstName = if rm.names == [ ] then "" else builtins.head rm.names;
   # `doc'` must differ from `doc`, and key `key` of the verdict over the seeded pair must be false.
   seedReadme =
@@ -185,6 +203,29 @@ let
     catalogue-add-gen-vars = seedCatalogue "excluded-absent" (
       edit "${firstLine cat}\n" "${firstLine cat}\n| gen-vars | seeded | seeded | None |\n" catalogue
     );
+    catalogue-malformed-row = seedCatalogue "catalogue-rows-parse" (
+      edit "${firstLine cat}\n" "${firstLine cat}\n| gen-vars seeded |\n" catalogue
+    );
+    # GFM table extent: a row without its leading pipe, and one indented, still render as rows
+    catalogue-pipeless-row = seedCatalogue "excluded-absent" (
+      edit "${lastLine cat}\n" "${lastLine cat}\ngen-vars | seeded | seeded | None\n" catalogue
+    );
+    catalogue-indented-row = seedCatalogue "excluded-absent" (
+      edit "${lastLine cat}\n" "${lastLine cat}\n  | gen-vars | seeded | seeded | None |\n" catalogue
+    );
+    # a row in a code block or a comment no longer renders as one
+    catalogue-row-in-code-block = seedCatalogue "catalogue-rows-agree" (
+      moveOut cat "```text" "```" catalogue
+    );
+    catalogue-row-in-mdx-comment = seedCatalogue "catalogue-rows-agree" (
+      moveOut cat "{/*" "*/}" catalogue
+    );
+    readme-row-in-code-block = seedReadme "readme-rows-agree" (moveOut rm "```text" "```" readme);
+    catalogue-browse-figure = seedCatalogue "catalogue-figures-agree" (
+      edit "Browse the ${toString (builtins.length live.repos)} libraries" "Browse the ${
+        toString (builtins.length live.repos + 1)
+      } libraries" catalogue
+    );
     catalogue-figure = seedCatalogue "catalogue-figures-agree" (
       edit "all ${toString (builtins.length live.repos)} Gen libraries" "all ${
         toString (builtins.length live.repos + 1)
@@ -194,14 +235,10 @@ let
   # The documents unchanged, the roster moved under them: a new member with no row reds both tables.
   declSeeds = {
     member-joins-roster =
-      verdict.readme-rows-agree
-      && verdict.catalogue-rows-agree
-      && (
-        let
-          v = verdictOf (s1Of (live.strata // { seeded = "substrate"; })) rm cat fig;
-        in
-        !v.readme-rows-agree && !v.catalogue-rows-agree
-      );
+      let
+        v = verdictOf (s1Of (live.strata // { seeded = "substrate"; })) rm cat fig;
+      in
+      !v.readme-rows-agree && !v.catalogue-rows-agree;
   };
 
   oracle = {
@@ -219,6 +256,7 @@ let
       inherit excluded;
       readme = {
         rowCount = builtins.length rm.names;
+        inherit (rm) tableCount;
         missing = lib.filter (n: !(builtins.elem n rm.names)) live.repos;
         extra = lib.filter (n: !(builtins.elem n live.repos)) rm.names;
         duplicates = duplicatesOf rm.names;
@@ -227,6 +265,7 @@ let
       };
       catalogue = {
         rowCount = builtins.length cat.names;
+        inherit (cat) tableCount;
         missing = lib.filter (n: !(builtins.elem n cat.names)) live.repos;
         extra = lib.filter (n: !(builtins.elem n live.repos)) cat.names;
         duplicates = duplicatesOf cat.names;
