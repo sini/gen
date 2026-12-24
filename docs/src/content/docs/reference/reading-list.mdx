@@ -118,8 +118,8 @@ deduction.
 Mokhov's construction gives graphs an algebra — overlay and connect, with laws —
 so that every expression denotes a graph and there is no partial constructor to
 misuse. In the paper, every expression built from the four operations is a valid
-graph (`gen-scope`'s constructors follow this; `gen-graph` reads your data through
-accessor functions, so your data must be well formed).
+graph. `gen-scope`'s constructors follow this; `gen-graph` reads your data directly
+through accessor functions.
 
 Alongside it sit the two classical results any graph substrate needs: Kahn's
 topological sort, and Tarjan's depth-first search with the strongly-connected
