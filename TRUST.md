@@ -54,7 +54,7 @@ carries both halves — the core's command, and the aspect layer's still-empty c
 
 Underneath sit the per-library nix-unit suites — the [gen-merge](https://github.com/sini/gen-merge)
 byte-mode engine's 206 tests (at `9f20fb1`) and, before its dissolution (ADR-0031 F3), the
-[gen-flake](https://github.com/sini/gen-flake) terminal's 98 (at `f6295f4`) — that suite is now
+gen-flake terminal's 98 (at `f6295f4`) — that suite is now
 orphaned as reference alongside the rest of that repo — measured by running the suites rather than
 quoted; the revision is the anchor, so a reader checks out that exact rev and reproduces the count. VALIDATION §2 carries the whole
 table with a revision per library. Alongside them sit the config-thunk deferral regression (den's
@@ -156,7 +156,7 @@ touching the committed files.
 ## Observability
 
 The surface nixpkgs `evalModules` cannot offer. Historically
-[gen-flake](https://github.com/sini/gen-flake) v1 exposed provenance (which module set each option, at
+gen-flake v1 exposed provenance (which module set each option, at
 what priority), a diff between two composes, and a memoization decision trace — powered by
 [gen-merge](https://github.com/sini/gen-merge)'s always-on provenance channel and its warm re-eval, with
 [gen-class](https://github.com/sini/gen-class) carrying the class-share mechanism den-hoag consumes.
