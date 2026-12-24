@@ -10,7 +10,7 @@ C. L. Forgy, "Rete: A fast algorithm for the many pattern/many object pattern ma
 
 [doi:10.1016/0004-3702(82)90020-0](https://doi.org/10.1016/0004-3702(82)90020-0)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -45,7 +45,7 @@ The analytical complexity results (Table 1) establish sharp bounds. Space: the n
 
 - **Sharp complexity bounds.** The algorithm's worst-case time per firing is O(W^(C-1)) in working memory size and O(P) in production memory size, but the best case is O(1) and O(log2 P) respectively. The tree indexing gives logarithmic best-case production memory cost. All bounds are proven sharp, meaning pathological systems achieve them.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-dispatch
 
@@ -78,7 +78,7 @@ gen-memo uses Rete's token vocabulary for changes. `applyDelta` records an input
 
 ### Rules over a configuration graph
 
-In a framework built on gen, entity context (host kind, user presence, platform) is the working memory, rules are the productions, and their actions change the configuration graph. A rule written as `({ host, ... }: [ ... ])` is a Forgy production: the argument pattern `{ host, ... }` is the LHS and the returned action list is the RHS. `fromFunction` turns it into a gen-dispatch rule. Rules that create entities widen the context, which lets further rules match, which is Forgy's recognize-act cycle with working memory growing between cycles.
+In a framework built on Gen, entity context (host kind, user presence, platform) is the working memory, rules are the productions, and their actions change the configuration graph. A rule written as `({ host, ... }: [ ... ])` is a Forgy production: the argument pattern `{ host, ... }` is the LHS and the returned action list is the RHS. `fromFunction` turns it into a gen-dispatch rule. Rules that create entities widen the context, which lets further rules match, which is Forgy's recognize-act cycle with working memory growing between cycles.
 
 ## Appendix: Follow-up Work
 

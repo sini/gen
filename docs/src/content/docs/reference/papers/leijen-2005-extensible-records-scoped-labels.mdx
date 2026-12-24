@@ -1,6 +1,6 @@
 ---
 title: "Leijen (2005) -- Extensible Records with Scoped Labels"
-description: "A summary of Extensible records with scoped labels and how gen uses it."
+description: "A summary of Extensible records with scoped labels and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -8,7 +8,7 @@ import { Aside } from '@astrojs/starlight/components';
 <Aside type="note" title="The paper">
 D. Leijen, "Extensible records with scoped labels.," 2005.
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 Leijen, Daan. "Extensible Records with Scoped Labels." Draft, Revision 76, July 23, 2005. Institute of Information and Computing Sciences, Utrecht University. https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/scopedlabels.pdf
@@ -42,7 +42,7 @@ Section 8 surveys four implementation strategies with increasing efficiency: ass
 - **Variants with scoped tags (S5)** -- the embedding operation `<l | v>` on variants parallels record extension. Duplicate variant tags require nesting-level tracking at runtime: injection creates level-0 variants, embedding increments the level for duplicates, and decomposition only matches level-0 tags.
 - **Worker-wrapper compilation for O(1) selection (S8)** -- for polymorphic records with open row tails, splitting functions into a wrapper (that performs label lookup at the call site where types are known) and a worker (that uses integer indices) achieves constant-time access. This is a variant of GHC's worker-wrapper transformation.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-algebra
 

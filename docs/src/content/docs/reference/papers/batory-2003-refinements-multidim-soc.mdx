@@ -10,7 +10,7 @@ D. Batory, J. Liu, and J. N. Sarvela, "Refinements and multi-dimensional separat
 
 [doi:10.1145/940071.940079](https://doi.org/10.1145/940071.940079)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -53,7 +53,7 @@ The macro examples — the Bali matrix (2D, 4x4, programs of ~14K LOC, Section 3
 
 - **Subjectivity** — An object does not have a single interface; the interface given to it is specific to the task at hand (Harrison and Ossher 1993). In Origami, refinement F means different things to different tools, and each tool has its own interpretation of F.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-aspects
 
@@ -76,25 +76,25 @@ gen-algebra's record primitives supply the algebra that folding needs.
 - **`record.combine`** is left-biased combination (⊕), the composition operator of Batory's Section 2.
 - **`record.compose`** is mixin composition (Bracha 1990), `M1 ⋆ M2 = fun(i) M1(M2(i) ⊕ i) ⊕ M2(i)`, the associative operator dimensional equations need.
 
-### Dimensions in a gen configuration
+### Dimensions in a Gen configuration
 
-A gen configuration has at least three orthogonal dimensions: classes (the output target), entities such as hosts and users (the structural identity) and aspects (the functional concern). A single setting, such as the hostname of one host, sits at the intersection of all three. The same aspect can contribute `nixos` content at a host and `homeManager` content at a user. Plain NixOS configuration privileges the class dimension, since users write NixOS modules directly. gen places classes as one dimension among several, reached through the same aspect mechanism, which is Tarr's point that no dimension should be privileged.
+A Gen configuration has at least three orthogonal dimensions: classes (the output target), entities such as hosts and users (the structural identity) and aspects (the functional concern). A single setting, such as the hostname of one host, sits at the intersection of all three. The same aspect can contribute `nixos` content at a host and `homeManager` content at a user. Plain NixOS configuration privileges the class dimension, since users write NixOS modules directly. Gen places classes as one dimension among several, reached through the same aspect mechanism, which is Tarr's point that no dimension should be privileged.
 
-Batory 2003 defers design rules, the constraints on legal compositions (Section 2, reference [5]), to separate work. In gen, rules are the place such constraints live: gen-program turns a framework's rule declarations into a logic program and solves it.
+Batory 2003 defers design rules, the constraints on legal compositions (Section 2, reference [5]), to separate work. In Gen, rules are the place such constraints live: gen-program turns a framework's rule declarations into a logic program and solves it.
 
 ## Appendix: Follow-up Work
 
 ### Unexploited Ideas
 
-**Explicit dimensional equations (Section 3.1.2).** The paper writes one equation per dimension, each naming a folding strategy. gen has no user-facing counterpart. Users declare entities and aspects, and the framework folds the concern space implicitly. An explicit per-dimension equation would let users choose folding order and strategy, for example folding the entity dimension first for fleet-scale builds or the class dimension first for debugging one host. The paper's observation that independent refinements fold to the same result in any order could be checked as an invariant.
+**Explicit dimensional equations (Section 3.1.2).** The paper writes one equation per dimension, each naming a folding strategy. Gen has no user-facing counterpart. Users declare entities and aspects, and the framework folds the concern space implicitly. An explicit per-dimension equation would let users choose folding order and strategy, for example folding the entity dimension first for fleet-scale builds or the class dimension first for debugging one host. The paper's observation that independent refinements fold to the same result in any order could be checked as an invariant.
 
-**Subjectivity as per-consumer interpretation (Section 5).** The paper inherits Harrison and Ossher's (1993) observation that an object's interface depends on the task. A gen aspect has one definition regardless of who consumes it. Subjectivity would let a `networking` aspect present firewall rules to a host, network namespace configuration to a microVM and nothing to a container. Parametric aspects (`{ host, ... }: { ... }`) and aspect guards cover part of this, and a guard decides inclusion without reshaping the interface.
+**Subjectivity as per-consumer interpretation (Section 5).** The paper inherits Harrison and Ossher's (1993) observation that an object's interface depends on the task. A Gen aspect has one definition regardless of who consumes it. Subjectivity would let a `networking` aspect present firewall rules to a host, network namespace configuration to a microVM and nothing to a container. Parametric aspects (`{ host, ... }: { ... }`) and aspect guards cover part of this, and a guard decides inclusion without reshaping the interface.
 
 **Origami matrix views (Section 3.1.1, Tables 1-4; Section 3.2, Table 5).** The paper's matrix notation, with labelled rows and columns, refinement names in the entries and folded versions showing composed expressions, communicates a product line compactly. A matrix view of a configuration, with entity kinds on one axis, classes on another and aspect contributions in the cells, would carry that notation over.
 
 **Tool suite synthesis from file type models (Sections 4.1-4.3).** The Principle of Uniformity and the file type, method and tool model (Section 4.2) describe synthesising families of tools from shared designs. The same model, where file types are classes, tools are methods and refinements extend both, could generate CI tooling, documentation generators and diagram tools from one design.
 
-**Higher-dimensional matrices (Section 3.3).** The paper describes a 3D (8x6x8) Jak matrix with Frontal and Horizontal sub-matrices for feature-feature interactions. A gen configuration has three implicit dimensions (entity, class, aspect), and interactions between aspects, such as a `desktop` aspect that behaves differently when `wayland` is also included, are handled case by case through guards and includes. Encoding interactions as a separate matrix dimension, folded in lock-step with the primary ones, is a more principled approach.
+**Higher-dimensional matrices (Section 3.3).** The paper describes a 3D (8x6x8) Jak matrix with Frontal and Horizontal sub-matrices for feature-feature interactions. A Gen configuration has three implicit dimensions (entity, class, aspect), and interactions between aspects, such as a `desktop` aspect that behaves differently when `wayland` is also included, are handled case by case through guards and includes. Encoding interactions as a separate matrix dimension, folded in lock-step with the primary ones, is a more principled approach.
 
 ### Potential New Libraries or Features
 
@@ -108,7 +108,7 @@ Batory 2003 defers design rules, the constraints on legal compositions (Section 
 
 ### Research Directions
 
-**Verifying dimensional independence.** The O(kn) versus O(k^n) result depends on refinements along different dimensions being independent. A gen configuration assumes this without checking it, and aspects whose guards depend on entity context break it. Analysis of gen-select selectors or gen-dispatch rule conditions could flag aspects whose contributions are sensitive to composition order.
+**Verifying dimensional independence.** The O(kn) versus O(k^n) result depends on refinements along different dimensions being independent. A Gen configuration assumes this without checking it, and aspects whose guards depend on entity context break it. Analysis of gen-select selectors or gen-dispatch rule conditions could flag aspects whose contributions are sensitive to composition order.
 
 **Category-theoretic folding.** The paper characterises folding algebraically without a category-theoretic treatment. Formalising origami folding as a functor from the product of the dimension categories to the output category would connect MDSOC to the pushout-based rewriting of Ehrig 2006, which informs gen-dispatch's negative application conditions. Aspect composition, graph rewriting and scope-graph resolution (Néron path-finding) might then be instances of one categorical construction.
 

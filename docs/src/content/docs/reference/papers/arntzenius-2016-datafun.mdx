@@ -10,7 +10,7 @@ M. Arntzenius and N. R. Krishnaswami, "Datafun: a functional Datalog," *ICFP'16:
 
 [doi:10.1145/2951913.2951948](https://doi.org/10.1145/2951913.2951948) · [read the paper](https://www.repository.cam.ac.uk/bitstreams/9adb9a24-14d3-4156-9e2a-ea26626e167b/download)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,9 +51,9 @@ The operational semantics introduces `iter` forms that model fixed-point computa
 
 - **Iteration-based operational semantics.** Fixed points are computed by literal iteration from bottom, with convergence detected by equality testing. The `iter` forms make the computation state explicit.
 
-## How gen uses this
+## How Gen uses this
 
-Datafun's contribution is tracking monotonicity with types (abstract; contributions list). Nix has no type system to carry that, so gen takes Datafun's semantic results: iteration from bottom over a finite-height semilattice converges (Lemma 4), and relational algebra plus fixed points is a query language (S3). Stratification appears in the paper as Datalog's route to the same effect, which Datafun positions as the alternative to type tracking (S2; S3.5; S7). gen's stratification is Datalog's, and the [Apt, Blair and Walker](/reference/papers/apt-1988-towards-theory-declarative-knowledge/) page covers it.
+Datafun's contribution is tracking monotonicity with types (abstract; contributions list). Nix has no type system to carry that, so Gen takes Datafun's semantic results: iteration from bottom over a finite-height semilattice converges (Lemma 4), and relational algebra plus fixed points is a query language (S3). Stratification appears in the paper as Datalog's route to the same effect, which Datafun positions as the alternative to type tracking (S2; S3.5; S7). Gen's stratification is Datalog's, and the [Apt, Blair and Walker](/reference/papers/apt-1988-towards-theory-declarative-knowledge/) page covers it.
 
 ### gen-graph
 
@@ -79,7 +79,7 @@ A gen-dispatch rule can declare its stratum (`group`) and the kinds it produces 
 
 ### Unexploited Ideas
 
-**Monotone function types (S2, S4).** Datafun's distinction between `A -> B` and `A +-> B` has no analogue in gen. gen-schema's refinement types could approximate it with a refinement that checks a function preserves an ordering on sampled inputs.
+**Monotone function types (S2, S4).** Datafun's distinction between `A -> B` and `A +-> B` has no analogue in Gen. gen-schema's refinement types could approximate it with a refinement that checks a function preserves an ordering on sampled inputs.
 
 **Higher-order relations as first-class values (S3.3-3.5).** Datafun abstracts over relations: generic transitive closure, parameterised parsers. gen-graph's `fixpoint` works on edge maps. A combinator that takes relation transformers as arguments, paralleling Datafun's `trans : {finA x finA} +-> {finA x finA}`, would let users define closure operations without writing the iteration loop.
 
@@ -91,7 +91,7 @@ A gen-dispatch rule can declare its stratum (`group`) and the kinds it produces 
 
 **A semilattice algebra.** `mkSemilattice { bottom; join; eq; }` with checks that `join` is commutative, associative and idempotent would replace ad hoc join and equality pairs across gen-graph, gen-scope and gen-memo with one algebraic structure.
 
-**Bounded fixed points are rejected.** Datafun's `fix x <= e_top is e` clamps a result that exceeds `e_top` to `e_top` with no error (S3.4.1: the value "may not have the value you expect"). The clamp is part of the denotational semantics (Fig. 10) and the operational semantics (Fig. 11), so no conforming implementation can make it loud. A clamped result has the same type as a correct one. gen does not build it. gen-graph's `maxIter` bounds rounds instead and fails with an error when reached. Datafun's unbounded `fix` has no clamp and terminates because its carrier is a structurally finite semilattice (Lemma 2, Lemma 4).
+**Bounded fixed points are rejected.** Datafun's `fix x <= e_top is e` clamps a result that exceeds `e_top` to `e_top` with no error (S3.4.1: the value "may not have the value you expect"). The clamp is part of the denotational semantics (Fig. 10) and the operational semantics (Fig. 11), so no conforming implementation can make it loud. A clamped result has the same type as a correct one. Gen does not build it. gen-graph's `maxIter` bounds rounds instead and fails with an error when reached. Datafun's unbounded `fix` has no clamp and terminates because its carrier is a structurally finite semilattice (Lemma 2, Lemma 4).
 
 ### Research Directions
 
@@ -99,4 +99,4 @@ A gen-dispatch rule can declare its stratum (`group`) and the kinds it produces 
 
 **Linear Datafun for retraction (S9).** Removing a fact is a non-monotone operation. A linear model where certain effects consume facts could bring removal inside the convergence framework.
 
-**Static termination checks.** Datafun guarantees termination statically, and gen enforces it dynamically with iteration caps and ascent guards. Static analysis of a rule dependency graph could prove termination before evaluation. gen-graph's cycle detection applied to that graph is a starting point.
+**Static termination checks.** Datafun guarantees termination statically, and Gen enforces it dynamically with iteration caps and ascent guards. Static analysis of a rule dependency graph could prove termination before evaluation. gen-graph's cycle detection applied to that graph is a starting point.

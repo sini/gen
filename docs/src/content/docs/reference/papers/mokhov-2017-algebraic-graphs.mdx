@@ -1,6 +1,6 @@
 ---
 title: "Mokhov (2017) -- Algebraic Graphs with Class"
-description: "A summary of Algebraic graphs with class (functional pearl) and how gen uses it."
+description: "A summary of Algebraic graphs with class (functional pearl) and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. Mokhov, "Algebraic graphs with class (functional pearl)," *ICFP '17: ACM SIGP
 
 [doi:10.1145/3122955.3122956](https://doi.org/10.1145/3122955.3122956)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -44,7 +44,7 @@ The paper identifies four open limitations: no algebraic characterization of edg
 - **Derived constructors (S2.2, S5.1):** `edge`, `vertices`, `clique`, `path`, `circuit`, `star`, `tree`, `forest` -- all defined purely from the four primitives.
 - **Deep embedding (S4.2):** The `Graph a` data type provides linear-size representation for dense graphs (clique [1..n] is O(n) vs O(n^2) for Relation).
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -93,7 +93,7 @@ gen-select's combinators compose the way graph expressions do:
 
 - **Deep embedding for compact representation (S4.2).** The paper notes that `clique [1..n] :: Graph Int` has O(n) memory as a deep embedding vs O(n^2) as a Relation. Gen-scope materializes all edges eagerly via `mkRoots`. For dense scope graphs (many-to-many imports), a deep embedding could defer materialization and reduce memory proportional to the expression size rather than the edge count. This matters for fleet-scale configurations with thousands of cross-cutting aspects.
 
-- **Hypergraph k-decomposition (S4.7).** The 3-decomposition axiom and its generalization to arbitrary rank are unexploited. In gen, ternary (or higher) relationships -- such as "host X, user Y, aspect Z" triples -- are modeled as binary edge chains. A hypergraph representation could express multi-entity relationships as atomic units, with the k-decomposition axiom controlling how they collapse to binary edges when needed.
+- **Hypergraph k-decomposition (S4.7).** The 3-decomposition axiom and its generalization to arbitrary rank are unexploited. In Gen, ternary (or higher) relationships -- such as "host X, user Y, aspect Z" triples -- are modeled as binary edge chains. A hypergraph representation could express multi-entity relationships as atomic units, with the k-decomposition axiom controlling how they collapse to binary edges when needed.
 
 - **Modular decomposition for expression minimization (S7).** The paper identifies modular decomposition as a canonical form that minimizes algebraic expression size. Gen-scope's graph expressions grow linearly with the number of declarations. For large fleets, minimizing expressions before evaluation could reduce the constant factor on graph construction and equality comparison.
 
@@ -107,6 +107,6 @@ gen-select's combinators compose the way graph expressions do:
 
 - **Algebraic characterization of scope graph well-formedness.** Neron (2015) defines well-formedness as a path property (P*.I*). It may be possible to express well-formedness constraints algebraically: a scope graph is well-formed iff its algebraic expression can be decomposed into a specific normal form involving parent-edge and import-edge sub-expressions. This would enable compile-time well-formedness checking via algebraic rewriting.
 
-- **Typed algebraic graphs for heterogeneous scope graphs.** The paper identifies homogeneity as a limitation (S7) -- all vertices are interchangeable. gen's scope graphs are heterogeneous (hosts, users, aspects are different types). A typed extension of the algebra, where `connect` is only valid between compatible types, would statically prevent malformed scope graph constructions (e.g., connecting a user directly to an aspect without an intervening host). This connects to van Antwerpen (2018) "scopes as types" but via the algebraic route rather than the constraint-based route.
+- **Typed algebraic graphs for heterogeneous scope graphs.** The paper identifies homogeneity as a limitation (S7) -- all vertices are interchangeable. Gen's scope graphs are heterogeneous (hosts, users, aspects are different types). A typed extension of the algebra, where `connect` is only valid between compatible types, would statically prevent malformed scope graph constructions (e.g., connecting a user directly to an aspect without an intervening host). This connects to van Antwerpen (2018) "scopes as types" but via the algebraic route rather than the constraint-based route.
 
 - **Incremental algebraic graph updates.** When a user adds a host to a configuration, the scope graph changes by one `overlay` with a new star graph. The algebraic structure makes the delta explicit: the new graph = old graph + delta. Exploiting this for incremental re-evaluation (only recompute attributes affected by the delta) would significantly reduce rebuild times for large configurations. This connects to Mokhov et al. (2018) "Build Systems a la Carte" demand-driven evaluation with change propagation.

@@ -8,7 +8,7 @@ web servers may connect to which databases. The rule is short: a web server may 
 in the same environment, unless that database is down. Writing out every allowed pair by hand would repeat that sentence for every
 pair of hosts, and the list would go stale the moment a host changes.
 
-In gen you state the sentence once as a **rule** and let gen work out the pairs.
+In Gen you state the sentence once as a **rule** and let Gen work out the pairs.
 
 ```nix
 let
@@ -87,7 +87,7 @@ other one is not:
 { head = "primary:db-prod-west"; neg = [ "primary:db-prod-east" ]; relata = [ "db-prod-west" ]; }
 ```
 
-Neither fact can be settled, so gen gives both a third verdict, **undefined**. They are listed in
+Neither fact can be settled, so Gen gives both a third verdict, **undefined**. They are listed in
 the model's `undefinedAtoms`, and their `flag` reads `"U"`. Asking for a plain yes or no with
 `included` fails with an error that says the fact is undefined. A contradiction in your rules
 always shows up in `undefinedAtoms`, and any plain read of it stops evaluation.
@@ -98,7 +98,7 @@ A set of rules with negative conditions is a **logic program**. When no fact dep
 negation, the program can be solved in layers, called strata: settle everything a negation reads
 first, then everything that uses it. Apt, Blair and Walker showed that such stratified programs
 have one natural answer. For programs where negation does form a cycle, as in the primary
-example, the **well-founded model** gives every fact true, false or undefined. gen's solver
+example, the **well-founded model** gives every fact true, false or undefined. Gen's solver
 computes that model with Van Gelder's alternating fixpoint. See our readings of
 [Apt, Blair & Walker (1988)](/reference/papers/apt-1988-towards-theory-declarative-knowledge/)
 and [Van Gelder (1993)](/reference/papers/van-gelder-1993-alternating-fixpoint/).

@@ -7,7 +7,7 @@ A web server needs nginx, and every server needs ssh so operators can log in. Ra
 that into each host, you define each concern once as a feature and let hosts pick the features
 they need. The `webserver` feature includes `ssh`, so a host that picks `webserver` gets both.
 
-In gen a feature is an **aspect**: a named bundle of configuration, with its content grouped by the
+In Gen a feature is an **aspect**: a named bundle of configuration, with its content grouped by the
 **class** it targets, such as `nixos`.
 
 ```nix
@@ -48,12 +48,12 @@ in
 
 ## How it works
 
-`cnf` tells gen what each key of an aspect means. Here `nixos` is a class, so everything under
+`cnf` tells Gen what each key of an aspect means. Here `nixos` is a class, so everything under
 `aspects.<name>.nixos` is NixOS configuration. A framework can declare more classes, such as one
 for user environments or one for cloud resources, and other key categories, such as channels.
 
-`includes` is a relation between aspects, so gen turns it into edges. `graphFacts` extracts those
-edges as data, and every gen graph query works on them. The include closure of `webserver` is one
+`includes` is a relation between aspects, so Gen turns it into edges. `graphFacts` extracts those
+edges as data, and every Gen graph query works on them. The include closure of `webserver` is one
 `reachableFrom` call. Once `webserver` pulls in `ssh`, `web-1` gets the ssh daemon without anyone
 writing it into that host's configuration.
 

@@ -1,6 +1,6 @@
 ---
 title: "Neron et al. (2015) — A Theory of Name Resolution"
-description: "A summary of A Theory of Name Resolution and how gen uses it."
+description: "A summary of A Theory of Name Resolution and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ P. Néron, A. Tolmach, E. Visser, and G. Wachsmuth, "A Theory of Name Resolution
 
 [doi:10.1007/978-3-662-46669-8_9](https://doi.org/10.1007/978-3-662-46669-8_9) · [read the paper](https://link.springer.com/content/pdf/10.1007/978-3-662-46669-8_9.pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -47,7 +47,7 @@ Coverage is demonstrated across let bindings (sequential, recursive, parallel �
 
 - **Anomalous resolution** (Section 2.4): Even with seen-imports, mutually recursive imports can cause a single derivation to resolve the same import two different ways. The authors acknowledge this as a limitation, noting no real language exhibits such patterns.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -111,13 +111,13 @@ gen-schema's `_edges` option exposes an entity's edges with P/I vocabulary. It d
 
 - **Alpha-equivalence and renaming (Section 6).** Neron defines language-independent alpha-equivalence via position equivalence classes and valid renaming via capture-avoidance. gen-scope does not implement these. Position equivalence classes could power safe-rename tooling for aspects: renaming an aspect and having every `includes` reference update consistently.
 
-- **Anomalous resolution analysis (Section 2.4, Fig. 12).** The paper identifies that mutually recursive imports can cause a single derivation to resolve the same import two ways. No gen library detects this condition. Mutual `includes` between aspects could trigger anomalous resolution.
+- **Anomalous resolution analysis (Section 2.4, Fig. 12).** The paper identifies that mutually recursive imports can cause a single derivation to resolve the same import two ways. No Gen library detects this condition. Mutual `includes` between aspects could trigger anomalous resolution.
 
 - **Alternative reachability policies (Section 2.5).** The paper shows how non-transitive imports (WF in P*.I(\_,\_)?), mixed transitive/non-transitive imports, and Coq-style exports can be expressed by modifying WF alone. gen-scope's `wf` is that parameter, a regular expression over the edge labels, so each variant that differs from Neron's in WF alone is a `wellFormed` value. Only `neron` ships as a preset.
 
-- **Include semantics (Section 2.5, Fig. 13).** The paper describes how dropping D \< I from the specificity ordering models textual inclusion (Standard ML's `include`), where imported declarations have equal precedence with locals. In gen-scope that is a stated `order` ranking `imports` with `$`, e.g. `labelOrder { alphabet = [ "parent" "imports" ]; layers = [ [ "imports" ] [ "parent" ] ]; endOfPath = 0; }`, under which a local and an imported declaration are incomparable and `single` refuses the pair as an ambiguity. The order ranks labels, not edges, so a policy where some imports shadow and others include needs a second import label, and no gen library declares one.
+- **Include semantics (Section 2.5, Fig. 13).** The paper describes how dropping D \< I from the specificity ordering models textual inclusion (Standard ML's `include`), where imported declarations have equal precedence with locals. In gen-scope that is a stated `order` ranking `imports` with `$`, e.g. `labelOrder { alphabet = [ "parent" "imports" ]; layers = [ [ "imports" ] [ "parent" ] ]; endOfPath = 0; }`, under which a local and an imported declaration are incomparable and `single` refuses the pair as an ambiguity. The order ranks labels, not edges, so a policy where some imports shadow and others include needs a second import label, and no Gen library declares one.
 
-- **Scope graph construction specification language (Section 4, future work).** The paper describes scope graph construction via imperative syntax-directed traversal (Fig. 17) but notes that a declarative binding specification language (like NaBL) for constructing scope graphs from arbitrary ASTs is future work. gen constructs scope graphs programmatically; a declarative specification of how entity declarations map to scope graph structure would make the construction auditable and verifiable.
+- **Scope graph construction specification language (Section 4, future work).** The paper describes scope graph construction via imperative syntax-directed traversal (Fig. 17) but notes that a declarative binding specification language (like NaBL) for constructing scope graphs from arbitrary ASTs is future work. Gen constructs scope graphs programmatically; a declarative specification of how entity declarations map to scope graph structure would make the construction auditable and verifiable.
 
 - **Variable capture characterization (Section 6.2).** The paper defines valid renaming but defers precise characterization of variable capture in the general setting to future work, noting that capture depends on the seen-import context. This is relevant to any rule action that replaces edge targets, which could cause capture.
 

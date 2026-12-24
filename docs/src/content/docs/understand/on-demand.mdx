@@ -8,7 +8,7 @@ qualified domain name, such as `db-prod-east.us-east.example.com`. The datacente
 from the environment the host belongs to: production uses `example.com` and development uses
 `dev.example.com`. Nobody should have to copy the domain onto each host.
 
-In gen you write one equation per value, and each node computes it from its own data and its
+In Gen you write one equation per value, and each node computes it from its own data and its
 neighbours'.
 
 ```nix
@@ -94,13 +94,13 @@ An **attribute grammar** attaches values to the nodes of a tree and defines each
 equation over the node and its neighbours. Knuth introduced them to give programming languages a
 meaning, with inherited attributes flowing down the tree and synthesized attributes flowing up.
 Hedin's reference attribute grammars let an attribute point at another node, and showed that
-computing each attribute on demand, with caching, works for any grammar without cycles. gen's
+computing each attribute on demand, with caching, works for any grammar without cycles. Gen's
 evaluator follows that design. See our readings of
 [Knuth (1990)](/reference/papers/knuth-1990-genesis-attribute-grammars/) and
 [Hedin (2000)](/reference/papers/hedin-2000-reference-ag/).
 
 Two more results shape the evaluator. Vogt's **higher-order attribute grammars** let an attribute
-compute new nodes, which is how gen grows child nodes from computed values
+compute new nodes, which is how Gen grows child nodes from computed values
 ([Vogt et al. 1989](/reference/papers/vogt-1989-higher-order-ag/)). The tree itself is built with
 the algebraic graph operations `overlay` and `star`, from
 [Mokhov (2017)](/reference/papers/mokhov-2017-algebraic-graphs/).

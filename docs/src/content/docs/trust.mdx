@@ -1,22 +1,22 @@
 ---
 title: Trust
-description: What gen guarantees, and the checks that hold each guarantee.
+description: What Gen guarantees, and the checks that hold each guarantee.
 source:
   - TRUST.md
   - VALIDATION.md
 ---
 
-Every gen library's test suite runs on each push under upstream Nix, Determinate Nix and Lix, each
-pinned to its latest release. This page lists the other guarantees gen makes and the check behind
+Every Gen library's test suite runs on each push under upstream Nix, Determinate Nix and Lix, each
+pinned to its latest release. This page lists the other guarantees Gen makes and the check behind
 each one, so you can decide whether to build on it.
 
-## What gen guarantees
+## What Gen guarantees
 
 | Guarantee | Checked by |
 |---|---|
 | Every library works under upstream Nix, Determinate Nix and Lix | Each library's CI runs its checks under all three on every push and pull request |
 | No library imports `nixpkgs.lib` | A source scan in every library's test suite |
-| gen's module system agrees with nixpkgs' `lib.evalModules` on the grammar they share | A differential test suite in gen-merge |
+| Gen's module system agrees with nixpkgs' `lib.evalModules` on the grammar they share | A differential test suite in gen-merge |
 | Every merged value records which file set it, and at what priority | gen-merge's test suite |
 | On the tested edits, an incremental rebuild gives the same output as a full one | Byte-identity checks in gen-memo's suite and in the benchmark harness |
 | A faster change cannot ship with a wrong result | Every benchmark checks byte-identical output before it compares cost |
@@ -30,7 +30,7 @@ other two, so a red run shows every evaluator that failed.
 
 ## No nixpkgs.lib
 
-gen's libraries use no part of nixpkgs. gen-merge is a module system of its own, with its own
+Gen's libraries use no part of nixpkgs. gen-merge is a module system of its own, with its own
 `mkOption`, `mkMerge` and types. Each library's suite has a purity test that reads the library's
 source with comments removed, and fails if it finds a nixpkgs call such as `lib.evalModules` or
 `lib.mkOption`. gen-types also tests that the scan catches a planted violation.
@@ -43,7 +43,7 @@ system builder.
 gen-merge's `ci/tests/differential.nix` evaluates the same modules with gen-merge and with nixpkgs'
 `lib.evalModules`, and fails when the two disagree on the grammar they share: options,
 priorities, `mkIf`, `mkMerge`, freeform types and submodules. The hub's `rehost-den-parity` check runs a real host
-registry through gen's stack and through the nixpkgs stack it replaced, and requires byte-identical
+registry through Gen's stack and through the nixpkgs stack it replaced, and requires byte-identical
 output for every instance and field. The one field outside that comparison is `id_hash`, whose
 encoding differs between the two stacks. gen-schema's own suite checks it.
 

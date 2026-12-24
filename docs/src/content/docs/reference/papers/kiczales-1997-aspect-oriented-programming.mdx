@@ -10,7 +10,7 @@ G. Kiczales et al., "Aspect-oriented programming," *ECOOP'97, LNCS 1241*, pp. 22
 
 [doi:10.1007/BFb0053381](https://doi.org/10.1007/BFb0053381)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -40,45 +40,45 @@ Kiczales et al. explicitly connect AOP to computational reflection and metaobjec
 - **Tangling bloat metric** -- `(tangled_size - component_size) / aspect_program_size`. Values > 1 indicate AOP benefit.
 - **Weaving** -- The process of integrating component and aspect programs into a unified executable. Can be compile-time (CT) or runtime (RT).
 
-## How gen uses this
+## How Gen uses this
 
 ### Conceptual Influence
 
-gen's terminology cites Kiczales 1997 for cross-cutting concerns and aspect weaving, as a conceptual ancestor. gen keeps AOP's core observation, that configuration concerns cut across entity structure, and realises it through attribute grammar evaluation instead of program weaving.
+Gen's terminology cites Kiczales 1997 for cross-cutting concerns and aspect weaving, as a conceptual ancestor. Gen keeps AOP's core observation, that configuration concerns cut across entity structure, and realises it through attribute grammar evaluation instead of program weaving.
 
-- **Pointcuts and rule conditions.** An AOP pointcut selects the join points where advice applies. In gen, a gen-dispatch rule's condition, often a gen-select selector or a function's argument pattern (`{ host, ... }:`), selects the scope-graph positions where a rule fires. Both are declarative predicates controlling where cross-cutting logic applies. Pointcuts match program execution points, and gen's conditions match scope-graph positions.
+- **Pointcuts and rule conditions.** An AOP pointcut selects the join points where advice applies. In Gen, a gen-dispatch rule's condition, often a gen-select selector or a function's argument pattern (`{ host, ... }:`), selects the scope-graph positions where a rule fires. Both are declarative predicates controlling where cross-cutting logic applies. Pointcuts match program execution points, and Gen's conditions match scope-graph positions.
 
-- **Advice and class content.** AOP advice is the code run at matched join points. In gen, aspect content under a class key (`nixos`, `darwin`, `homeManager`) is delivered to that output system. gen-aspects classifies each aspect key with `keyCategory` and routes class content to its class, as a weaver routes advice to matched join points.
+- **Advice and class content.** AOP advice is the code run at matched join points. In Gen, aspect content under a class key (`nixos`, `darwin`, `homeManager`) is delivered to that output system. gen-aspects classifies each aspect key with `keyCategory` and routes class content to its class, as a weaver routes advice to matched join points.
 
-- **Join points and scope-graph positions.** AOP join points are implicit elements of the component program, such as data-flow edges and method invocations. In gen the analogous positions are scope-graph nodes: entities such as hosts and users, and aspects at specific scope identities. Resolution follows parent and import edges instead of intercepting execution.
+- **Join points and scope-graph positions.** AOP join points are implicit elements of the component program, such as data-flow edges and method invocations. In Gen the analogous positions are scope-graph nodes: entities such as hosts and users, and aspects at specific scope identities. Resolution follows parent and import edges instead of intercepting execution.
 
-- **Weaving and attribute grammar evaluation.** The weaver merges component and aspect programs into tangled output. gen has no weaving phase. Class content, channel data and structural edges are attributes computed lazily by gen-scope as the graph is traversed.
+- **Weaving and attribute grammar evaluation.** The weaver merges component and aspect programs into tangled output. Gen has no weaving phase. Class content, channel data and structural edges are attributes computed lazily by gen-scope as the graph is traversed.
 
-- **Separate languages and key categories.** AOP separates the component language from the aspect language. gen separates concerns within one language, Nix, by the category of a key: class keys leave for external evaluation, channel keys carry data between scopes, and keys with no declared category become nested aspects.
+- **Separate languages and key categories.** AOP separates the component language from the aspect language. Gen separates concerns within one language, Nix, by the category of a key: class keys leave for external evaluation, channel keys carry data between scopes, and keys with no declared category become nested aspects.
 
-### Where gen differs
+### Where Gen differs
 
-1. **No weaving pass.** AOP needs a weaver that generates tangled output from separate inputs. gen generates no code. Content flows through the scope graph as demand-driven attributes, so adding or changing an aspect needs no re-weaving, and gen-memo can decide reuse incrementally.
+1. **No weaving pass.** AOP needs a weaver that generates tangled output from separate inputs. Gen generates no code. Content flows through the scope graph as demand-driven attributes, so adding or changing an aspect needs no re-weaving, and gen-memo can decide reuse incrementally.
 
-2. **Declarative aspects.** AOP aspect programs are imperative procedures over join point representations, such as the loop-fusion program that edits data-flow graph nodes. gen aspects are declarative attrsets whose keys the framework classifies and routes, written in ordinary Nix syntax.
+2. **Declarative aspects.** AOP aspect programs are imperative procedures over join point representations, such as the loop-fusion program that edits data-flow graph nodes. Gen aspects are declarative attrsets whose keys the framework classifies and routes, written in ordinary Nix syntax.
 
-3. **Scope graphs in place of execution join points.** AOP join points depend on the component language's execution semantics. gen's positions belong to a scope graph, an algebraic structure (Néron 2015; Mokhov 2017) independent of any execution model. That makes cross-cutting resolution open to formal analysis (well-formedness, shadowing, specificity).
+3. **Scope graphs in place of execution join points.** AOP join points depend on the component language's execution semantics. Gen's positions belong to a scope graph, an algebraic structure (Néron 2015; Mokhov 2017) independent of any execution model. That makes cross-cutting resolution open to formal analysis (well-formedness, shadowing, specificity).
 
 4. **Attribute evaluation in place of batch weaving.** AOP weaving is a batch transformation from component and aspect to tangled output. Attribute evaluation is demand-driven and compositional: attributes are memoised per node, references resolve through import edges and collection attributes aggregate across subtrees. Adding an aspect adds a node or an edge.
 
-5. **Identity in place of pointcut precision.** AOP relies on precise pointcut expressions to avoid applying advice twice. gen gives each aspect a structural identity (`aspectId` in gen-aspects, following Palmer's intensional identity), so an aspect reached along several paths is included once. Identity is a property of the aspect, independent of any matching expression.
+5. **Identity in place of pointcut precision.** AOP relies on precise pointcut expressions to avoid applying advice twice. Gen gives each aspect a structural identity (`aspectId` in gen-aspects, following Palmer's intensional identity), so an aspect reached along several paths is included once. Identity is a property of the aspect, independent of any matching expression.
 
-6. **Channels in place of shared-state aspects.** AOP's loop-fusion and memoisation aspects coordinate by editing shared data structures. In gen, several scopes contribute to a named channel, and gen-scope's folds combine the contributions with a declared combining operation, traversing the graph instead of editing it.
+6. **Channels in place of shared-state aspects.** AOP's loop-fusion and memoisation aspects coordinate by editing shared data structures. In Gen, several scopes contribute to a named channel, and gen-scope's folds combine the contributions with a declared combining operation, traversing the graph instead of editing it.
 
 ## Appendix: Follow-up Work
 
 ### Unexploited Ideas
 
-- **The tangling bloat metric as a diagnostic.** Kiczales' ratio `(tangled - component) / aspect` could measure how well a gen configuration separates concerns: compare the size of the equivalent hand-written NixOS modules with the total aspect code, to test whether aspects reduce cross-cutting complexity or only move it.
+- **The tangling bloat metric as a diagnostic.** Kiczales' ratio `(tangled - component) / aspect` could measure how well a Gen configuration separates concerns: compare the size of the equivalent hand-written NixOS modules with the total aspect code, to test whether aspects reduce cross-cutting complexity or only move it.
 
-- **Several aspect languages.** The paper uses a separate aspect program for each concern (loop fusion, memoisation, memory allocation). gen uses one aspect syntax for all concerns. Dedicated sub-languages for particular patterns, such as channel routing or constraints, could make specialised concerns easier to express.
+- **Several aspect languages.** The paper uses a separate aspect program for each concern (loop fusion, memoisation, memory allocation). Gen uses one aspect syntax for all concerns. Dedicated sub-languages for particular patterns, such as channel routing or constraints, could make specialised concerns easier to express.
 
-- **Aspect language design.** The paper's principle that a component language must "not pre-empt what aspects need to control" appears in gen as class content kept as an inspectable `deferredModule` (Lorenzen 2025). The converse, that an aspect language should make its composition rules explicit, could guide the syntax for rules and channels.
+- **Aspect language design.** The paper's principle that a component language must "not pre-empt what aspects need to control" appears in Gen as class content kept as an inspectable `deferredModule` (Lorenzen 2025). The converse, that an aspect language should make its composition rules explicit, could guide the syntax for rules and channels.
 
 ### Research Directions
 

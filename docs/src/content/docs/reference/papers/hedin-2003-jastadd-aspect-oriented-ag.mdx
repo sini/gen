@@ -10,7 +10,7 @@ G. Hedin and E. Magnusson, "JastAdd—an aspect-oriented compiler construction s
 
 [doi:10.1016/s0167-6423(02)00109-0](https://doi.org/10.1016/s0167-6423(02)00109-0) · [read the paper](https://www.sciencedirect.com/science/article/pii/S0167642302001090/pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,7 +51,7 @@ The paper also discusses interface injection (S3.4), where Jadd modules add inte
 
 - **Composition of visitors with aspects (S3.5):** JastAdd supports both techniques simultaneously. Visitors remain useful for regular traversals; aspects handle everything else. The two interoperate: visitor methods access aspect-defined fields and attributes.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -73,15 +73,15 @@ gen-dispatch's README credits JastAdd with its design of open action types under
 
 - **Rules as modular units.** Jadd modules are written independently and the weaver resolves their interactions. gen-dispatch rules are written independently and `dispatch` resolves their interactions through overrides, priority and the `exclusive` mode. With `fromFunction`, a Nix function's argument pattern is the rule's condition, as a Jrag equation's class context determines where it applies.
 
-### JastAdd's ideas in a gen configuration
+### JastAdd's ideas in a Gen configuration
 
-- **Demand-driven evaluation.** JastAdd built its cache flag, cycle flag and demand triggering in Java. A gen scope graph gets them from Nix: attributes compute only when accessed and import edges resolve only when queried.
+- **Demand-driven evaluation.** JastAdd built its cache flag, cycle flag and demand triggering in Java. A Gen scope graph gets them from Nix: attributes compute only when accessed and import edges resolve only when queried.
 
 - **The scope graph as symbol table (S3.3).** JastAdd uses the AST as its symbol table, with reference attributes (`myDecl`) linking uses to declarations. A scope graph plays the same role: nodes carry declarations in `decls`, import edges link scopes, and `resolve` under the `neron` preset (Néron 2015, D \< I \< P) finds declarations along them.
 
-- **A declarative core with imperative consumers (S4.2).** JastAdd recommends a declarative core consumed by imperative modules. In gen, gen-scope is the declarative substrate of attributes and equations, and rules evaluated by gen-program and gen-dispatch read those attributes and produce actions that add structure to the graph.
+- **A declarative core with imperative consumers (S4.2).** JastAdd recommends a declarative core consumed by imperative modules. In Gen, gen-scope is the declarative substrate of attributes and equations, and rules evaluated by gen-program and gen-dispatch read those attributes and produce actions that add structure to the graph.
 
-- **Interface injection and classes (S3.4).** JastAdd lets aspects add a shared interface to unrelated AST classes. A gen aspect can contribute content to several classes (`nixos`, `darwin`, `homeManager`), and each class is an output interface that different systems implement. gen-aspects' `keyCategory` decides which part of an aspect goes where.
+- **Interface injection and classes (S3.4).** JastAdd lets aspects add a shared interface to unrelated AST classes. A Gen aspect can contribute content to several classes (`nixos`, `darwin`, `homeManager`), and each class is an output interface that different systems implement. gen-aspects' `keyCategory` decides which part of an aspect goes where.
 
 ## Appendix: Follow-up Work
 

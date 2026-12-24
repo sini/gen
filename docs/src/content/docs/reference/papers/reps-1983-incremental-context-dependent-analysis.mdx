@@ -1,6 +1,6 @@
 ---
 title: "Reps, Teitelbaum & Demers (1983) -- Incremental Context-Dependent Analysis for Language-Based Editors"
-description: "A summary of Incremental Context-Dependent Analysis for Language-Based Editors and how gen uses it."
+description: "A summary of Incremental Context-Dependent Analysis for Language-Based Editors and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ T. Reps, T. Teitelbaum, and A. Demers, "Incremental Context-Dependent Analysis f
 
 [doi:10.1145/2166.357218](https://doi.org/10.1145/2166.357218) · [read the paper](https://dl.acm.org/doi/pdf/10.1145/2166.357218)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -67,11 +67,11 @@ Section 6 adds practical machinery. **Identity-function (copy-rule) optimization
 
 - **Declarative AG vs. imperative semantic actions (S7, p472-474).** AG re-establishes consistency automatically with **no explicit undo/retraction**; semantic-action editors gain nonlocal-dependency shortcuts (skip large regions) but must hand-code order-independent retractions and cannot be made optimal by these methods in the presence of nonlocal deps (S7, p474).
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-memo
 
-gen-memo is gen's incremental rebuilder, the *rebuilder* of Mokhov 2018. Given a changed input over a dependency graph, it decides which keys to recompute and reuses the rest, and its output is meant to be byte-identical to a cold evaluation. RTD is the optimality result for that decision in the static-tree, single-edit setting: it *defines* the minimal recompute set (`AFFECTED`), proves `O(|AFFECTED|)` is the lower bound, and gives an algorithm meeting it. Mokhov gives the taxonomy of rebuilders and Acar 2002 gives change propagation with a soundness proof. RTD gives the minimality theorem: the recompute set can be exactly the attributes whose values change, enumerated in topological order, at cost proportional to that set. The correspondence:
+gen-memo is Gen's incremental rebuilder, the *rebuilder* of Mokhov 2018. Given a changed input over a dependency graph, it decides which keys to recompute and reuses the rest, and its output is meant to be byte-identical to a cold evaluation. RTD is the optimality result for that decision in the static-tree, single-edit setting: it *defines* the minimal recompute set (`AFFECTED`), proves `O(|AFFECTED|)` is the lower bound, and gives an algorithm meeting it. Mokhov gives the taxonomy of rebuilders and Acar 2002 gives change propagation with a soundness proof. RTD gives the minimality theorem: the recompute set can be exactly the attributes whose values change, enumerated in topological order, at cost proportional to that set. The correspondence:
 
 - **`D(T)` = gen-memo's dependency record.** `build` evaluates every key into a flat store (an id-keyed map of plain values) and records a verifying trace, each key's dependencies and a content hash. RTD's attribute instance `b` is a key in that store. RTD's edge `(b', c')` ("`b'` determines `c'`") is a recorded dependency from source key to consumer key (S2, p452). The dependency graph comes from a gen-graph accessor passed in by the caller.
 
@@ -93,7 +93,7 @@ gen-memo is gen's incremental rebuilder, the *rebuilder* of Mokhov 2018. Given a
 
 ### gen-scope
 
-RTD presents both evaluation disciplines gen uses. The push discipline is the topological `PROPAGATE` (S5), which gen-memo implements. The pull discipline is **demand attributes** (S6.2, p469-470): "start from the vertices with no successors, reverse the edges, do depth-first endorder", which is Nix lazy thunk forcing and gen-scope's `self.get`. RTD's observation that the characteristic graphs are themselves graph-valued demand attributes linked to the cursor (S6.2, p469) prefigures gen-scope storing derived dependency data with the node.
+RTD presents both evaluation disciplines Gen uses. The push discipline is the topological `PROPAGATE` (S5), which gen-memo implements. The pull discipline is **demand attributes** (S6.2, p469-470): "start from the vertices with no successors, reverse the edges, do depth-first endorder", which is Nix lazy thunk forcing and gen-scope's `self.get`. RTD's observation that the characteristic graphs are themselves graph-valued demand attributes linked to the cursor (S6.2, p469) prefigures gen-scope storing derived dependency data with the node.
 
 ### gen-graph
 
@@ -101,7 +101,7 @@ RTD's `D(T)` is a typed DAG, and gen-graph provides the reachability that `affec
 
 ### Summary
 
-| RTD concept | gen realization |
+| RTD concept | Gen realization |
 |---|---|
 | `AFFECTED` set (S4.3, p457) | `affectedSet`: the cone filtered to keys whose hash moved |
 | Reverse-dependency cone | `dirtySet`, the over-approximation `affectedSet` is filtered from |
@@ -129,11 +129,11 @@ Minimality is a theorem about a set: `AFFECTED` is the set of keys whose value a
 
 - **Does `O(|AFFECTED|)` optimality survive a *dynamic* dependency graph?** RTD's theorem is for a **static AG over a fixed tree with a single subtree replacement** whose inconsistency is confined to one node (S3, p454; S4.1, p455). gen-memo also handles structural changes (`retract`, `applyEdgeDelta`) that alter the graph's shape, and dependencies can be discovered on demand. RTD's confinement-to-`r` and its characteristic graphs both assume the dependency structure is known and stable around the edit. What is the minimal-recompute analogue of `AFFECTED` when an edit changes *which edges exist*, and is it still computable in time proportional to the changed set?
 
-- **Topological order vs. cyclic / fixpoint attributes.** RTD assumes a **noncircular** AG, `D(T)` acyclic for every tree (S2, p453), which makes topological enumeration well-defined and guarantees an in-degree-zero start vertex (S5.1, p459). gen has cyclic computations: gen-scope circular attributes and gen-memo's `runScc`. Topological order is undefined on a cycle, and the `O(|AFFECTED|)` bound and the "never assign a non-final value" invariant both break. The optimal-incremental theory for *circular* attribute grammars is a separate, harder problem outside RTD's scope.
+- **Topological order vs. cyclic / fixpoint attributes.** RTD assumes a **noncircular** AG, `D(T)` acyclic for every tree (S2, p453), which makes topological enumeration well-defined and guarantees an in-degree-zero start vertex (S5.1, p459). Gen has cyclic computations: gen-scope circular attributes and gen-memo's `runScc`. Topological order is undefined on a cycle, and the `O(|AFFECTED|)` bound and the "never assign a non-final value" invariant both break. The optimal-incremental theory for *circular* attribute grammars is a separate, harder problem outside RTD's scope.
 
 - **Batch deltas vs. single-edit minimality.** RTD's optimal algorithm is per-edit (`REPLACE` updates after *each* subtree replacement, S3, p455). Its region generalization (S5.5) handles a *single* arbitrary restructuring, not a *sequence* of independent deltas demanded together. For many changes coalesced into one rebuild, the minimal recompute set is the union of per-change `AFFECTED`s *minus* keys that change and change back, which RTD does not characterize. (RTD defers updating "only after the whole sequence of structural modifications has been completed," S5.5, p467, but does not give the optimal batch algorithm.)
 
 - **Retraction without explicit undo (S7, p472-474).** RTD's advantage over the semantic-action approach is that deletion needs no hand-coded retraction: consistency is re-established automatically because attribute flow is purely along tree edges (S7, p473-474). The price is that values "flow only along edges of the derivation tree", so an AG evaluator must visit unchanged nodes on the path that a nonlocal-dependency structure could skip (S7, p474). gen-memo's flat store is closer to the semantic-action data structures (nonlocal edges) than to RTD's tree, so it handles retraction explicitly: `retract` deletes a key and splices it out of its dependents, the counterpart of Acar's obsolete-edge splice-out. RTD shows that nonlocal dependency shortcuts and automatic retraction are in tension.
 
-- **Demand-driven laziness vs. eager optimality (S6.2, p469-470).** RTD's optimal `PROPAGATE` is an *eager* push that keeps the whole tree consistent. Its demand attributes are a separate, opt-in lazy mechanism for unobservable values, and RTD does not prove `O(|AFFECTED|)` for them. gen's native setting is lazy (Nix). Whether the minimality theorem holds when recomputation is demand-ordered rather than pushed in topological order, i.e. whether recomputing only the demanded path achieves `O(|AFFECTED ∩ demanded|)` without the characteristic-graph cutoff edges, is open.
+- **Demand-driven laziness vs. eager optimality (S6.2, p469-470).** RTD's optimal `PROPAGATE` is an *eager* push that keeps the whole tree consistent. Its demand attributes are a separate, opt-in lazy mechanism for unobservable values, and RTD does not prove `O(|AFFECTED|)` for them. Gen's native setting is lazy (Nix). Whether the minimality theorem holds when recomputation is demand-ordered rather than pushed in topological order, i.e. whether recomputing only the demanded path achieves `O(|AFFECTED ∩ demanded|)` without the characteristic-graph cutoff edges, is open.
 

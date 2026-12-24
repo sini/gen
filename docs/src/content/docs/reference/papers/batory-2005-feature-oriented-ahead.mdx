@@ -10,7 +10,7 @@ D. Batory, "Feature-oriented programming and the AHEAD tool suite," vol. 26, pp.
 
 [doi:10.5555/998675.999478](https://doi.org/10.5555/998675.999478)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -47,20 +47,20 @@ Type systems for features (Section 7.4) are identified as an open problem: how t
 
 - **Metamodels.** Models whose instances are themselves models. Metamodel composition uses the same operator as model composition, enabling recursive model synthesis.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-aspects
 
-gen-aspects takes the core GenVoca idea that features are the primary unit of composition. A gen aspect is a feature in Batory's sense: an incremental modification that composes with others through module merge semantics.
+gen-aspects takes the core GenVoca idea that features are the primary unit of composition. A Gen aspect is a feature in Batory's sense: an incremental modification that composes with others through module merge semantics.
 
 - **Aspects as GenVoca features.** `aspectType` realises feature = incremental modification. An aspect such as `networking`, composed with a base configuration, adds networking. The `includes` key (`includes = [ aspects.fonts ]`) is feature composition, `networking . fonts` in GenVoca notation.
 - **Key classification as a polymorphic operator.** `keyCategory` interprets each key of an aspect by its declared category (`structural`, `class`, `channel` or `facet`). The same aspect body is composed differently depending on a key's category, as AHEAD's `.` has different semantics for different artifact types.
 - **Containment hierarchies.** A key with no declared category becomes a nested aspect, which mirrors AHEAD's recursive module containment. `desktop.wayland.sway` is a three-level hierarchy composed by the Law of Composition.
-- **Classes as multiple representations.** AHEAD holds that a program has several representations (code, makefiles, grammars). One gen aspect produces `nixos`, `darwin` and `homeManager` content, and adding a feature updates every relevant representation.
+- **Classes as multiple representations.** AHEAD holds that a program has several representations (code, makefiles, grammars). One Gen aspect produces `nixos`, `darwin` and `homeManager` content, and adding a feature updates every relevant representation.
 
 ### gen-dispatch
 
-gen's terminology credits AHEAD's feature composition with inspiring gen-dispatch's rule combinators. The named operations are gen-dispatch's own design.
+Gen's terminology credits AHEAD's feature composition with inspiring gen-dispatch's rule combinators. The named operations are gen-dispatch's own design.
 
 - **`restrict extraCondition rule`** narrows when a rule fires, as GenVoca's design rules constrain legal compositions.
 - **`override { original; replacement; }`** replaces one rule with another. Batory observes that a feature can have several implementations (`k1`, `k2`) and one can replace another, and `override` is the rule-level analogue.
@@ -72,15 +72,15 @@ Group ordering constraints (`entryAfter`, `entryBefore`, `entryBetween`, `entryA
 
 ### A configuration as a design expression
 
-AHEAD's thesis is that "a program is a value; the design of a program is the expression that produces its value" (Section 1.2). In gen a host's design is its part of the scope graph: the entity node, the aspects reached from it and their class content. Evaluating the graph reduces that expression. When several aspects provide the same declaration, scope-graph resolution decides which contribution wins, as expression evaluation does in GenVoca. A single aspect update changes NixOS, darwin and home-manager content together, which is AHEAD's "when a feature is added, any or all of the program's representations may be updated" (Section 2.2).
+AHEAD's thesis is that "a program is a value; the design of a program is the expression that produces its value" (Section 1.2). In Gen a host's design is its part of the scope graph: the entity node, the aspects reached from it and their class content. Evaluating the graph reduces that expression. When several aspects provide the same declaration, scope-graph resolution decides which contribution wins, as expression evaluation does in GenVoca. A single aspect update changes NixOS, darwin and home-manager content together, which is AHEAD's "when a feature is added, any or all of the program's representations may be updated" (Section 2.2).
 
 ## Appendix: Follow-up Work
 
 ### Unexploited Ideas
 
-**Origami matrix compression (Sections 6.2, 7.3).** The paper's strongest result, that Origami matrices exponentially compress product-line specifications, has no counterpart in gen. Aspects compose linearly through graph edges. Declaring orthogonal feature dimensions explicitly, for example `{desktop, server} x {networking, storage, security}`, would give consistent composition by structure. The identity `Sigma_i Sigma_j M_ij = Sigma_j Sigma_i M_ij` (fold-order equivalence) could serve as a correctness invariant for such a decomposition.
+**Origami matrix compression (Sections 6.2, 7.3).** The paper's strongest result, that Origami matrices exponentially compress product-line specifications, has no counterpart in Gen. Aspects compose linearly through graph edges. Declaring orthogonal feature dimensions explicitly, for example `{desktop, server} x {networking, storage, security}`, would give consistent composition by structure. The identity `Sigma_i Sigma_j M_ij = Sigma_j Sigma_i M_ij` (fold-order equivalence) could serve as a correctness invariant for such a decomposition.
 
-**Derive-compose distributivity (Section 7.3, Equation 11).** `derive(a . b) = derive(a) . derive(b)` is unused. In gen, "derive" corresponds to delivering class content as modules and "compose" to aspect merging. The law would guarantee that delivering a composed aspect equals composing the deliveries of its parts, a property of the class output path that could be verified formally.
+**Derive-compose distributivity (Section 7.3, Equation 11).** `derive(a . b) = derive(a) . derive(b)` is unused. In Gen, "derive" corresponds to delivering class content as modules and "compose" to aspect merging. The law would guarantee that delivering a composed aspect equals composing the deliveries of its parts, a property of the class output path that could be verified formally.
 
 **SAT-based design rule validation (Section 3.2.1).** Batory reduces feature models to propositional formulas checked by a SAT solver. Aspect guards are evaluated during scope-graph traversal. Extracting the constraint graph and checking satisfiability before evaluation would detect impossible configurations early.
 

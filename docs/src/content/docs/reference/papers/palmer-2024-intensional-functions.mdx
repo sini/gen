@@ -1,6 +1,6 @@
 ---
 title: "Palmer et al. (2024) -- Intensional Functions"
-description: "A summary of Intensional functions and how gen uses it."
+description: "A summary of Intensional functions and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ Z. Palmer, N. W. Filardo, and K. Wu, "Intensional functions," *Proceedings of th
 
 [doi:10.1145/3689714](https://doi.org/10.1145/3689714)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 Palmer, Zachary, Nathaniel Wesley Filardo, and Ke Wu. "Intensional Functions." Proc. ACM Program. Lang. 8, OOPSLA2, Article 274 (October 2024), 26 pages. https://doi.org/10.1145/3689714
@@ -48,7 +48,7 @@ The implementation (Haskell+ItsFn, a GHC 9.2 extension) demonstrates a 25% reduc
 - **Saturation-aware application (S6.2)** -- fully-applied intensional functions need not construct closures, avoiding unnecessary constraint obligations at saturated call sites.
 - **Canonical closure (Def. 5.5)** -- a deterministic representation of a function's free variables and free type variables as a packed list, ensuring closure representations are comparable across function instances.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-algebra: intensional functions and conservative equality
 
@@ -58,7 +58,7 @@ The implementation (Haskell+ItsFn, a GHC 9.2 extension) demonstrates a 25% reduc
 - `name` (identify, S2.2), the program point. It equals `ctor`, so it is constant across a constructor's instances and is never used as a key on its own.
 - `closure` (inspect, S2.3), which is `args`.
 
-The identity is minted lazily in `__mint`, a digest over the registry coordinate, the constructor and the arguments. The minting function `hashIdentity` is passed in from gen-identity, gen's one identity mint, which keeps gen-algebra free of dependencies.
+The identity is minted lazily in `__mint`, a digest over the registry coordinate, the constructor and the arguments. The minting function `hashIdentity` is passed in from gen-identity, Gen's one identity mint, which keeps gen-algebra free of dependencies.
 
 `conservativeEq a b` is Palmer's conservative equality (S2.3, Fig. 5), a conjunction over identity and closure. Two minted values compare by digest, which covers both conjuncts. Any other pair compares the values themselves under Nix `==`, which on lambda-carrying values can only separate more pairs than Fig. 5 does. There is no name-only arm: comparing the program point alone would call two values with different closures equal, the direction S2.3 forbids. `identityOf` reads a value's identity regime (minted, unmintable, or unmigrated), and `isExact` tells a caller whether the identity it got is an exact key.
 
@@ -82,13 +82,13 @@ The identity is minted lazily in `__mint`, a digest over the registry coordinate
 
 ### Unexploited Ideas
 
-**Constraint function polymorphism (S2.4)**: The paper supports polymorphic constraint functions (`\%c x y -> ...` where `c` is a type variable). gen uses one fixed constraint on closures: they must be inert values the identity mint can encode. Parameterizing `mkIntensional` over constraint strategies could allow domain-specific equality.
+**Constraint function polymorphism (S2.4)**: The paper supports polymorphic constraint functions (`\%c x y -> ...` where `c` is a type variable). Gen uses one fixed constraint on closures: they must be inert values the identity mint can encode. Parameterizing `mkIntensional` over constraint strategies could allow domain-specific equality.
 
 **Intensional monads (S3)**: The paper's intensional monad reconstruction applies to any monad. Intensional State, Writer, or Reader monads could enable inspection and dedup of monadic computations, e.g. inspectable configuration transformations.
 
 **Saturation-aware application (S6.2)**: The paper's optimization avoids constructing closures when all arguments are applied at once. In Nix, this maps to skipping `mkIntensional` wrapping when a function is called immediately rather than stored for comparison.
 
-**Runtime type comparison for heterogeneous closures (S5.1, E-Like/E-Unlike rules)**: The paper's `tyrep t1 ~ tyrep t2 ? e3 : e4` enables branch-aware type comparison of closure elements. This could let gen compare closures holding heterogeneous Nix values, including functions, where structural `==` gives no useful answer.
+**Runtime type comparison for heterogeneous closures (S5.1, E-Like/E-Unlike rules)**: The paper's `tyrep t1 ~ tyrep t2 ? e3 : e4` enables branch-aware type comparison of closure elements. This could let Gen compare closures holding heterogeneous Nix values, including functions, where structural `==` gives no useful answer.
 
 ### Research Directions
 
@@ -96,7 +96,7 @@ The identity is minted lazily in `__mint`, a digest over the registry coordinate
 
 **Intensional identity and incremental evaluation**: The paper's Theorem 1 proves that identity is stable across evaluation steps. gen-identity's identities are consistent within one evaluation and may differ across evaluations (a lazy source path mints a per-evaluation identity). Knowing which identities stay valid across evaluations would decide which cached results could be reused across them, connecting Palmer's work to Mokhov et al. (2018).
 
-**Convergence bounds from intensional structure**: Intensional identity bounds the number of distinct continuations (one per program point and closure). Formalizing this could yield termination bounds for gen's fixpoint loops over rules, bounded by the number of identified rules.
+**Convergence bounds from intensional structure**: Intensional identity bounds the number of distinct continuations (one per program point and closure). Formalizing this could yield termination bounds for Gen's fixpoint loops over rules, bounded by the number of identified rules.
 
 **Composition of intensional identity**: When intensional functions are composed (f . g), what is the identity of the composition? The paper does not address this. A theory of compositional identity would let composed rules and composed attribute equations keep an identity, which they lose today.
 

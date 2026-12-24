@@ -1,6 +1,6 @@
 ---
 title: "Mokhov, Mitchell & Peyton Jones (2018) -- Build Systems a la Carte"
-description: "A summary of Build systems à la carte and how gen uses it."
+description: "A summary of Build systems à la carte and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. Mokhov, N. Mitchell, and S. P. Jones, "Build systems à la carte," *Proceedin
 
 [doi:10.1145/3236774](https://doi.org/10.1145/3236774) · [read the paper](https://dl.acm.org/doi/pdf/10.1145/3236774)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -49,9 +49,9 @@ The paper also addresses engineering concerns (S6): partial stores and exception
 
 - **Memoization Subsumption (S7.3).** A minimal build system with dynamic dependencies subsumes memoization (demonstrated via Levenshtein edit distance as `Tasks Monad`), and additionally provides incremental recomputation -- an optimization memoization alone cannot achieve.
 
-## How gen uses this
+## How Gen uses this
 
-gen splits the paper's two dimensions across two libraries. Nix's laziness is the scheduler, and gen-scope's evaluator runs on it. gen-memo is the rebuilder.
+Gen splits the paper's two dimensions across two libraries. Nix's laziness is the scheduler, and gen-scope's evaluator runs on it. gen-memo is the rebuilder.
 
 ### gen-scope: the suspending scheduler
 
@@ -88,9 +88,9 @@ The paper's rebuilder consults build information that persists from one invocati
 
 ### Unexploited Ideas
 
-- **Constructive traces for attribute caching across evaluations (S4.2.3, S5.4).** Constructive traces store actual results indexed by dependency hashes. For gen, this would mean a persistent attribute cache: given the same graph structure and the same input declarations, attribute values could be looked up rather than recomputed. This extends Nix's derivation-level content-addressing down to the attribute level, and needs a store that outlives one evaluation.
+- **Constructive traces for attribute caching across evaluations (S4.2.3, S5.4).** Constructive traces store actual results indexed by dependency hashes. For Gen, this would mean a persistent attribute cache: given the same graph structure and the same input declarations, attribute values could be looked up rather than recomputed. This extends Nix's derivation-level content-addressing down to the attribute level, and needs a store that outlives one evaluation.
 
-- **Self-tracking for aspect change detection (S6.5).** The paper models self-tracking as tasks depending on their own formula. In gen, this would mean treating an aspect definition as a hashable input to the attributes computed from it, so a change to the definition itself invalidates exactly those attributes.
+- **Self-tracking for aspect change detection (S6.5).** The paper models self-tracking as tasks depending on their own formula. In Gen, this would mean treating an aspect definition as a hashable input to the attributes computed from it, so a change to the definition itself invalidates exactly those attributes.
 
 - **Task constraint classification for static analysis (S3.4, S3.7).** The paper's `Applicative`/`Monad` distinction enables static dependency extraction for applicative tasks. In gen-scope, most attributes are monadic (they conditionally access different dependencies), but some are purely applicative (e.g., `inherit'` always walks the parent chain regardless of values). Identifying applicative attributes would give a static dependency graph for them, supporting precomputed evaluation order.
 
@@ -100,7 +100,7 @@ The paper's rebuilder consults build information that persists from one invocati
 
 - **Content-addressing as deep constructive traces.** Nix already provides deep constructive traces at the derivation level: a derivation's output is determined by the recursive hash of all terminal inputs. If an attribute's value is a function of (a) the graph structure hash and (b) the declaration content hashes, the attribute value could be looked up in a content-addressed cache without re-evaluation. This would join gen-scope's evaluation model to Nix's store model and allow cross-evaluation attribute sharing.
 
-- **Non-deterministic tasks and rule dispatch.** The paper models non-determinism via `MonadPlus` (S6.3). When several gen rules fire at one node, the result should not depend on the order they fire in. The paper's correctness definition for non-deterministic tasks (S6.3: `getValue k result \`elem\` computeND task result`) gives a way to state that requirement: the final configuration must be one of the possible results of the task, whatever the firing order.
+- **Non-deterministic tasks and rule dispatch.** The paper models non-determinism via `MonadPlus` (S6.3). When several Gen rules fire at one node, the result should not depend on the order they fire in. The paper's correctness definition for non-deterministic tasks (S6.3: `getValue k result \`elem\` computeND task result`) gives a way to state that requirement: the final configuration must be one of the possible results of the task, whatever the firing order.
 
-- **Self-adjusting computation bridge (S7.2).** The paper notes the connection between build systems and self-adjusting computation (Acar et al. 2002, 2007). gen's fixpoint loops (gen-scope's circular attributes, which also iterate gen-dispatch's one-shot rule dispatch to a fixpoint, and gen-program's model computation) are instances of self-adjusting computation within a single evaluation. Whether the incremental computation literature gives sub-linear re-evaluation cost for them when inputs change, beyond what trace-based rebuilders provide, is open.
+- **Self-adjusting computation bridge (S7.2).** The paper notes the connection between build systems and self-adjusting computation (Acar et al. 2002, 2007). Gen's fixpoint loops (gen-scope's circular attributes, which also iterate gen-dispatch's one-shot rule dispatch to a fixpoint, and gen-program's model computation) are instances of self-adjusting computation within a single evaluation. Whether the incremental computation literature gives sub-linear re-evaluation cost for them when inputs change, beyond what trace-based rebuilders provide, is open.
 

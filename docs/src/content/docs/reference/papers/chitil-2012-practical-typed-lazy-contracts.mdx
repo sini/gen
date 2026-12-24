@@ -10,7 +10,7 @@ O. Chitil, "Practical typed lazy contracts," *ICFP'12: ACM SIGPLAN International
 
 [doi:10.1145/2364527.2364539](https://doi.org/10.1145/2364527.2364539)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -53,7 +53,7 @@ The paper extends the basic system with blame tracking (Section 5.1, following F
 
 - **Non-commutativity parallels lazy Booleans**: The contract algebra mirrors the algebra of `&&` and `||` over lazy Booleans — neither conjunction nor disjunction commutes, the standard distribution laws fail, but guarded commutativity and absorption laws hold. This parallel is both a proof technique and an intuition guide.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-bind: contracts on injected arguments
 
@@ -81,7 +81,7 @@ gen-schema uses `builtins.addErrorContext` and a deferred throw as its laziness 
 
 ### Why laziness matters here
 
-A gen configuration is evaluated on demand. Scope-graph attributes are computed only when something needs them, and class content stays as `deferredModule` thunks until `evalModules` imports it. Lazy contracts keep that property.
+A Gen configuration is evaluated on demand. Scope-graph attributes are computed only when something needs them, and class content stays as `deferredModule` thunks until `evalModules` imports it. Lazy contracts keep that property.
 
 - **Contracts add no demand.** If contracts were eager, attaching one to a binding would force the binding, which forces the attribute behind it and possibly a whole subtree. Lemma 4.1 says `assert c v` is no more defined than `v`, so a contract cannot introduce new demand.
 - **Unbuilt hosts cost nothing.** A fleet may declare hundreds of hosts while one `nix build` targets one host. The other hosts' bindings are never demanded, so their contracts never run. This is the S2 property: "a computation may succeed without any contract violation error, if it only demands those data structure parts that meet the contract."

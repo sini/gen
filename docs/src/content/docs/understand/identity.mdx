@@ -1,10 +1,10 @@
 ---
 title: Stable Identity for Everything
-description: Every node gets an identity computed from how it is defined (intensional identity), which gen uses for reuse, error messages and introspection.
+description: Every node gets an identity computed from how it is defined (intensional identity), which Gen uses for reuse, error messages and introspection.
 ---
 
 A fleet declares its machines as hosts. Each host has a `system` with a default and a `role`, and
-gen needs a way to tell two hosts apart that does not depend on where or when they were
+Gen needs a way to tell two hosts apart that does not depend on where or when they were
 evaluated.
 
 A **kind** declares what a host looks like. A **registry** holds the hosts. Each host it holds
@@ -51,7 +51,7 @@ An identity is a hash over the kind name and the values of the kind's declared o
 host's `name` among them. Evaluate the same definition twice, on any machine, and you get the
 same identity. Change a host's role and its identity changes with it.
 
-One function computes every identity in gen, `hashIdentity`. You can call it directly:
+One function computes every identity in Gen, `hashIdentity`. You can call it directly:
 
 ```nix
 gen.identity.hashIdentity "host" [ "name" ] (label: { name = "db-1"; }.${label})
@@ -84,24 +84,24 @@ in
 
 The account's identity is a hash over its kind, its identifier and the **identities** of the nodes
 it relates, never their names. Those nodes must therefore be identified first, in an earlier
-`pass`. An entry that relates a node from its own pass fails with an error. gen also turns each
+`pass`. An entry that relates a node from its own pass fails with an error. Gen also turns each
 relatum into a labelled edge, so the account appears in graph queries like any other node.
 
 ## What identity is for
 
 - **Reuse and lookup.** An identity is computed from a kind's name and its declared identity
-  fields, so the same declaration gives the same identity each time. gen uses it to find a node, to
+  fields, so the same declaration gives the same identity each time. Gen uses it to find a node, to
   tell that two references mean the same one, and to report a conflict. It can also be part of a
   cache key, together with a record of the inputs and dependencies a result used. It is not enough
   on its own: two values with one identity can still differ in ways it does not cover, such as the
   packages a string refers to. Identity guards against mistakes; it is not a cryptographic
   guarantee. See [Rebuilding Only What Changed](/understand/incremental/).
-- **Error messages.** Nix's own errors point at a line of source code. An error from gen can
+- **Error messages.** Nix's own errors point at a line of source code. An error from Gen can
   also name the part of the configuration it concerns, such as the option that got a wrong value
   ([An Enhanced Module Type System](/understand/module-types/)) or the source of a bad argument
   ([Automatic Argument Injection](/understand/argument-injection/)).
 - **Introspection.** Tools can ask about a node by its identity: what it relates to, and why an
-  edge exists. [Inspection](/features/inspection/) shows the queries gen supports today. Interactive
+  edge exists. [Inspection](/features/inspection/) shows the queries Gen supports today. Interactive
   graph tools are on the [Roadmap](/roadmap/).
 
 ## The theory
@@ -109,7 +109,7 @@ relatum into a labelled edge, so the account appears in graph queries like any o
 An **intensional** identity comes from how a thing is defined. Two values built the same way
 compare equal, even when one of them is a function, which Nix cannot compare. Palmer et al.
 describe functions that carry a name and their captured data so they can be identified,
-inspected and compared. gen applies the idea to every node, and to functions built from a named
+inspected and compared. Gen applies the idea to every node, and to functions built from a named
 constructor and its arguments. See our reading of
 [Palmer et al. (2024)](/reference/papers/palmer-2024-intensional-functions/).
 

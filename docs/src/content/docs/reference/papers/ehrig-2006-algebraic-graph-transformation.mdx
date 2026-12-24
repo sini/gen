@@ -10,7 +10,7 @@ H. Ehrig, K. Ehrig, U. Prange, and G. Taentzer, "Fundamentals of Algebraic Graph
 
 [doi:10.1007/3-540-31188-2](https://doi.org/10.1007/3-540-31188-2)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,7 +51,7 @@ The final sections introduce **typed attributed graphs** (E-graphs with data alg
 
 - **Typed attributed graph transformation**: Integration of typed graphs with DSIG-algebras for data attributes. The category (AGraphsATG, M) is adhesive HLR, so all theorems apply.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-dispatch
 
@@ -79,7 +79,7 @@ gen-graph's edge map operations (`unionEdges`, `intersectEdges`, `differenceEdge
 
 ### Rules that change a graph
 
-In a framework built on gen, rules add structure to the scope graph: new nodes, new edges and new declarations. Each rule application corresponds to a DPO application. The rule's pattern is the match morphism into the current scope context, its emitted actions build the right-hand side, and the existing context that persists across the step is the interface K. Rules that act on disjoint regions commute, as the Local Church-Rosser Theorem states for parallel-independent transformations, and rules with overlapping effects are ordered by group. A terminating, locally confluent system has unique normal forms, which is why the result of rule evaluation does not depend on firing order.
+In a framework built on Gen, rules add structure to the scope graph: new nodes, new edges and new declarations. Each rule application corresponds to a DPO application. The rule's pattern is the match morphism into the current scope context, its emitted actions build the right-hand side, and the existing context that persists across the step is the interface K. Rules that act on disjoint regions commute, as the Local Church-Rosser Theorem states for parallel-independent transformations, and rules with overlapping effects are ordered by group. A terminating, locally confluent system has unique normal forms, which is why the result of rule evaluation does not depend on firing order.
 
 ## Appendix: Follow-up Work
 

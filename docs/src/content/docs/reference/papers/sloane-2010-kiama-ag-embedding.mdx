@@ -1,6 +1,6 @@
 ---
 title: "Sloane et al. (2010) -- A Pure Object-Oriented Embedding of Attribute Grammars"
-description: "A summary of A pure object-oriented embedding of attribute grammars and how gen uses it."
+description: "A summary of A pure object-oriented embedding of attribute grammars and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. M. Sloane, L. C. L. Kats, and E. Visser, "A pure object-oriented embedding of
 
 [doi:10.1016/j.entcs.2010.08.043](https://doi.org/10.1016/j.entcs.2010.08.043)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -49,7 +49,7 @@ Section 7 notes future work on collection attributes (Boyland 2005; Magnusson, E
 
 - **Collection Attributes (Future Work):** Mentioned in S7 as planned. Multi-contributor aggregation attributes where multiple tree nodes contribute values that are folded into a single result via tree traversal. (S7, refs [4,15])
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -85,6 +85,6 @@ It also shares one pattern with the paper:
 
 - **Optimal caching granularity.** Kiama caches in attribute objects; JastAdd caches in tree nodes; gen-scope caches in co-located `_eval` attrsets. The trade-off between memory footprint and access speed across these strategies has not been formally characterized for lazy host languages where the evaluator itself provides memoization. A formal analysis of when explicit caching (gen-scope's `_eval`) adds value over bare Nix laziness would inform whether some attributes can safely omit `_eval` wrapping.
 
-- **Incremental re-evaluation.** Kiama's dynamic extension mechanism (S4.2) and the broader AG literature on incremental evaluation (Reps, Teitelbaum 1984) concern recomputing only the attribute values an edit affects. gen-memo does this for gen within a single evaluation, reusing work across overrides. Reuse across separate evaluations remains open for Nix-embedded AGs, where Nix's content-addressed store provides it only at the derivation level.
+- **Incremental re-evaluation.** Kiama's dynamic extension mechanism (S4.2) and the broader AG literature on incremental evaluation (Reps, Teitelbaum 1984) concern recomputing only the attribute values an edit affects. gen-memo does this for Gen within a single evaluation, reusing work across overrides. Reuse across separate evaluations remains open for Nix-embedded AGs, where Nix's content-addressed store provides it only at the derivation level.
 
 - **Static completeness guarantees for embedded AGs.** Kiama notes (S6) that sealed case classes give partial completeness checking via Scala's exhaustiveness warnings. Nix has no equivalent. Whether Nix's type-level tooling (e.g., NixOS module type declarations) can provide analogous coverage guarantees for AG equations is unexplored. gen-schema's kind/type system could potentially serve as the "sealed class" equivalent, constraining the node type universe.

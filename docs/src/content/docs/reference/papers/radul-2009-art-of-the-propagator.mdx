@@ -1,6 +1,6 @@
 ---
 title: "Radul & Sussman (2009) -- The Art of the Propagator"
-description: "A summary of The art of the propagator and how gen uses it."
+description: "A summary of The art of the propagator and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. Radul and G. J. Sussman, "The art of the propagator," *MIT CSAIL Technical Re
 
 [read the paper](http://hdl.handle.net/1721.1/44215)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,7 +51,7 @@ The paper closes (S7) by identifying open problems: demand-driven (normal-order)
 
 - **Compound propagators for modularity.** `compound-propagator` delays body construction until inputs are available, enabling recursive network definitions without infinite unfolding. This is the propagator analogue of lazy evaluation.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -83,19 +83,19 @@ The paper closes (S7) by identifying open problems: demand-driven (normal-order)
 
 ### Unexploited Ideas
 
-**Truth Maintenance Systems for worldview management (S6.2).** The TMS mechanism -- cells holding multiple justified values, queryable under different worldview subsets -- has no analogue in the gen ecosystem. gen's scope graph holds a single worldview (the full set of declared entities and aspects). A TMS-backed scope graph could support: "what does this configuration look like if we remove host X?" or "what changes if we add aspect Y?" without re-evaluating the entire graph. Each worldview would be a premise set; the TMS would cache all derivations across worldviews.
+**Truth Maintenance Systems for worldview management (S6.2).** The TMS mechanism -- cells holding multiple justified values, queryable under different worldview subsets -- has no analogue in the Gen ecosystem. Gen's scope graph holds a single worldview (the full set of declared entities and aspects). A TMS-backed scope graph could support: "what does this configuration look like if we remove host X?" or "what changes if we add aspect Y?" without re-evaluating the entire graph. Each worldview would be a premise set; the TMS would cache all derivations across worldviews.
 
-**Dependency-directed backtracking for configuration conflict resolution (S6.3).** When gen encounters a conflict (e.g., two aspects setting the same NixOS option contradictorily), it fails with a diagnostic. Radul's dependency-directed backtracking could instead identify the minimal set of premises (entity declarations, aspect includes) that cause the conflict, and either report a precise nogood set or automatically explore alternative configurations. The `binary-amb` mechanism could power "try aspect A; if it conflicts, fall back to aspect B" semantics.
+**Dependency-directed backtracking for configuration conflict resolution (S6.3).** When Gen encounters a conflict (e.g., two aspects setting the same NixOS option contradictorily), it fails with a diagnostic. Radul's dependency-directed backtracking could instead identify the minimal set of premises (entity declarations, aspect includes) that cause the conflict, and either report a precise nogood set or automatically explore alternative configurations. The `binary-amb` mechanism could power "try aspect A; if it conflicts, fall back to aspect B" semantics.
 
 **Provenance tracking for attribution (S6.1).** The `supported` value structure -- every computed result tagged with the premises that justify it -- would enable answering "why does this NixOS option have this value?" by tracing the support set back through scope graph edges to the original entity declarations and aspect content. gen-bind's provenance metadata is a step in this direction but operates at the binding level, not at the value level.
 
-**Multidirectional constraint propagation for bidirectional entity inference (S4).** gen's information flow is primarily top-down: entity declarations produce scope graph nodes, rules fire forward, class content flows downward. Radul's bidirectional constraints would enable bottom-up inference: knowing a NixOS option's required value could propagate backward to constrain which aspects must be included, or knowing a user's required home-manager configuration could infer which host they must be assigned to.
+**Multidirectional constraint propagation for bidirectional entity inference (S4).** Gen's information flow is primarily top-down: entity declarations produce scope graph nodes, rules fire forward, class content flows downward. Radul's bidirectional constraints would enable bottom-up inference: knowing a NixOS option's required value could propagate backward to constrain which aspects must be included, or knowing a user's required home-manager configuration could infer which host they must be assigned to.
 
-**Per-component dependency tracking for compound values (S7).** Radul notes that tracking separate dependencies for each component of a pair (or interval bound) eliminates spurious dependency accumulation (the overlap anomaly, Figure 2). In the gen ecosystem, collection attributes aggregate complex structures -- tracking per-field dependencies rather than per-aggregate dependencies would enable finer-grained cache invalidation and more precise provenance reporting.
+**Per-component dependency tracking for compound values (S7).** Radul notes that tracking separate dependencies for each component of a pair (or interval bound) eliminates spurious dependency accumulation (the overlap anomaly, Figure 2). In the Gen ecosystem, collection attributes aggregate complex structures -- tracking per-field dependencies rather than per-aggregate dependencies would enable finer-grained cache invalidation and more precise provenance reporting.
 
 ### Research Directions
 
-**Demand-driven propagation with explicit interest tracking.** Radul's S7 proposes representing "pulls" as explicit requests indicating interest in information. In the gen ecosystem, Nix's laziness provides implicit demand-driven evaluation, but there is no mechanism for a scope node to declare "I am interested in attributes X and Y from my imports, but not Z." Explicit interest declarations could enable selective attribute computation in gen-scope -- skipping expensive attributes that no downstream consumer demands. This connects to Mokhov 2018's minimal/constructive build systems.
+**Demand-driven propagation with explicit interest tracking.** Radul's S7 proposes representing "pulls" as explicit requests indicating interest in information. In the Gen ecosystem, Nix's laziness provides implicit demand-driven evaluation, but there is no mechanism for a scope node to declare "I am interested in attributes X and Y from my imports, but not Z." Explicit interest declarations could enable selective attribute computation in gen-scope -- skipping expensive attributes that no downstream consumer demands. This connects to Mokhov 2018's minimal/constructive build systems.
 
 **Concurrent propagator evaluation for fleet-scale scope graphs.** Radul's S7 observes that only individual cells need synchronization in a concurrent propagator network. For fleet-scale configurations (hundreds of hosts, thousands of aspects), concurrent evaluation of independent subtrees could dramatically reduce evaluation time. Nix's evaluator is single-threaded, but a multi-process architecture -- each process evaluating an independent scope subtree, coordinating via IPC on shared cells -- could exploit the propagator model's natural concurrency. The challenge is identifying independent subtrees in a scope graph with import edges.
 

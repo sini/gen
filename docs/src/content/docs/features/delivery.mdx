@@ -60,7 +60,7 @@ result. `realize` calls one terminal per class, and you supply each one.
 
 The terminal here merges modules into plain data, so the example runs without nixpkgs, terranix or
 a Kubernetes toolchain. In a real flake the `nixos` terminal calls `nixosSystem`, and gen-bind's
-`mkHostedTerminal` wraps any evaluator that takes modules. gen ships no terranix or Kubernetes
+`mkHostedTerminal` wraps any evaluator that takes modules. Gen ships no terranix or Kubernetes
 terminal: for those classes you write the terminal, for example one that calls terranix or nixidy.
 
 Composition needs no nixpkgs. nixpkgs enters only inside a terminal, and what reaches a terminal is
@@ -378,7 +378,7 @@ through a default terminal over `gen.nixpkgs`. Every other class needs a termina
 
 | Option | Purpose |
 |---|---|
-| `gen.tree`, `gen.modules` | a directory of gen modules, and extra inline modules |
+| `gen.tree`, `gen.modules` | a directory of Gen modules, and extra inline modules |
 | `gen.specialArgs` | extra module arguments for the composition |
 | `gen.aspectCnf` | the key categories, the same value your `mkAspectSchema` call takes |
 | `gen.nodeRegistryPath` | the attribute path of the registry holding the hosts; required |
@@ -394,4 +394,4 @@ named. A path that stops at the wrong place fails at the segment that does not m
 ---
 
 **Provided by** gen-delivery (projection, forwarding and realisation), gen-view (movement views, reference
-resolution, traces), gen-bind (terminals) and the gen hub (the flake module).
+resolution, traces), gen-bind (terminals) and the Gen hub (the flake module).

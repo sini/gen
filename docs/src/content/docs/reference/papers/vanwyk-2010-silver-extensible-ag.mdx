@@ -1,6 +1,6 @@
 ---
 title: "Van Wyk et al. (2010) — Silver: An Extensible Attribute Grammar System"
-description: "A summary of Silver: An extensible attribute grammar system and how gen uses it."
+description: "A summary of Silver: An extensible attribute grammar system and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ E. Van Wyk, D. Bodin, J. Gao, and L. Krishnan, "Silver: An extensible attribute 
 
 [doi:10.1016/j.scico.2009.07.004](https://doi.org/10.1016/j.scico.2009.07.004) · [read the paper](https://www.sciencedirect.com/science/article/pii/S0167642309001099/pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,7 +51,7 @@ The paper demonstrates these mechanisms through: (1) the SimpleC imperative lang
 
 - **Data-flow analysis via model checking** — Domain-specific extension adding `cfg nodes`, `cfg attributes`, and CTL formula constructs. CFGs are constructed from AST attributes (`entry`, `succ`), labeled with data-flow attributes (`def`, `uses`), and model-checked via NuSMV. Results are available as attribute values in the AG.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope: collection attributes
 
@@ -73,7 +73,7 @@ gen-aspects classifies each aspect key by its category in `cnf.keySemantics`: a 
 
 ### Unexploited Ideas
 
-**Context-aware scanning / verifiable composition (Section 2.1.2, 4; Schwerdfeger & Van Wyk 2009).** Silver's integration with Copper enables guaranteed conflict-free composition of independently developed grammar extensions. The gen ecosystem has no analogue for verifiable composition — there is no static analysis that guarantees two independently developed aspects or rules will not conflict when composed. The closest mechanism is gen-dispatch's conflict resolution (overrides, priority, exclusive mode), which resolves conflicts at dispatch time rather than preventing them at composition time.
+**Context-aware scanning / verifiable composition (Section 2.1.2, 4; Schwerdfeger & Van Wyk 2009).** Silver's integration with Copper enables guaranteed conflict-free composition of independently developed grammar extensions. The Gen ecosystem has no analogue for verifiable composition — there is no static analysis that guarantees two independently developed aspects or rules will not conflict when composed. The closest mechanism is gen-dispatch's conflict resolution (overrides, priority, exclusive mode), which resolves conflicts at dispatch time rather than preventing them at composition time.
 
 **Data-flow analysis via model checking (Section 3.4).** Silver's extension for specifying data-flow analyses as temporal logic formulas model-checked on control flow graphs is entirely unexploited. While gen-scope constructs scope graphs, not control flow graphs, the methodology of integrating external analysis tools via attribute grammar extensions is applicable. Configuration validation could be expressed as properties over the scope graph structure.
 
@@ -83,6 +83,6 @@ gen-aspects classifies each aspect key by its category in `cnf.keySemantics`: a 
 
 ### Research Directions
 
-**Extension point discovery.** Silver's collector/expanded pattern requires the host language designer to explicitly create extension points. gen's rules create implicit extension points: any scope can be extended by any rule. Whether explicit extension point declaration (as in Silver) produces more predictable composition than implicit extension points is an open question with practical implications for rule design.
+**Extension point discovery.** Silver's collector/expanded pattern requires the host language designer to explicitly create extension points. Gen's rules create implicit extension points: any scope can be extended by any rule. Whether explicit extension point declaration (as in Silver) produces more predictable composition than implicit extension points is an open question with practical implications for rule design.
 
 **Circular attributes in collection contexts.** Silver explicitly notes that circular attributes are difficult to add as a language extension because they change the fixpoint operation of the evaluator (Section 5). gen-scope supports both `circular` (fixpoint iteration) and `collectionAttr` (traversal aggregation) independently, but their interaction — a circular attribute whose iteration depends on collection attribute values that themselves change across iterations — is not well-characterized. Silver's observation suggests this interaction may require careful design rather than ad-hoc composition.

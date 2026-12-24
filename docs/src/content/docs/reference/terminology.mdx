@@ -1,6 +1,6 @@
 ---
 title: Terminology
-description: Definitions of the terms used across the gen documentation.
+description: Definitions of the terms used across the Gen documentation.
 source:
   - TERMINOLOGY.md
 ---
@@ -42,7 +42,7 @@ host and an aspect are both kinds. See [Kinds, Registries and Identity](/feature
 **Registry.** The set of instances of one kind, keyed by name.
 
 **Identity.** A hash derived from a node's kind and content. Equal content always gives the same
-identity. `hashIdentity` computes every identity in gen. See [Stable Identity for
+identity. `hashIdentity` computes every identity in Gen. See [Stable Identity for
 Everything](/understand/identity/).
 
 ## Configuration
@@ -53,7 +53,7 @@ tree of modules without nixpkgs. See [An Enhanced Module Type System](/understan
 **Priority.** A number attached to a definition. When two definitions set the same option, the one
 with the lower number wins. `mkDefault` and `mkForce` set it.
 
-**Provenance.** The record of which file set a value, and at what priority. gen records it for every
+**Provenance.** The record of which file set a value, and at what priority. Gen records it for every
 merged value. See [Inspection](/features/inspection/).
 
 **Argument injection.** Passing a module function the arguments it names, such as the host it
@@ -76,7 +76,7 @@ include other aspects, and those includes are edges. See [Reusable Features](/un
 ## Rules
 
 **Rule.** A statement of the form "this relation holds between these nodes when these conditions
-hold and these others do not". gen solves all rules together as one logic program. See [Rules That
+hold and these others do not". Gen solves all rules together as one logic program. See [Rules That
 Add Relationships](/understand/rules/).
 
 **Atom.** One fact a rule can conclude, such as `link:a:b`.
@@ -87,7 +87,7 @@ head, positive conditions, negative conditions, and the nodes it relates. See
 
 **Model.** The solution of a program: the verdict for every atom.
 
-**Well-founded model.** The model gen computes. Each atom is true, false or undefined. An atom is
+**Well-founded model.** The model Gen computes. Each atom is true, false or undefined. An atom is
 undefined when its truth depends on its own negation.
 
 **Undefined.** The third verdict. Reading an undefined atom as true or false fails with an error
