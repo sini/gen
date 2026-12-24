@@ -1,6 +1,6 @@
 ---
 title: "Apel et al. (2009) — An Overview of Feature-Oriented Software Development"
-description: "Our reading of An overview of feature-oriented software development."
+description: "A summary of An overview of feature-oriented software development and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ S. Apel and C. Kaestner, "An overview of feature-oriented software development,"
 
 [doi:10.5381/jot.2009.8.5.c5](https://doi.org/10.5381/jot.2009.8.5.c5)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -49,39 +49,39 @@ The paper identifies five key open issues: the expressiveness-simplicity trade-o
 - **Architectural metaprogramming**: treating feature selections as system designs, optimization as design transformation
 - **Composition-based vs. annotation-based**: two implementation strategies with orthogonal trade-offs (modularity vs. granularity)
 
-## How gen uses this
+## How Gen uses this
 
 ### Conceptual Influence
 
-The FOSD paradigm maps onto gen's design at several levels.
+The FOSD paradigm maps onto Gen's design at several levels.
 
-**Features as aspects.** Apel's definition of a feature, "a structure that extends and modifies the structure of a given program", describes a gen aspect. gen-aspects gives aspects a type and a structural identity (`aspectId`), and aspects compose by merging their attrset structure, which is superimposition. FOSD's goal of a one-to-one mapping between analysis features and implementation artifacts is what a named aspect provides: one aspect, one configuration concern.
+**Features as aspects.** Apel's definition of a feature, "a structure that extends and modifies the structure of a given program", describes a Gen aspect. `gen-aspects` gives aspects a type and a path-based identity (`aspectId`), and aspects compose by merging their attrset structure, which is superimposition. FOSD's goal of a one-to-one mapping between analysis features and implementation artifacts is what a named aspect provides: one aspect, one configuration concern.
 
-**Software product lines as fleet configurations.** FOSD's central problem is generating many related programs from a shared feature set. A fleet of NixOS, darwin and home-manager systems built from shared aspects is that problem, varying by which aspects each host or user includes. Choosing a host's aspects is FOSD's feature selection, and producing each system's configuration is variant generation.
+**Software product lines as fleet configurations.** FOSD's central problem is generating many related programs from a shared feature set. A fleet of NixOS, Darwin and Home Manager systems built from shared aspects is that problem, varying by which aspects each host or user includes. Choosing a host's aspects is FOSD's feature selection, and producing each system's configuration is variant generation.
 
-**Feature models as entity schemas.** FODA feature models capture variability constraints: mandatory, optional, alternative and cross-tree. gen-schema's typed registries, with refinement predicates (`refined`, `checkRefinements`) and validators, serve the same role. They describe what a valid entity configuration looks like. gen-schema faces the expressiveness-simplicity trade-off Apel identifies: rich enough for automated validation, simple enough for users to declare.
+**Feature models as entity schemas.** FODA feature models capture variability constraints: mandatory, optional, alternative and cross-tree. `gen-schema`'s typed registries, with refinement predicates (`refined`, `checkRefinements`) and validators, serve the same role. They describe what a valid entity configuration looks like. `gen-schema` faces the expressiveness-simplicity trade-off Apel identifies: rich enough for automated validation, simple enough for users to declare.
 
-**Feature interaction.** The doubly-linked list example shows the problem any aspect framework faces: when several aspects contribute to the same entity, naive merging can produce a broken configuration. gen-dispatch's conflict handling (a rule's `overrides` list, `priority` and `exclusive` groups) and its rule combinators `restrict`, `override` and `chain` factor interaction handling into explicit, composable units, as Prehofer's lifters do.
+**Feature interaction.** The doubly-linked list example shows the problem any aspect framework faces: when several aspects contribute to the same entity, naive merging can produce a broken configuration. `gen-dispatch`'s conflict handling (a rule's `overrides` list, `priority` and `exclusive` groups) and its rule combinators `withCondition`, `override`, and `chain` factor interaction handling into explicit, composable units, as Prehofer's lifters do.
 
-**Superimposition as the composition model.** AHEAD's language-independent superimposition merges feature structure trees node by node. Aspect composition in gen works the same way: when two aspects contribute `nixos.networking.hostName` and `nixos.networking.firewall`, the module system merges them by structural overlay, as AHEAD composes class diagrams or code trees.
+**Superimposition as the composition model.** AHEAD's language-independent superimposition merges feature structure trees node by node. Aspect composition in Gen works the same way: when two aspects contribute `nixos.networking.hostName` and `nixos.networking.firewall`, the module system merges them by structural overlay, as AHEAD composes class diagrams or code trees.
 
 ### Connection to Other Papers
 
-**Batory 2005 (AHEAD tool suite).** The most direct ancestor. gen's terminology cites Batory's feature algebra (features as nested records, composition as structural merging) as the provenance of the aspect concept. gen-dispatch's `restrict`, `override` and `chain` combinators are inspired by AHEAD's feature composition, where features refine base programs in layers. AHEAD's language independence (composing Java, grammars and documentation uniformly) anticipates gen's accessor pattern, where libraries operate on structural descriptions of a graph rather than on one concrete representation.
+**[Batory (2005)](/reference/papers/batory-2005-feature-oriented-ahead/) (AHEAD tool suite).** The most direct ancestor. Gen's terminology cites Batory's feature algebra (features as nested records, composition as structural merging) as the provenance of the aspect concept. `gen-dispatch`'s `withCondition`, `override`, and `chain` combinators are inspired by AHEAD's feature composition, where features refine base programs in layers. AHEAD's language independence (composing Java, grammars and documentation uniformly) anticipates Gen's accessor pattern, where libraries operate on structural descriptions of a graph rather than on one concrete representation.
 
-**Tarr et al. 1999 (N Degrees of Separation).** Tarr's multi-dimensional separation of concerns grounds gen's class axis. Tarr argued that one decomposition dimension (the OO hierarchy) is not enough and proposed hyperslices that decompose along several concern axes at once. In gen the class axis (nixos, darwin, homeManager) is one dimension of concern, and each class is a unit along it. An aspect can contribute to several classes at once, which is the multi-dimensional decomposition Tarr advocated.
+**Tarr et al. (1999) (N Degrees of Separation).** Tarr's multi-dimensional separation of concerns grounds Gen's class axis. Tarr argued that one decomposition dimension (the OO hierarchy) is not enough and proposed hyperslices that decompose along several concern axes at once. In Gen the class axis (`nixos`, `darwin`, `homeManager`) is one dimension of concern, and each class is a unit along it. An aspect can contribute to several classes at once, which is the multi-dimensional decomposition Tarr advocated.
 
-**Kiczales et al. 1997 (AOP).** Apel positions FOSD as converging with AOSD at the implementation level while keeping distinct goals (simplicity, algebraic models, automated synthesis). gen follows the same split. The name "aspects" acknowledges the AOP lineage of modularising cross-cutting concerns, and the composition model is feature-algebraic structural superimposition, without pointcuts or advice.
+**[Kiczales et al. (1997)](/reference/papers/kiczales-1997-aspect-oriented-programming/) (AOP).** Apel positions FOSD as converging with AOSD at the implementation level while keeping distinct goals (simplicity, algebraic models, automated synthesis). Gen follows the same split. The name "aspects" acknowledges the AOP lineage of modularising cross-cutting concerns, and the composition model is feature-algebraic structural superimposition, without pointcuts or advice.
 
 ## Appendix: Follow-up Work
 
 ### Unexploited Ideas
 
-**Annotation-composition unification.** Apel identifies the open problem of combining annotation-based and composition-based approaches. gen uses only the composition model (aspects as separate units). An annotation mode, where aspect content is declared inline in an entity definition and attributed to a named aspect by metadata, would simplify cases where the natural authoring site is the entity. This parallels CIDE, which places feature boundaries next to the code they annotate.
+**Annotation-composition unification.** Apel identifies the open problem of combining annotation-based and composition-based approaches. Gen uses only the composition model (aspects as separate units). An annotation mode, where aspect content is declared inline in an entity definition and attributed to a named aspect by metadata, would simplify cases where the natural authoring site is the entity. This parallels CIDE, which places feature boundaries next to the code they annotate.
 
-**Lifter scaling.** The paper leaves open whether lifters scale to large feature counts. gen-dispatch's group-ordered dispatch with overrides and priority is one answer. Whether explicit pairwise interaction modules are needed, as opposed to implicit merge strategies, stays relevant as configurations grow.
+**Lifter scaling.** The paper leaves open whether lifters scale to large feature counts. `gen-dispatch`'s group-ordered dispatch with overrides and priority is one answer. Whether explicit pairwise interaction modules are needed, as opposed to implicit merge strategies, stays relevant as configurations grow.
 
-**Feature model optimization.** FOSD envisions using non-functional properties (performance, footprint) to guide feature selection. gen treats all aspects alike. There is no way to express that certain aspect combinations are preferred or that selection should optimise build time or closure size. gen-schema's refinement types could encode such constraints.
+**Feature model optimization.** FOSD envisions using non-functional properties (performance, footprint) to guide feature selection. Gen treats all aspects alike. There is no way to express that certain aspect combinations are preferred or that selection should optimise build time or closure size. `gen-schema`'s refinement types could encode such constraints.
 
 **Product-line-wide type checking.** The paper discusses checking all variants without generating each one. The host, user and aspect combinations of a fleet make exhaustive `nix flake check` infeasible, so this applies directly. The feature algebra's compositional type checking, which proves properties of features individually and derives properties of their compositions, suggests proving aspect compatibility algebraically instead of by instantiation.
 
@@ -91,4 +91,4 @@ The FOSD paradigm maps onto gen's design at several levels.
 
 **Algebraic aspect composition theory.** The feature algebra, with features as algebraic expressions over typed elements, could be formalised for gen-aspects. Aspect composition is defined operationally today. An algebraic characterisation would support reasoning about composition properties (commutativity for specific aspect pairs, associativity, identity elements) and give refactoring guarantees like those Apel and Batory showed for AHEAD.
 
-**Connecting analysis and implementation models.** The paper calls for a unified theory spanning feature models, design and implementation. In gen this is the gap between gen-schema (type descriptions at the analysis level) and gen-scope (evaluation at the implementation level). A formal correspondence between schema constraints and scope-graph resolution would strengthen the guarantee that a valid schema instance produces a valid scope-graph evaluation.
+**Connecting analysis and implementation models.** The paper calls for a unified theory spanning feature models, design and implementation. In Gen this is the gap between `gen-schema` (type descriptions at the analysis level) and `gen-scope` (evaluation at the implementation level). A formal correspondence between schema constraints and scope-graph resolution would strengthen the guarantee that a valid schema instance produces a valid scope-graph evaluation.
