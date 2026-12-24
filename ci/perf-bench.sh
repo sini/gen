@@ -35,6 +35,8 @@
 #   PERF_WORKLOADS    — store path of the workload corpus (ci/perf-bench.nix)
 #   PERF_SRCS         — store path of a .nix attrset mapping lib names → source store paths (BASELINE)
 #   PERF_COMBINATION  — store path of a .json map: key → { store, rev, flakeref, axis }
+#   PERF_STAMP        — store path of ci/perf-bench-stamp.sh, the --update block writer
+#   PERF_HUB_REV      — the hub commit under measurement (`-dirty` for a dirty tree), stamped by --update
 #
 # Gates (rationale + baselines: ci/README.md) — every gate reads a DETERMINISTIC evaluator counter:
 #   parity    — pure and ref digests identical for EVERY cell (byte-parity at benchmark scale)
@@ -139,6 +141,9 @@ if [[ -n "$UPDATE_FILE" ]]; then
     echo "no PERF-BENCH markers in $UPDATE_FILE" >&2
     exit 2
   fi
+  # The splice stamps the block with the hub commit it measured (ci/perf-bench-stamp.sh), so a run that
+  # cannot name that commit is refused here, before the measurement, rather than after it.
+  "$BASH" "$PERF_STAMP" rev "${PERF_HUB_REV:-}" || exit 2
 fi
 
 tmp=$(mktemp -d)
@@ -1817,14 +1822,10 @@ emit_report | tee "$tmp/report.md"
 # committed form, so run the formatter after an --update. Counters are deterministic, so a re-run then
 # diffs only the timing values inside the markers.
 if [[ -n "$UPDATE_FILE" && $VERDICT -ne 7 && $VERDICT -ne 9 ]]; then
-  # report.md opens with a blank line and closes on the gate summary; the trailing `print ""`
-  # supplies the blank line mdformat wants before the closing HTML comment, so the spliced block
-  # is already treefmt-clean.
-  awk -v rep="$tmp/report.md" '
-    /<!-- BEGIN PERF-BENCH -->/ { print; while ((getline l < rep) > 0) print l; print ""; skip=1; next }
-    /<!-- END PERF-BENCH -->/   { skip=0 }
-    !skip { print }
-  ' "$UPDATE_FILE" >"$UPDATE_FILE.tmp" && mv "$UPDATE_FILE.tmp" "$UPDATE_FILE"
+  # The block opens on the report stamp: the hub commit measured, the UTC date and the evaluator
+  # identity read above. ci/perf-bench-stamp.sh holds the writer, and `checks.perf-bench-stamp`
+  # runs it on fixtures and requires the committed block to carry a well-formed stamp.
+  "$BASH" "$PERF_STAMP" splice "$UPDATE_FILE" "$tmp/report.md" "${PERF_HUB_REV:-}" "$(date -u +%F)" "$EVAL_ID"
 fi
 
 # The bounds are derived at the BASELINE anchor, so a candidate breaching one is a real, reportable
