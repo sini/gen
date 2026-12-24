@@ -1,6 +1,6 @@
 ---
 title: "Chitil (2012) — Practical Typed Lazy Contracts"
-description: "Our reading of Practical typed lazy contracts."
+description: "A summary of Practical typed lazy contracts and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ O. Chitil, "Practical typed lazy contracts," *ICFP'12: ACM SIGPLAN International
 
 [doi:10.1145/2364527.2364539](https://doi.org/10.1145/2364527.2364539)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -53,40 +53,40 @@ The paper extends the basic system with blame tracking (Section 5.1, following F
 
 - **Non-commutativity parallels lazy Booleans**: The contract algebra mirrors the algebra of `&&` and `||` over lazy Booleans — neither conjunction nor disjunction commutes, the standard distribution laws fail, but guarded commutativity and absorption laws hold. This parallel is both a proof technique and an intuition guide.
 
-## How gen uses this
+## How Gen uses this
 
-### gen-bind: contracts on injected arguments
+### gen-bind: lazy binding contracts and eager crossing contracts
 
-gen-bind cites Chitil's central result, contracts as partial identities (S4.2), for its lazy contracts on the values it injects into NixOS modules.
+`gen-bind` takes two different points on the laziness–completeness spectrum Chitil analyses (§2, §4.2, §8).
 
-- `contract.mk` creates a contract record around a `check` predicate. The predicate is Chitil's `prop` combinator for flat types (S2): it tests a value without forcing anything beyond what the predicate demands.
-- `contract.apply` is `assert c`, the partial identity: it returns the value unchanged when the check passes and throws with blame information when it fails. Its provenance argument carries the source and scope into the error message, which is the blame tracking of S5.1.
-- `contract.hasFields`, `contract.isType` and `contract.nonEmpty` are ready-made flat contracts, specific instances of `prop`.
-- `wrap` applies contracts inside each binding's thunk, so an assertion runs only when `evalModules` forces that argument. This is Chitil's core guarantee that unevaluated parts never violate a contract (S2, the Fibonacci example). A module that takes `{ host, ... }:` and never reads `host.system` never triggers a contract on `system`.
-- `wrapAll` computes contracts once for a list of modules. Sharing them is sound because a contract is idempotent (Claim 4.2).
+For module argument injection (`gen-bind/lib/contract.nix` and `lib/wrap.nix`), contracts stay lazy on unread arguments:
 
-gen-bind's contracts are flat `assert`-style checks. It does not implement the `a -> Maybe a` contract type, pattern contracts or disjunction, since the values passed through a binding are mostly flat attrsets and Nix has no user-defined algebraic data types to pattern-match on.
+- `contract.mk { message?; blame?; } check` wraps a Boolean predicate. When the bound argument is never read by the consuming module, the contract never runs — matching Chitil's §2 property that unevaluated parts do not trigger violations. When the argument *is* read, the check forces whatever its predicate inspects: flat checks like `contract.isType` and `contract.hasFields` inspect only the top-level value or key presence, whereas a caller predicate over a whole list or attribute set forces the parts it inspects.
+- `contract.apply` evaluates the predicate and returns the value unchanged when it passes, or throws with the caller's provenance and optional blame text when it fails. That partial-identity shape follows Lemma 4.1 (`assert c ⊑ id`) on flat values; it does not implement Chitil's `a -> Maybe a` type, pattern contracts, or disjunction (`|>`), nor higher-order function contracts (`>->`).
+- `contract.hasFields`, `contract.isType`, and `contract.nonEmpty` are stock flat predicates.
+- `wrap` attaches contracts inside each binding's thunk, so a module that takes `{ host, ... }:` and never reads `host` never triggers `host`'s contract.
+- `wrapAll` computes contracted bindings once for a list of modules. Sharing them is safe because a contract returns its value unchanged or fails, and Nix is pure — evaluating one shared thunk once does not depend on Chitil's unproved Claim 4.2.
+
+At crossing boundaries (`gen-bind/lib/crossing-contract.nix`), `gen-bind` makes the opposite trade-off from Degen, Thiemann, and Wehr (cited in Chitil §8): a contract system cannot be both meaning-preserving and complete, so crossing contracts are first-order data terms (`Any`, `Never`, `Prop`, `Attrs`, `List`, `And`, `OrElse`) checked eagerly before the value crosses, with structural witness paths (`witness.path`, §5.2). Higher-order function contracts (`>->`) are refused at the crossing.
 
 ### gen-schema: lazy refinements
 
-gen-schema applies Chitil's lazy semantics to refinement types on registry instances.
+`gen-schema` applies deferred checking to refinement predicates on registry fields (`gen-schema/lib/refined.nix`, `lib/instance.nix`):
 
-- `refined` attaches refinements `{ check; message; lazy ? false; }` to a type. Each refinement is a predicate that acts as a partial identity on the type's values.
-- When an instance registry validates its fields, a refinement with `lazy = true` does not run at validation time. The field's value is wrapped with `builtins.addErrorContext` and a check that throws on access, so the value behaves exactly like the unwrapped one until the violating part is demanded. This is Lemma 4.1, `assert c v <= v`. Refinements without `lazy` fail immediately.
-- A list of refinements on one type is a conjunction: every refinement must pass. Lemma A.5, `assert c2 . assert c1 = assert (c1 & c2)`, is why checking them in sequence is correct.
+- `refined` attaches refinement records `{ check; message; lazy ? false; }` to a base option type.
+- Strict refinements (`lazy = false`, the default) fail when the field is validated. A refinement with `lazy = true` defers its check until the field is read, wrapping the field value with `builtins.addErrorContext` and a deferred check. If the field is never read, the check never runs; when it is read, the predicate forces whatever it inspects.
+- A list of refinements on one type is checked in sequence, acting as conjunction: every refinement must pass. Because each pure predicate either returns the value unchanged or fails, checking a passing flat predicate twice gives the same value, while the order determines which failure message is reported first.
 
-`blame` builds a `{ field, message }` record for field-level error attribution. It is producer-side reporting of which field and which predicate failed, and does not implement Chitil's higher-order blame or witness tracing.
-
-gen-schema uses `builtins.addErrorContext` and a deferred throw as its laziness mechanism, where the paper constructs `Maybe`-wrapped values. The guarantee is the same: the check runs only when the value is demanded.
+`blame` (`gen-schema/lib/blame.nix`) builds a `{ __blame = true; field; message; }` record for field-level error reporting. It names the field and message and does not implement Chitil's higher-order blame or witness tracing.
 
 ### Why laziness matters here
 
-A gen configuration is evaluated on demand. Scope-graph attributes are computed only when something needs them, and class content stays as `deferredModule` thunks until `evalModules` imports it. Lazy contracts keep that property.
+A Gen configuration is evaluated on demand. Scope-graph attributes are computed only when something needs them, and class content stays as `deferredModule` thunks until `evalModules` imports it. Lazy binding contracts and lazy refinements preserve that property for unread parts:
 
-- **Contracts add no demand.** If contracts were eager, attaching one to a binding would force the binding, which forces the attribute behind it and possibly a whole subtree. Lemma 4.1 says `assert c v` is no more defined than `v`, so a contract cannot introduce new demand.
-- **Unbuilt hosts cost nothing.** A fleet may declare hundreds of hosts while one `nix build` targets one host. The other hosts' bindings are never demanded, so their contracts never run. This is the S2 property: "a computation may succeed without any contract violation error, if it only demands those data structure parts that meet the contract."
+- **Unread bindings never run.** A contract on an argument a module never reads never runs. When the argument is read, the check runs its predicate and forces whatever that predicate looks at — for a flat value that adds no demand beyond reading the value itself, while a predicate over a whole list or attribute set forces what it inspects.
+- **Unbuilt hosts cost nothing.** A fleet may declare hundreds of hosts while one `nix build` targets one host. The other hosts' bindings are never demanded, so their contracts never run. This is the §2 property: "a computation may succeed without any contract violation error, if it only demands those data structure parts that meet the contract."
 - **Checks run where values are used.** A lazy refinement on a registry field, for example a port with `check = p: p > 0 && p < 65536; lazy = true;`, fires when that host's port is read, as part of normal evaluation, with no separate pass that materialises the whole graph.
-- **Repeated application is safe.** The same aspect can be reached along several scope-graph paths. Idempotence (Claim 4.2) means a contract applied twice to a value behaves as if applied once, independent of `wrapIdentity` deduplication.
+- **Pure checks compose cleanly.** Because each contract predicate is pure and returns the checked value unchanged when it passes, sharing a checked binding in `wrapAll` or applying passing checks along multiple paths does not alter the value.
 
 ## Appendix: Follow-up Work
 
@@ -94,9 +94,9 @@ A gen configuration is evaluated on demand. Scope-graph attributes are computed 
 
 - **Dependent function contracts (Section 9, `>>->`).** Chitil's `>>->` lets the post-condition read the actual argument, and notes that this breaks laziness. In Nix it would allow relational contracts such as "the output module's `networking.hostName` equals the input `host.name`". Such a contract forces the argument. Some bindings, such as a host's entity context, are always forced by the host's configuration, and for those a dependent contract adds no evaluation cost.
 
-- **Pattern contracts (Sections 3-4).** gen-bind has flat predicate contracts only. Pattern contracts with disjunction (`|>`) would give structural contracts on nested attrsets, such as "either `{ type = "host"; addr = ...; }` or `{ type = "user"; shell = ...; }`", matching the top-level keys and attaching sub-contracts to fields. This is Chitil's `pCons` and `pNil` with the attrset replacing the list constructors.
+- **Pattern contracts (Sections 3-4).** `gen-bind/lib/contract.nix` has flat predicate contracts only, while `gen-bind/lib/crossing-contract.nix` checks structured `Attrs` and `List` terms eagerly. Lazy pattern contracts with disjunction (`|>`) would check nested attrsets one constructor at a time without forcing unread siblings.
 
-- **Witness tracing (Section 5.2).** gen-bind's blame messages carry provenance (source, scope) and no structural witness, the path through the data to the violation. Chitil accumulates `String -> String` context transformers along the path. In Nix this is attrpath accumulation, reporting `host.users.tux.shell`.
+- **Witness tracing for lazy binding contracts (Section 5.2).** Crossing contracts already report structural `witness.path`, whereas lazy `contract.apply` messages carry provenance (source, scope) without an attrpath witness. Threading an attrpath prefix through recursive lazy wrappers would report paths such as `host.users.tux.shell` without eager traversal.
 
 - **Contract algebra for simplification (Section 4, Figure 4).** The laws `true & c = c`, `c & true = c` and `true >-> true = true` allow simplifying contract expressions ahead of time. gen-bind and gen-schema check every contract independently. A composition layer could fuse `hasFields ["name"] & hasFields ["system"]` into `hasFields ["name" "system"]` and drop `true >-> true` on pass-through bindings.
 
@@ -112,7 +112,7 @@ A gen configuration is evaluated on demand. Scope-graph attributes are computed 
 
 ### Research Directions
 
-- **Completeness against meaning preservation.** Degen, Thiemann and Wehr (2012, cited as [8]) prove no contract system is both meaning-preserving and complete. Chitil's system preserves meaning and is incomplete: a violation in a part never demanded is never detected. For a fleet that is useful, since unbuilt hosts pass silently. Fleet-wide validation tooling would want a complete mode that forces every contract. Whether one library can offer both modes cleanly, or whether completeness needs full materialisation and eager checking, is open.
+- **Completeness against meaning preservation.** Degen, Thiemann, and Wehr (cited as [7, 8] in §8) classify contract systems by meaning preservation versus completeness. Chitil's lazy contracts preserve meaning and are incomplete: a violation in a part never demanded is never detected. `gen-bind` uses lazy contracts for unread module bindings and eager, first-order crossing contracts where completeness is required. Whether one combinator layer can switch cleanly between lazy per-element checks and eager full-tree checks remains open.
 
 - **Contract inference from option types.** gen-schema refinements are declared by hand. Chitil's type-directed combinators suggest deriving contracts from NixOS option types: `lib.types.int` gives `contract.isType "int"`, `lib.types.enum vals` gives a membership check, and `lib.types.attrsOf t` gives a recursive pattern contract.
 
