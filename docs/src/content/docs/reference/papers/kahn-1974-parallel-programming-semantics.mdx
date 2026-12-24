@@ -63,7 +63,7 @@ Gen takes Kahn's demand discipline — monotone data produced incrementally as i
 
 - Accessor functions play the part of Kahn channels: data flows through function calls, with no shared state.
 - A `builtins.genericClosure` traversal is a station consuming channel data as it arrives.
-- Nix's lazy evaluation is Kahn's delay rule: "start unfolding a recursive call when output is requested, not when input is presented" (§4).
+- Nix's lazy evaluation follows Kahn's delay rule for unfolding recursive calls: "not to start when input is presented but when output is requested" (§4).
 - `gen-scope`'s memoisation on each node's `_eval` plays the part of channel history: once produced, a value persists.
 
 ### gen-product
@@ -102,7 +102,7 @@ Property 1, the minimal solution as the limit of a Kleene ascending chain, is th
 
 ### Research Directions
 
-- **Non-determinism.** Kahn notes (S6) that his model "can produce only determinate programs" and that extending it to non-deterministic programs is "far from obvious". Gen's results do not depend on evaluation order. A future feature whose winner depended on evaluation order would introduce non-determinism, and Kahn's WARN primitive (S6, iv), which outputs on either of two input events, is a prototype of non-deterministic merge. Knowing the boundary of determinism would show which future features are safe.
+- **Non-determinism.** Kahn notes (§6) that his model "can produce only determinate programs" and that extending it to non-deterministic programs is "far from obvious". Gen's results do not depend on evaluation order. Any feature whose winner depended on evaluation order would introduce non-determinism, and Kahn's `WARN` primitive (§6, iv), which outputs on either of two input events, is a prototype of non-deterministic merge. Knowing the boundary of determinism clarifies which constructs preserve it.
 
 - **Quantitative flow analysis.** Kahn's length function is qualitative (finite or infinite). Tracking the volume of data flowing between scopes would point to flows worth caching or batching.
 
