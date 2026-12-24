@@ -102,6 +102,15 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 	.lede :global(p) {
 		margin: 0;
 	}
+	@media (max-width: 50rem) {
+		.lede {
+			font-size: 1rem;
+			line-height: 1.65;
+		}
+		.sechead {
+			margin-bottom: 1.25rem;
+		}
+	}
 	.lede :global(a) {
 		color: var(--sl-color-text-accent);
 		text-decoration-thickness: 1px;

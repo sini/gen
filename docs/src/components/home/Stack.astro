@@ -175,9 +175,13 @@ const layers = [
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0.625rem;
 		}
+		/* Name and description share a line, so each library takes one or two rows. */
 		.libs li {
-			gap: 0.0625rem;
+			display: block;
 			font-size: 0.8125rem;
+		}
+		.libs li code {
+			margin-inline-end: 0.5rem;
 		}
 		.libs code {
 			font-size: 0.8125rem;

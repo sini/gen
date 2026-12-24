@@ -73,6 +73,15 @@ const { title, href, who, more, tinted = false } = Astro.props;
 		font-weight: 600;
 		color: var(--sl-color-text-accent);
 	}
+	@media (max-width: 30rem) {
+		.tile {
+			padding: 0.875rem 1rem;
+			gap: 0.25rem;
+		}
+		.more {
+			padding-top: 0.25rem;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.tile {
 			transition: none;

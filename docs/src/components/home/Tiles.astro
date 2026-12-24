@@ -30,6 +30,9 @@ const { cols = 4 } = Astro.props;
 		}
 	}
 	@media (max-width: 30rem) {
+		.tiles {
+			gap: 0.625rem;
+		}
 		.c4 {
 			grid-template-columns: minmax(0, 1fr);
 		}
