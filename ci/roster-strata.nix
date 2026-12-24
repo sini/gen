@@ -9,9 +9,10 @@
 #
 #   nix eval --json './ci#checks.x86_64-linux.readme-strata.strata'
 #
-# It adds only what the declaration does not carry: the order of the values, a display label for
-# each, and the hub path each publishes. The member → stratum map is read, never restated, so a
-# roster change moves this value in the same commit. A stratum value with no entry in `order` is
+# It adds what the declaration does not carry: the order of the values and a display label for each,
+# both written here, and the hub path each publishes, read off the flake's `lib`. The member →
+# stratum map is read, never restated, so a roster change moves this value in the same commit, and a
+# bucket the flake stops publishing drops out of `published`. A stratum value with no entry in `order` is
 # named in `unordered` rather than dropped, and the checks that import this file red on it.
 { gen }:
 let
@@ -39,15 +40,15 @@ let
     retiring = "Retiring";
   };
 
-  # The hub path each value publishes (flake.nix `lib.substrate` … `lib.framework`); `retiring`
-  # publishes none by design.
-  paths = {
-    substrate = "gen.lib.substrate";
-    modules = "gen.lib.modules";
-    aspects = "gen.lib.aspects";
-    framework = "gen.lib.framework";
-    retiring = null;
-  };
+  # The hub path each value publishes, read off the flake's own `lib` (flake.nix `lib.substrate` …
+  # `lib.framework`): a value publishes `gen.lib.<value>` exactly when that attribute exists, and
+  # null otherwise (`retiring`, by design). Only the attribute NAMES are read, so no bucket is forced.
+  paths = builtins.listToAttrs (
+    map (s: {
+      name = s;
+      value = if gen.lib ? ${s} then "gen.lib.${s}" else null;
+    }) order
+  );
 
   sort = builtins.sort builtins.lessThan;
   members = sort (builtins.attrNames strata);

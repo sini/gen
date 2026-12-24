@@ -24,7 +24,16 @@
 let
   text = import ./doc-text.nix { inherit lib; };
   inherit (text) sort spans;
-  s1Of = strata: import ./roster-strata.nix { gen.lib.roster.strata = strata; };
+  # S1 over a seeded declaration: the flake's own `lib`, with `roster.strata` replaced.
+  s1Of =
+    strata:
+    import ./roster-strata.nix {
+      gen = gen // {
+        lib = gen.lib // {
+          roster = { inherit strata; };
+        };
+      };
+    };
   live = import ./roster-strata.nix { inherit gen; };
   readme = builtins.readFile ../README.md;
   catalogue = builtins.readFile ../docs/src/content/docs/reference/libraries.mdx;
