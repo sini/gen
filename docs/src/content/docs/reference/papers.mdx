@@ -23,11 +23,11 @@ full bibliography.
 
 <CardGrid>
 <LinkCard title="Attribute grammars" href="/reference/reading-list/#attribute-grammars"
-  description="Values computed over a tree by local rules, demanded rather than scheduled. Knuth 1968 onward; the reference and higher-order extensions make it fit a configuration graph." />
+  description="Values defined over a tree by local attribute equations. Knuth describes the equations; Gen follows their dependencies on demand. The reference and higher-order extensions make the formalism fit a configuration graph." />
 <LinkCard title="Scope graphs" href="/reference/reading-list/#scope-graphs"
   description="Name resolution as a graph query, separated from the syntax tree. This is the model behind Gen's scope resolution." />
 <LinkCard title="Logic programming" href="/reference/reading-list/#rule-systems-and-logic-programming"
-  description="Policies are rules producing edges. Negation is where the semantics get delicate, and the well-founded and stable-model results are why Gen refuses rather than guesses." />
+  description="Policies are rules producing edges. A program can have several stable models or none; well-founded evaluation gives each atom a true, false or undefined verdict, and Gen refuses a yes/no read of an undefined atom." />
 <LinkCard title="Incremental computation" href="/reference/reading-list/#incremental-computation-and-build-systems"
   description="Demand-driven recomputation with early cutoff. Adapton's demanded-computation graph is the shape Gen's memo plane takes." />
 <LinkCard title="Algebraic graphs" href="/reference/reading-list/#algebraic-graphs"
@@ -86,7 +86,7 @@ Papers a Gen library implements or is directly shaped by.
    [doi:10.1016/0022-0000(93)90024-q](https://doi.org/10.1016/0022-0000(93)90024-q) · [read the paper](https://www.sciencedirect.com/science/article/pii/002200009390024Q/pdf) · [summary](/reference/papers/van-gelder-1993-alternating-fixpoint/)
 17. M. Gelfond and V. Lifschitz, "The stable model semantics for logic programming," 1988.  
    [read the paper](https://cs.utexas.edu/users/vl/papers/stable.ps)
-18. G. Hedin, "Reference Attributed Grammars," 2000.  
+18. G. Hedin, "Reference Attributed Grammars," *Informatica*, vol. 24, no. 3, pp. 301–317, 2000 (section and page numbers in the summary follow the WAGA 1999 workshop version, pp. 153–172).  
    [summary](/reference/papers/hedin-2000-reference-ag/)
 19. G. Hedin and E. Magnusson, "JastAdd—an aspect-oriented compiler construction system," *Science of Computer Programming*, vol. 47, no. 1, pp. 37–58, 2003.  
    [doi:10.1016/s0167-6423(02)00109-0](https://doi.org/10.1016/s0167-6423(02)00109-0) · [read the paper](https://www.sciencedirect.com/science/article/pii/S0167642302001090/pdf) · [summary](/reference/papers/hedin-2003-jastadd-aspect-oriented-ag/)
@@ -140,7 +140,7 @@ Papers a Gen library implements or is directly shaped by.
    [doi:10.1137/0201010](https://doi.org/10.1137/0201010)
 45. P. Tarr, H. Ossher, W. Harrison, and S. M. Sutton, "N degrees of separation," *ICSE99: 1999 International Conference on Software Engineering*, pp. 107–119, 1999.  
    [doi:10.1145/302405.302457](https://doi.org/10.1145/302405.302457) · [read the paper](https://dl.acm.org/doi/pdf/10.1145/302405.302457)
-46. H. Vogt, S. D. Swierstra, and M. Kuiper, "Higher order attribute grammars," *PLDI89: Programming Language Design & Implementation*, pp. 131–145, 1989.  
+46. H. H. Vogt, S. D. Swierstra, and M. F. Kuiper, "Higher order attribute grammars," *PLDI89: Programming Language Design & Implementation*, pp. 131–145, 1989.  
    [doi:10.1145/73141.74830](https://doi.org/10.1145/73141.74830) · [read the paper](https://dspace.library.uu.nl/handle/1874/16594) · [summary](/reference/papers/vogt-1989-higher-order-ag/)
 47. E. Van Wyk, D. Bodin, J. Gao, and L. Krishnan, "Silver: An extensible attribute grammar system," *Science of Computer Programming*, vol. 75, no. 1-2, pp. 39–54, 2010.  
    [doi:10.1016/j.scico.2009.07.004](https://doi.org/10.1016/j.scico.2009.07.004) · [read the paper](https://www.sciencedirect.com/science/article/pii/S0167642309001099/pdf) · [summary](/reference/papers/vanwyk-2010-silver-extensible-ag/)
