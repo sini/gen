@@ -1,12 +1,19 @@
 ---
 title: Inspection
-description: Load a graph and its rules into one set of facts, query it with SQL or selectors, ask why an edge exists, render it, and read gen's common errors.
+description: Load a graph and its rules into one set of facts, query it with SQL or selectors, ask why an edge exists, render it, and read Gen's common errors.
 ---
 
-Four hosts run in two environments, and one database is in maintenance. An access rule lets a web
-server reach a database in its own environment unless the database is in maintenance. The inspector
-loads the hosts, the declared `runsIn` and `maintenance` edges, and the rule, which derives
-`reaches` edges that no declaration states.
+Why can `web-1` reach its database while `web-2` cannot? Start with the edge,
+then ask which rule produced it. The same inspector can draw the graph and list
+every node reachable from a host.
+
+Save this as `platform-inspector.nix`. All the commands on this page read that file.
+Enable `nix-command` and `flakes` in Nix. For plain Nix, enable `nix-command` and
+replace the value of `gen` with `import (builtins.fetchGit "https://github.com/sini/gen") { }`.
+
+The registry lists four hosts and two environments. `runsIn` places each host in
+an environment. The rule grants access within that environment unless the database
+is in maintenance.
 
 ```nix title="platform-inspector.nix"
 let
@@ -39,7 +46,8 @@ let
     (reach "web-1" "db-1" "prod")
     (reach "web-2" "db-2" "dev")
   ];
-  program = gen.program.program (builtins.attrNames register.host ++ builtins.attrNames register.env) declarations;
+  names = builtins.attrNames register.host ++ builtins.attrNames register.env;
+  program = gen.program.program names declarations;
   model = gen.program.model { inherit program; interpretation = [ ]; prior = null; complete = true; };
 in
 gen.inspect.mkInspector {
@@ -47,6 +55,8 @@ gen.inspect.mkInspector {
   minted = { nodes = { }; edges = [ ]; };
 }
 ```
+
+Ask for the source and destination of each access edge:
 
 ```console
 $ nix eval --impure --json --file platform-inspector.nix \
@@ -84,10 +94,10 @@ $ nix eval --impure --json --file platform-inspector.nix \
 }
 ```
 
-`kind = "rule"` says a rule program produced the edge. An edge you declared by hand answers with
-`kind = "declaration"` and the site that declared it instead of `derivations`.
-
-The rule fired because both positive conditions are true and the negative one is false.
+Read the `fired` list one step back. Both hosts run in `prod` and the maintenance
+condition is false. The result has `kind = "rule"`. A declaration has
+`kind = "declaration"` and names its source site. If a declaration and a rule
+both support an edge, both are reasons for that edge.
 
 ## What you can do
 
@@ -98,12 +108,21 @@ The rule fired because both positive conditions are true and the negative one is
 | Query with SQL | `.query "SELECT …"` | Filter and join rows from `edge`, `reaches` and one table per kind. Each distinct result carries a witness. |
 | Display SQL results | `.show "SELECT …"` | Return selected columns without witnesses. Use this for `ORDER BY`, `LIMIT` and `LEFT JOIN`, which `.query` rejects. |
 | Query with selectors | `.select selector` | The same filters as data; the result is again a set of facts |
-| Explain | `.why atom` | The rule and conditions behind a derived edge or a reachability row |
+| Explain | `.why atom` | Trace a derived edge or a reachability row one step back to its supporting facts |
 | Render | `.render.mermaid { } facts`, `.render.dot { } facts` | A diagram, with derived edges dashed; options set the direction, shapes, labels and nesting |
 | Explain reuse | `memo.why`, `whyFor`, `whyNot`, `whyNotFor` | Why an incremental run did or did not recompute a node |
 | Trace values | `.provenance` on module and settings results | Which file or layer set each value (see [Typed Configuration](/features/configuration/)) |
 
 ## Details
+
+### Choosing a query
+
+Use `.query` when you need the evidence for each row. Use `.show` to order or limit
+the results, or to keep unmatched rows in a left join. It returns just the columns
+you select.
+
+A missing attribute reads as `null`. Test for missing values with `IS NULL`.
+Use `IS NOT NULL` to select rows that have a value before comparing an optional field.
 
 ### Rendering
 
@@ -148,9 +167,9 @@ infinitely many paths. Ask `reaches` for what a node reaches and `why` for the e
 
 ### Names are checked
 
-A query naming a table, column, label or `via` that does not exist fails with the list of names
-that do. Without this, `WHERE label = 'reach'` would return `[]` and read as "the rule produced
-nothing":
+The inspector checks table, column, label and `via` names. In the first query, change
+`reaches` to `reach`. The error tells you which labels exist. An empty result would
+have made a typo look like a rule that never fired.
 
 ```
 gen-inspect: unknown label 'reach'; known: maintenance, runsIn, reaches
@@ -158,7 +177,7 @@ gen-inspect: unknown label 'reach'; known: maintenance, runsIn, reaches
 
 ## Common errors
 
-gen fails early and names what it expected. Each message below comes from the current code.
+Look for the last error in the trace. These excerpts identify the input to change.
 
 | Error text | Cause | Fix |
 |---|---|---|
@@ -177,7 +196,7 @@ gen fails early and names what it expected. Each message below comes from the cu
 ### Reading a trace
 
 Nix prints the frames that led to an error above the message, and truncates them by default. The
-last line starting with `error:` is gen's message. Pass `--show-trace` to see every frame. The
+last line starting with `error:` is Gen's message. Pass `--show-trace` to see every frame. The
 first frame naming your own file is usually the line to change.
 
 ---
