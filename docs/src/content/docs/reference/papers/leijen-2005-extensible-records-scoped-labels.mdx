@@ -52,8 +52,9 @@ type the second operation.
 `gen-algebra/lib/rec.nix` stores a stack of values for each label.
 `record.extend` pushes a value. `select` takes the head and `restrict`
 removes it. `has` tests presence and `depth` counts the entries. The derived
-operation `update` replaces the visible value. Selection and restriction
-require a present label.
+operation `update` replaces the visible value. `select` and `update`
+require a present label and throw on an absent one. `restrict` of an absent
+label is the identity, which `upsert` relies on.
 
 The distinction between the internal and external record matters at a module
 boundary. `emit` produces a plain Nix attribute set of visible values.
@@ -72,7 +73,7 @@ Nix attribute. It has no operation for recovering a hidden argument.
 
 ### gen-schema
 
-`applyMixin` checks required labels against the kind record.
+`applyMixin` in `gen-schema/lib/mixin.nix` checks required labels against the kind record.
 `emitModule` in `gen-schema/lib/bridge.nix` uses `emitAll` so that a
 collection field can retain contributions that ordinary selection would hide.
 
