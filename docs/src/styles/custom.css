@@ -173,6 +173,24 @@
   border-radius: 0 !important;
 }
 
+/* A long line scrolls inside its panel. The edges that hide code fade in a
+   light glow, which scrolls away once that edge is reached, so a cut-off line
+   reads as scrollable on touch screens that hide the scrollbar. */
+.expressive-code .frame pre {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sl-color-gray-4) transparent;
+  background-image:
+    linear-gradient(to right, var(--sl-color-code-bg) 40%, transparent),
+    linear-gradient(to left, var(--sl-color-code-bg) 40%, transparent),
+    linear-gradient(to right, color-mix(in srgb, var(--sl-color-code-fg) 22%, transparent), transparent),
+    linear-gradient(to left, color-mix(in srgb, var(--sl-color-code-fg) 22%, transparent), transparent);
+  background-position: left center, right center, left center, right center;
+  background-size: 2.5rem 100%, 2.5rem 100%, 0.875rem 100%, 0.875rem 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
 .expressive-code .frame.has-title .header {
   background: var(--sl-color-code-bg) !important;
   color: var(--sl-color-code-fg);
@@ -206,4 +224,9 @@
   --ec-tm-insBrdCol: color-mix(in srgb, var(--sl-color-green) 50%, transparent);
   --ec-tm-delBg: color-mix(in srgb, var(--sl-color-red) 16%, transparent);
   --ec-tm-delBrdCol: color-mix(in srgb, var(--sl-color-red) 50%, transparent);
+}
+
+/* Starlight sets the search shortcut hint at 12px; keep chrome text at 13px or more. */
+.mnav site-search kbd {
+  font-size: 0.8125rem;
 }
