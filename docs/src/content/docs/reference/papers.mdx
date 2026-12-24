@@ -10,9 +10,8 @@ resolution. Incremental rebuild is self-adjusting computation. Policies producin
 logic program with negation, with the termination and well-founded semantics questions that come
 with it.
 
-Gen draws on published work across these areas. Each paper summary below says what the paper shows
-and which ideas Gen takes from it. A proof in a paper covers Gen only where Gen meets the
-conditions of that proof.
+Gen draws on published work across these areas. Each paper summary below says what the paper shows,
+which ideas Gen takes from it, and what each result commits Gen to.
 
 <Aside type="tip" title="New here?">
 The [reading list](/reference/reading-list/) is the guided path — which papers
@@ -30,7 +29,7 @@ full bibliography.
 <LinkCard title="Logic programming" href="/reference/reading-list/#rule-systems-and-logic-programming"
   description="Policies are rules producing edges. Negation is where the semantics get delicate, and the well-founded and stable-model results are why Gen refuses rather than guesses." />
 <LinkCard title="Incremental computation" href="/reference/reading-list/#incremental-computation-and-build-systems"
-  description="Marking what an edit can affect and recomputing on demand; gen-memo's lower-level drivers also stop where a recomputed value is unchanged." />
+  description="Demand-driven recomputation with early cutoff. Adapton's demanded-computation graph is the shape Gen's memo plane takes." />
 <LinkCard title="Algebraic graphs" href="/reference/reading-list/#algebraic-graphs"
   description="Graphs as an algebra with total constructors: in Mokhov's algebra every expression is a valid graph (gen-scope's constructors follow this), while gen-graph reads caller data through accessor functions." />
 <LinkCard title="Feature orientation" href="/reference/reading-list/#feature-oriented-and-aspect-oriented"
