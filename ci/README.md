@@ -843,3 +843,43 @@ same-build, ±0.1% relative cross-build; `gc`/`cpu` never gated) is a re-measure
 is the lab's; this roster compares within one committed baseline and stays exact. Same
 update-in-PR policy as above: a legitimate lab re-measure that shifts a baseline is re-pinned here
 with its cited numbers updated in the same PR — never lower a floor or delete a workload to pass.
+
+## Docs examples — the checked transcripts
+
+`nix run ./ci#docs-examples` evaluates every checked transcript in the docs and inventories every
+other article fence. It is the lane's acceptance command; run it from a checkout, under the
+standing memory cap, before landing a change to a checked fence, its transcript or the hub's
+library source.
+
+- **What is checked.** A `nix` fence that `ci/docs-examples.py`'s `PILOT` table names, followed by
+  a `console` transcript of `nix eval --impure --json --file <name>`. The printed output is
+  compared with the evaluated output as canonical JSON. Every other fence has one row in
+  `ci/docs-examples.pending` (`pending`, `manual` or `held`); none of those is a pass, and held
+  fences are listed as not evaluated on every run.
+- **Pinned inputs.** The fence's one `builtins.getFlake "github:sini/gen"` is replaced by the hub
+  at its committed HEAD, and the source is evaluated with `--option pure-eval true`, so the only
+  inputs a fence can reach are the hub's locked ones. An unpinned fetch is refused by the evaluator
+  (`'fetchTarball' requires a 'sha256' argument`).
+- **One pinned evaluator.** The app runs the upstream Nix that `ci/flake.lock` pins as
+  gen-harness's `nix-upstream` input, the release the harness's `nix` column installs, and the
+  script refuses an evaluator whose version line is not that input's `original.ref`.
+- **Selection.** With no option every checked transcript runs (two to three seconds).
+  `-- --changed-since <rev>` runs all of them when a checked fence, its transcript or any
+  hub-source path (`HUB_SOURCE` in the script: the root flake, its lock, `default.nix`, `lib/`,
+  `flakeModules/`, the checker, the ci lock and ci flake) changed since `<rev>`, and none of them
+  for a prose-only edit. `-- --page <slug>` narrows either.
+- **Failure output.** Each failure names `slug:line`: a transcript mismatch prints a unified diff
+  of printed against evaluated; an evaluation error prints the evaluator's exit and stderr (an
+  unpinned fetch is labelled as refused by pure evaluation); a census disagreement names the
+  unclassified fence or the row with no fence; an evaluator that disagrees with the lock, or
+  uncommitted library source, is refused before anything is evaluated. The last line is always
+  `checked: S selected, M matched, F failed | census: P pending, K manual, H held`.
+
+Its planted failures are four `nix flake check ./ci` cells, `docs-examples-{transcript,hub-lib,unpinned,prose}`
+(`docs-examples-planted.nix`, arms in `docs-examples-planted.sh`). Each runs a control arm that
+must pass and a planted arm that must fail with its own message, in the build sandbox, from a copy
+of the tree whose root lock is re-pinned to local paths: an edited transcript value; a
+`lib/compose.nix` edit that drops `override`'s appended modules (the incremental page prints
+`"warm": "30d"` and evaluates `"7d"`); an unpinned `fetchTarball` in a checked fence; and a
+prose-only page edit, which must select nothing while a comment-only fence edit selects all. A seed
+that changes nothing reds its cell.
