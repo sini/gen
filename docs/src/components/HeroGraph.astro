@@ -26,7 +26,8 @@ interface Props {
 
 const { hero = false } = Astro.props;
 
-type Node = { x: number; y: number; label?: string; hue: string };
+// `below` puts a label under its node where the space above is crossed by edges.
+type Node = { x: number; y: number; label?: string; below?: boolean; hue: string };
 
 const accent = 'var(--sl-color-accent)';
 const blue = 'var(--sl-color-blue)';
@@ -44,12 +45,12 @@ const placed: Node[] = [
   { x: 196, y: 170, hue: purple },
   { x: 342, y: 62, label: 'host', hue: accent },
   { x: 356, y: 178, hue: accent },
-  { x: 392, y: 262, label: 'user', hue: accent },
+  { x: 392, y: 262, label: 'user', below: true, hue: accent },
   { x: 452, y: 120, label: 'service', hue: green },
   { x: 486, y: 216, hue: green },
   { x: 548, y: 58, label: 'network', hue: blue },
   { x: 578, y: 158, hue: green },
-  { x: 622, y: 252, label: 'secret', hue: orange },
+  { x: 622, y: 252, label: 'secret', below: true, hue: orange },
   { x: 676, y: 118, label: 'fleet', hue: accent },
   { x: 700, y: 208, hue: orange },
 ];
@@ -84,9 +85,9 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
 
 {hero && (
 <div class="hero-graph" aria-hidden="true">
-  <svg viewBox="0 0 395 270" role="presentation" preserveAspectRatio="xMidYMid meet">
-    {edges.map((e, i) => <path class="edge" d={path(e)} style={`--i:${i}`} />)}
-    {edges.map((e, i) => <path class="pulse" d={path(e)} style={`--i:${i}`} />)}
+  <svg viewBox="0 0 395 282" role="presentation" preserveAspectRatio="xMidYMid meet">
+    {edges.map((e, i) => <path class="edge" d={path(e)} pathLength="1" style={`--i:${i}`} />)}
+    {edges.map((e, i) => <path class="pulse" d={path(e)} pathLength="1" style={`--i:${i}`} />)}
     {
       nodes.map((n, i) => (
         <circle
@@ -101,7 +102,7 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
     {
       nodes.map((n, i) =>
         n.label ? (
-          <text class="label" x={n.x} y={n.y - 17} text-anchor="middle" style={`--i:${i}`}>
+          <text class="label" x={n.x} y={n.below ? n.y + 25 : n.y - 16} text-anchor="middle" style={`--i:${i}`}>
             {n.label}
           </text>
         ) : null
@@ -126,9 +127,8 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
 
   .edge {
     fill: none;
-    stroke: var(--sl-color-gray-5);
+    stroke: color-mix(in srgb, var(--sl-color-gray-4) 70%, transparent);
     stroke-width: 1.1;
-    pathLength: 1;
     stroke-dasharray: 1 1;
     stroke-dashoffset: 1;
     animation: draw 0.8s ease-out forwards;
@@ -141,7 +141,6 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
     stroke: var(--sl-color-accent-high);
     stroke-width: 2;
     stroke-linecap: round;
-    pathLength: 1;
     stroke-dasharray: 0.05 0.95;
     stroke-dashoffset: 1;
     opacity: 0;
@@ -165,11 +164,18 @@ const path = ({ a, b }: { a: Node; b: Node }) => {
     fill: color-mix(in srgb, var(--hue) 14%, var(--sl-color-bg));
   }
 
+  /* A halo in the page colour keeps a label readable where an edge passes
+     behind it. */
   .label {
-    fill: var(--sl-color-gray-3);
+    fill: var(--sl-color-gray-2);
+    stroke: var(--sl-color-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    paint-order: stroke;
     font-family: var(--sl-font-mono, var(--__sl-font-mono));
-    font-size: 13px;
-    letter-spacing: 0.02em;
+    font-size: 13.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
     opacity: 0;
     animation: fade 0.6s ease-out forwards;
     animation-delay: calc(0.9s + var(--i) * 42ms);
