@@ -1516,6 +1516,9 @@ const description = live
     .narrator {
       font-size: 1.125rem;
     }
+    .bar {
+      font-size: 13px;
+    }
   }
 
   @container (max-width: 459px) {
@@ -1612,7 +1615,7 @@ const description = live
 
   .ln {
     text-align: right;
-    color: #747e92;
+    color: #a3acbd;
   }
 
   /* A line too long for the card wraps under itself, indented. Its text is laid out once,
@@ -1635,7 +1638,7 @@ const description = live
 
   .ghost-t {
     visibility: hidden;
-    opacity: 0.4;
+    opacity: 0.75;
   }
 
   .dl.preview .ghost-t {
@@ -1647,10 +1650,11 @@ const description = live
     transition: opacity 0.4s;
   }
 
-  /* Earlier lines stay, dimmed; the newest is highlighted. */
+  /* Earlier lines stay, dimmed; the newest is highlighted. Dimmed, every token and line
+     number still clears 4.5:1 on the panel; so does the ghost of a line not yet typed. */
   .dl:not(.cur) .typed-t,
   .dl:not(.cur) .ln {
-    opacity: 0.55;
+    opacity: 0.8;
   }
 
   .dl.cur {
