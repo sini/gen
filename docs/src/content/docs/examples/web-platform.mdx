@@ -26,14 +26,15 @@ queries the edges it produces.
 
 ## The whole example
 
-Save as `web-platform.nix`. It loads Gen with `builtins.fetchGit` (no flakes required); inside a
-flake, replace the first line with `gen = inputs.gen.lib.roster;` (or
-`gen = (builtins.getFlake "github:sini/gen").lib.roster;`).
+Save as `web-platform.nix` and run with `nix-command` enabled. It loads Gen with
+`builtins.fetchGit` (no flakes required); inside a flake, replace the `gen =` binding with
+`gen = inputs.gen.lib.roster;` (or `gen = (builtins.getFlake "github:sini/gen").lib.roster;` with
+`flakes` enabled and `--impure`).
 
 ```nix title="web-platform.nix"
 let
   gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
-  # With flakes: gen = (builtins.getFlake "github:sini/gen").lib.roster;
+  # With flakes (run with --impure): gen = (builtins.getFlake "github:sini/gen").lib.roster;
   inherit (gen) program graph;
 
   hosts = {
@@ -96,7 +97,7 @@ in
   reachableFromWebProdWest = graph.reachableFrom g "web-prod-west";
   whoReachesDbProdEast = graph.dependents { } g "db-prod-east";
   usEast = graph.select g (d: d.dc == "us-east");
-  quarantined = (model.resolve "reaches:web-prod-east:db-prod-west").included;
+  westReachable = (model.resolve "reaches:web-prod-east:db-prod-west").included;
 }
 ```
 
@@ -105,9 +106,9 @@ in
 2. One rule per webserver and database pair. `pos` lists the atoms that must be true and
    `neg` the atoms that must be false.
 3. `model` solves the program. Every atom is true, false or undefined.
-4. A rule with a `label` denotes an edge from its first relatum to its second. `ruleEdges`
-   returns those whose head the model includes, and fails with an error on an undefined head
-   rather than dropping it.
+4. A rule with a `label` denotes an edge from its first relatum to its second.
+   `ruleEdges.reached` returns the edges whose head the model includes, and `ruleEdges` fails with
+   an error on an undefined head rather than dropping it.
 5. The edges form an ordinary accessor graph, so every `gen-graph` query works on them.
 
 It evaluates to:
@@ -120,15 +121,15 @@ $ nix eval --json --file web-platform.nix
     { "from": "web-prod-east", "label": "reaches", "to": "db-prod-east" },
     { "from": "web-prod-west", "label": "reaches", "to": "db-prod-east" }
   ],
-  "quarantined": false,
   "reachableFromWebProdWest": ["db-prod-east"],
   "usEast": ["db-dev-east", "db-prod-east", "web-dev-east", "web-prod-east"],
+  "westReachable": false,
   "whoReachesDbProdEast": ["web-prod-east", "web-prod-west"]
 }
 ```
 
 No dev webserver reaches a prod database. `db-prod-west` is in `prod`, but its quarantine
-fact makes the negative condition fail, so no webserver reaches it. `web-prod-west` crosses
+fact makes the negative condition fail, so `westReachable` is `false`. `web-prod-west` crosses
 datacenters to reach `db-prod-east`. To keep traffic inside a datacenter, add a
 `sameDc` fact and put it in the rule's `pos` list.
 
@@ -142,8 +143,8 @@ datacenters to reach `db-prod-east`. To keep traffic inside a datacenter, add a
 | `acl`, `g`, `reachableFrom`, `dependents`, `select` | edges and queries over them | [Graphs and Queries](/features/graphs/) |
 | asking why an edge exists | `gen-inspect` over the program and its model | [Inspection](/features/inspection/) |
 
-In a full configuration the hosts are instances in a registry, as in [A Small
-Deployment](/examples/small-deployment/), and the firewall rules on each database host are built from
+In a full configuration, hosts can be instances in a registry (as in
+[A Small Deployment](/examples/small-deployment/)) and a database host's firewall module can read
 `whoReaches…` queries like the one above.
 
 <CardGrid>
