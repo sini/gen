@@ -14,7 +14,7 @@ const { title, href, who, more, tinted = false } = Astro.props;
 <a class:list={['tile', { tinted }]} href={href}>
 	{who && <span class="who">{who}</span>}
 	<h3>{title}</h3>
-	<p><slot /></p>
+	<div class="body"><slot /></div>
 	{more && <span class="more">{more} <Arrow /></span>}
 </a>
 
@@ -40,15 +40,21 @@ const { title, href, who, more, tinted = false } = Astro.props;
 	h3 {
 		margin: 0;
 		font-size: 1rem;
+		line-height: 1.35;
 		font-weight: 600;
 		letter-spacing: -0.01em;
 		color: var(--sl-color-white);
 	}
-	p {
+	/* The page writes the body as markdown, which arrives as its own <p>. */
+	.body,
+	.body :global(p) {
 		margin: 0;
 		color: var(--sl-color-gray-3);
 		font-size: 0.875rem;
 		line-height: 1.55;
+	}
+	.body :global(p + p) {
+		margin-top: 0.5rem;
 	}
 	.who {
 		font-size: 0.75rem;
