@@ -82,7 +82,7 @@ A semantic dependency arises when an equation actually reads a value.
 ### gen-select
 
 `adapters.scope.mkContext` supplies the scope operations used by selectors.
-For example, `within` tests a position relative to another position. A selector
+For example, `within` tests whether any ancestor matches a selector. A selector
 tests a candidate. A reference-valued attribute can instead return that candidate's
 identifier for use in a later computation.
 
