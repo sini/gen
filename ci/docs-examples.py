@@ -47,6 +47,11 @@ PILOT = {
     "features/incremental": ("warm-edit.nix",),
     "features/registries": ("hosts-and-admins.nix",),
     "features/rules": ("platform-acl.nix", "roles.nix"),
+    "understand/argument-injection": ("monitoring.nix", "service.nix"),
+    "understand/features": ("features.nix",),
+    "understand/graph": ("fleet.nix",),
+    "understand/on-demand": ("domains.nix",),
+    "understand/rules": ("access.nix", "primary.nix"),
 }
 
 
@@ -192,10 +197,16 @@ def canonical(text):
 
 
 def check(binary, url, name, block, printed, timeout=60):
-    ref = 'builtins.getFlake "github:sini/gen"'
-    if block.body.count(ref) != 1 or block.body.count("builtins.getFlake") != 1:
+    flake = 'builtins.getFlake "github:sini/gen"'
+    git = 'builtins.fetchGit "https://github.com/sini/gen"'
+    inputs = block.body.count("builtins.getFlake") + block.body.count("builtins.fetchGit")
+    if inputs != 1 or block.body.count(flake) + block.body.count(git) != 1:
         raise ValueError("expected one hub input")
-    source = block.body.replace(ref, "builtins.getFlake " + json.dumps(url))
+    base, _, rev = url.removeprefix("git+").partition("?rev=")
+    pinned = "builtins.fetchGit { url = %s; rev = %s; }" % (json.dumps(base), json.dumps(rev))
+    source = block.body.replace(flake, "builtins.getFlake " + json.dumps(url)).replace(
+        git, pinned
+    )
     with tempfile.TemporaryDirectory() as temp:
         file = Path(temp) / name
         file.write_text(source)
