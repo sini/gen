@@ -45,8 +45,10 @@ still apply to them in full.
   paths (`den-ag-design:`), session history or arc names.
 - **Accurate to the code.** Every library name, function name and behaviour on
   a page matches the source at the current lock. The roster is
-  `lib/mkGenLibs.nix`. gen is pre-release: document what ships today, never removed or renamed features.
-- **Organise by domain, not by repository.** Pages cover what gen does (graphs
+  `lib/mkGenLibs.nix`. Pages describe final Gen with no hedging: a launch claim
+  that waits on work is tracked as work, never softened on the page. Never document removed or
+  renamed features.
+- **Organise by domain, not by repository.** Pages cover what Gen does (graphs
   and queries, typed configuration, aspects, policies, incremental evaluation,
   delivery) and name the library that provides it in passing. The library and
   stratum layout is an implementation detail that will change.
