@@ -1,18 +1,24 @@
 ---
 title: Rules That Add Relationships
-description: Rules with positive and negative conditions are solved together as one stratified logic program, under the well-founded model, and the relations that hold become edges.
+description: Derive an access list from a logic program with negation and read true, false and undefined answers.
 ---
 
-A company runs web servers and databases in two environments and needs an access list: which
-web servers may connect to which databases. The rule is short: a web server may reach a database
-in the same environment, unless that database is down. Writing out every allowed pair by hand would repeat that sentence for every
-pair of hosts, and the list would go stale the moment a host changes.
+Which databases can each web server reach? Allow access within the same environment
+unless the database is down. That gives you three connections across six hosts.
+Both production web servers use `db-prod-east` because `db-prod-west` is down.
 
-In gen you state the sentence once as a **rule** and let gen work out the pairs.
+A **fact** states something you know. A **rule** states what follows if its
+conditions hold. Gen solves the rules together and turns the conclusions you
+label into edges.
 
-```nix
+Save the file as `access.nix`. Enable `nix-command` and run the command below
+the file. The first run fetches Gen from GitHub. For the flake route, enable
+`flakes` too and replace the value of `gen` with
+`(builtins.getFlake "github:sini/gen").lib.roster`.
+
+```nix title="access.nix"
 let
-  gen = inputs.gen.lib.roster;
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
 
   hosts = {
     web-prod-east = { role = "webserver"; env = "prod"; dc = "us-east"; };
@@ -30,6 +36,7 @@ let
   #   reach:W:D  holds if  same-env:W:D  holds,  and not  down:D
   reachRules = builtins.concatMap (w: map (d: {
     head = "reach:${w}:${d}";
+    label = "may-reach";
     pos = [ "same-env:${w}:${d}" ];
     neg = [ "down:${d}" ];
     relata = [ w d ];
@@ -42,65 +49,89 @@ let
       else [ ]) databases) webservers
     ++ [ { head = "down:db-prod-west"; relata = [ "db-prod-west" ]; } ];
 
+  declarations = facts ++ reachRules;
   acl = gen.program.model {
-    program = gen.program.program (builtins.attrNames hosts) (facts ++ reachRules);
+    program = gen.program.program (builtins.attrNames hosts) declarations;
     interpretation = [ ];
     prior = null;
     complete = true;
   };
 in
-# Each reach rule whose head holds becomes an edge between its relata.
-map (r: {
-  from = builtins.elemAt r.relata 0;
-  to = builtins.elemAt r.relata 1;
-  label = "may-reach";
-}) (builtins.filter (r: (acl.resolve r.head).included) reachRules)
+(gen.program.ruleEdges acl declarations).reached
 ```
 
-```text
-[ { from = "web-dev-west";  to = "db-dev-west";  label = "may-reach"; }
-  { from = "web-prod-east"; to = "db-prod-east"; label = "may-reach"; }
-  { from = "web-prod-west"; to = "db-prod-east"; label = "may-reach"; } ]
+```console
+$ nix eval --impure --json --file access.nix
+[
+  {"from":"web-dev-west","label":"may-reach","to":"db-dev-west"},
+  {"from":"web-prod-east","label":"may-reach","to":"db-prod-east"},
+  {"from":"web-prod-west","label":"may-reach","to":"db-prod-east"}
+]
 ```
 
 ## How it works
 
-A rule has a **head**, the fact it concludes, and two lists of conditions. Every fact in `pos`
-must hold and no fact in `neg` may hold. A declaration with no conditions is a plain fact, such as
-`down:db-prod-west`. `relata` names the nodes the head is about.
+Each rule has a **head**, the conclusion it supports. The strings naming the head
+and its conditions are **atoms**. Every atom in `pos` must be true and every
+atom in `neg` must be false for the rule to fire. A rule with no conditions
+states a fact. The `relata` are the nodes the rule concerns.
 
-`program` collects the rules, and `model` solves them all together. `acl.resolve` then gives a
-verdict for each fact. `web-prod-west` may not reach `db-prod-west`, because that database is
-down. It may still reach `db-prod-east`, which is in the same environment. The last step turns
-each concluded `reach` fact into a labelled edge, and from there the queries from
-[Your Configuration as a Graph](/understand/graph/) work on the result.
+Take the pair `web-prod-west` and `db-prod-east`. They share an environment,
+so the program contains a fact for that pair. Nothing says that `db-prod-east`
+is down. The access rule fires. For `db-prod-west`, the explicit `down` fact
+blocks the rule.
 
-Bring `db-prod-west` back up by deleting one fact, and the allowed pairs change with it.
+`program` collects the declarations and `model` solves them. Use `acl.resolve`
+to ask about one atom. For all the allowed pairs, `ruleEdges` returns the
+`reached` list shown above. Use it as the edge set for a
+[graph query](/understand/graph/).
 
 ## When rules contradict each other
 
-Some rule sets have no clear answer. Suppose each production database is the primary only if the
-other one is not:
+Suppose each production database is primary if the other one is not.
+Nothing else decides which is primary. Save this second file as `primary.nix`
+and run it the same way:
 
-```nix
-{ head = "primary:db-prod-east"; neg = [ "primary:db-prod-west" ]; relata = [ "db-prod-east" ]; }
-{ head = "primary:db-prod-west"; neg = [ "primary:db-prod-east" ]; relata = [ "db-prod-west" ]; }
+```nix title="primary.nix"
+let
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
+  model = gen.program.model {
+    program = gen.program.program [ "db-prod-east" "db-prod-west" ] [
+      { head = "primary:east"; neg = [ "primary:west" ]; relata = [ "db-prod-east" ]; }
+      { head = "primary:west"; neg = [ "primary:east" ]; relata = [ "db-prod-west" ]; }
+    ];
+    interpretation = [ ];
+    prior = null;
+    complete = true;
+  };
+in
+{
+  flag = (model.resolve "primary:east").flag;
+  inherit (model) undefinedAtoms;
+}
 ```
 
-Neither fact can be settled, so gen gives both a third verdict, **undefined**. They are listed in
-the model's `undefinedAtoms`, and their `flag` reads `"U"`. Asking for a plain yes or no with
-`included` fails with an error that says the fact is undefined. A contradiction in your rules
-always shows up in `undefinedAtoms`, and any plain read of it stops evaluation.
+```console
+$ nix eval --impure --json --file primary.nix
+{"flag":"U","undefinedAtoms":["primary:east","primary:west"]}
+```
+
+Both atoms have a third verdict, **undefined**. Asking for `.included` instead
+of `.flag` here raises an error naming the undefined atom. An independent fact
+can settle a cycle. An atom outside the cycle can also be undefined if its
+answer depends on one inside it. [Rules](/features/rules/) explains how to
+read answers while more rules are arriving.
 
 ## The theory
 
-A set of rules with negative conditions is a **logic program**. When no fact depends on its own
-negation, the program can be solved in layers, called strata: settle everything a negation reads
-first, then everything that uses it. Apt, Blair and Walker showed that such stratified programs
-have one natural answer. For programs where negation does form a cycle, as in the primary
-example, the **well-founded model** gives every fact true, false or undefined. gen's solver
-computes that model with Van Gelder's alternating fixpoint. See our readings of
-[Apt, Blair & Walker (1988)](/reference/papers/apt-1988-towards-theory-declarative-knowledge/)
-and [Van Gelder (1993)](/reference/papers/van-gelder-1993-alternating-fixpoint/).
+A logic program is **stratified** when its dependencies admit layers in which
+each negative condition refers to a lower layer. The access example has this
+shape. The primary example has a cycle through negation, so it does not.
+
+Gen uses the **well-founded model** for both. Each atom is true, false or
+undefined. Gen's solver computes this model with Van Gelder's alternating
+fixpoint. See [Apt, Blair & Walker (1988)](/reference/papers/apt-1988-towards-theory-declarative-knowledge/)
+on stratification and [Van Gelder (1993)](/reference/papers/van-gelder-1993-alternating-fixpoint/)
+on the alternating fixpoint.
 
 Next: [Values Computed on Demand](/understand/on-demand/).
