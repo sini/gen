@@ -345,7 +345,7 @@ const edgesFor = (l: (typeof layouts)[number]) =>
         if (outside(p, quad(s, c, t, i / 60), 2) < 0) throw new Error(`HeroGraph: ${l.name} edge ${k} runs through ${p.id}`);
       }
     }
-    return [{ id: `e:${k}`, d: curve(s, c, t), derived: e.hasRule, rails: e.label === 'replicaOf' ? rails(s, c, t) : undefined, only }];
+    return [{ id: `e:${k}`, d: curve(s, c, t), derived: e.hasRule, rails: e.label === 'replicaOf' ? rails(s, c, t) : undefined, only, top: !!a.service }];
   });
 
 const drawn = layouts.map((l) => ({ ...l, edges: edgesFor(l) }));
@@ -778,7 +778,9 @@ const description = live
         ))}
         {drawn.map((l) => (
           <svg class={`layout layout-${l.name}`} viewBox={`0 0 ${l.W} ${l.H}`} aria-hidden="true">
-            {l.strip && <text class="caption" x="0" y="13">services</text>}
+            {/* Each .top group sits where the file card opens over the graph, and fades while the
+                open card would cut it. */}
+            {l.strip && <g class="top"><text class="caption" x="0" y="13">services</text></g>}
             {l.rects.map((r) => (
               <g class:list={['box', { env: r.env }]} data-id={`b:${r.id}`}>
                 {!r.env && <rect class="fill" x={r.x + 0.5} y={r.y + 0.5} width={r.w - 1} height={r.h - 1} rx="7" />}
@@ -786,27 +788,31 @@ const description = live
                 <text x={r.x + CAP} y={r.y + 0.5 + BASE}>{r.id}</text>
               </g>
             ))}
-            {l.edges.map((e) =>
-              e.rails ? (
-                <g class:list={['edge', 'replica', { gone: e.only === 'after', lit: frame.has(e.id) }]} data-id={e.id}>
-                  {e.rails.map((d) => <path class="rail" d={d} />)}
-                  <path class="head" d={e.d} />
-                </g>
-              ) : (
-                <path class:list={['edge', { derived: e.derived, gone: e.only === 'after', lit: frame.has(e.id) }]} d={e.d} data-id={e.id} />
-              ),
-            )}
+            {l.edges.map((e) => (
+              <g class:list={{ top: e.top }}>
+                {e.rails ? (
+                  <g class:list={['edge', 'replica', { gone: e.only === 'after', lit: frame.has(e.id) }]} data-id={e.id}>
+                    {e.rails.map((d) => <path class="rail" d={d} />)}
+                    <path class="head" d={e.d} />
+                  </g>
+                ) : (
+                  <path class:list={['edge', { derived: e.derived, gone: e.only === 'after', lit: frame.has(e.id) }]} d={e.d} data-id={e.id} />
+                )}
+              </g>
+            ))}
             {l.edges.map((e) => (
               <path class="trace" d={e.d} pathLength="1" data-trace={e.id} />
             ))}
             {l.pills.map((p) => (
-              <g class:list={['pill', { service: p.service, lit: frame.has(`n:${p.id}`) }]} data-id={`n:${p.id}`}>
-                <rect x={p.x - p.w / 2} y={p.y - R} width={p.w} height={PH} rx={R} />
-                <text x={p.x} y={p.y + BASE}>{p.id}</text>
+              <g class:list={{ top: p.service }}>
+                <g class:list={['pill', { service: p.service, lit: frame.has(`n:${p.id}`) }]} data-id={`n:${p.id}`}>
+                  <rect x={p.x - p.w / 2} y={p.y - R} width={p.w} height={PH} rx={R} />
+                  <text x={p.x} y={p.y + BASE}>{p.id}</text>
+                </g>
               </g>
             ))}
             {live && l.key.map((k) => (
-              <g class="key" data-id={`k:${k.id}`}>
+              <g class="top"><g class="key" data-id={`k:${k.id}`}>
                 {k.tone === 'replica' ? (
                   <g class="edge replica">
                     {keyRails(k.x, k.y).map((d) => <path class="rail" d={d} />)}
@@ -816,7 +822,7 @@ const description = live
                   k.tone && <path class:list={['edge', { derived: k.tone === 'derived' }]} d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
                 )}
                 <text x={k.x + 30} y={k.y + BASE}>{k.text}</text>
-              </g>
+              </g></g>
             ))}
           </svg>
         ))}
@@ -1084,6 +1090,13 @@ const description = live
       grow = Math.max(0, Math.min(need, room));
       view.style.setProperty('--grow', `${grow}px`);
       view.classList.toggle('grown', grow > 0);
+      // What the window, once open, would cut fades with it; it comes back as the window closes.
+      const c = card.getBoundingClientRect();
+      const bottom = c.bottom + 4 + grow;
+      pick('.layout .top').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        el.classList.toggle('under', grow > 0 && r.height > 0 && r.top < bottom && r.bottom > c.top);
+      });
       if (rows.length) place(rows[0].parentElement!);
     };
     const clearRows = () => {
@@ -1922,6 +1935,14 @@ const description = live
   }
 
   .gone {
+    opacity: 0;
+  }
+
+  .top {
+    transition: opacity 0.35s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  .top.under {
     opacity: 0;
   }
 
