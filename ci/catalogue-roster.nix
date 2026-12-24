@@ -3,11 +3,12 @@
 # The hub README's library tables ("What it provides") and the docs catalogue
 # (docs/src/content/docs/reference/libraries.mdx, "Library catalogue") each carry one row per roster
 # member. Both are hand-written, so a member that joins, leaves or is renamed on the roster leaves a
-# stale row behind. This reads each table's rows and compares the set with `ci/roster-strata.nix`'s
-# members, read from `gen.lib.roster.strata`: no member missing, none extra, none twice. gen-vars is
-# named outright: it is not a roster library (ADR-0003), so a row for it is reported by name as
-# well as counted as extra. The catalogue's own count sentences ("all N Gen libraries", "Browse the
-# N libraries") must equal the roster size.
+# stale row behind. This reads each table's rows, repeats kept, and compares them with
+# `ci/roster-strata.nix`'s members, read from `gen.lib.roster.strata`: every member exactly once
+# across a document's tables, none missing, none unknown, none twice. gen-vars is named outright:
+# it is not a roster library (ADR-0003), so a row for it is reported by name as well as counted as
+# extra. The catalogue's own count sentences ("all N Gen libraries", "Browse the N libraries")
+# must equal the roster size.
 #
 # Every table line that opens with `|` and is not the header or delimiter must parse as a row, so a
 # malformed row is named in `unparsed` rather than dropping out of the comparison as an absence.
@@ -97,10 +98,14 @@ let
     in
     {
       readme-section-found = rm.found;
+      # `names` is sorted with repeats kept, so `==` compares multisets: a row listed twice already
+      # fails `*-rows-agree`. `*-rows-unique` names that case on its own.
       readme-rows-agree = rm.names == s1.repos;
+      readme-rows-unique = duplicatesOf rm.names == [ ];
       readme-rows-parse = rm.unparsed == [ ] && rm.linkMismatch == [ ];
       catalogue-section-found = cat.found;
       catalogue-rows-agree = cat.names == s1.repos;
+      catalogue-rows-unique = duplicatesOf cat.names == [ ];
       catalogue-rows-parse = cat.unparsed == [ ];
       excluded-absent = builtins.all (
         e: !(builtins.elem e rm.names) && !(builtins.elem e cat.names)
@@ -146,6 +151,9 @@ let
         readme
     );
     readme-drop-row = seedReadme "readme-rows-agree" (edit "${firstLine rm}\n" "" readme);
+    readme-duplicate-row = seedReadme "readme-rows-unique" (
+      edit "${firstLine rm}\n" "${firstLine rm}\n${firstLine rm}\n" readme
+    );
     readme-add-gen-vars = seedReadme "excluded-absent" (
       edit "${firstLine rm}\n"
         "${firstLine rm}\n| [gen-vars](https://github.com/sini/gen-vars) | seeded |\n"
@@ -161,6 +169,9 @@ let
     );
     catalogue-rename-member = seedCatalogue "catalogue-rows-agree" (
       edit "| ${firstName} |" "| ${renamed} |" catalogue
+    );
+    catalogue-duplicate-row = seedCatalogue "catalogue-rows-unique" (
+      edit "${firstLine cat}\n" "${firstLine cat}\n${firstLine cat}\n" catalogue
     );
     catalogue-add-gen-vars = seedCatalogue "excluded-absent" (
       edit "${firstLine cat}\n" "${firstLine cat}\n| gen-vars | seeded | seeded | None |\n" catalogue
