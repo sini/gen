@@ -43,6 +43,8 @@ seed() {
   git --no-pager diff --stat -- "$1"
 }
 commit() { git commit -q -a -m "$1"; }
+# How many lines of the arm's output carry a fixed string.
+count() { grep -Fc -- "$1" "$TMPDIR/$label.out" || true; }
 
 # The number of checked transcripts, read from the checker's own PILOT table, so a new
 # checked transcript needs no edit here.
@@ -68,6 +70,16 @@ case "$case" in
     expect '-  "warm": "31d"'
     expect '+  "warm": "30d"'
     expect "checked: $n selected, $((n - 1)) matched, 1 failed"
+    git checkout -q -- "$page"
+
+    # A transcript printing a stale value above the right one: a plain JSON parse keeps the last
+    # key and would match, so the printed side must refuse the repeated key.
+    label=planted-duplicate-key
+    seed docs/src/content/docs/understand/rules.mdx 's/^{"flag":"U","undefinedAtoms":\["primary:east","primary:west"\]}$/{"flag":"T","flag":"U","undefinedAtoms":["primary:east","primary:west"]}/'
+    run planted-duplicate-key --page understand/rules
+    expect_rc 1
+    expect "duplicate key 'flag' in the printed JSON"
+    expect " matched, 1 failed"
     ;;
 
   hub-lib)
@@ -93,6 +105,16 @@ case "$case" in
     expect '-  "warm": "30d"'
     expect '+  "warm": "7d"'
     expect "checked: $n selected, $((n - 1)) matched, 1 failed"
+
+    # The same committed break, reverted on disk only: selection would read the disk (no change
+    # since HEAD~1) while evaluation reads HEAD (broken), so it must refuse before selecting.
+    label=planted-dirty
+    git show HEAD~1:lib/compose.nix > lib/compose.nix
+    git diff --quiet -- lib/compose.nix && fail "the revert did not change lib/compose.nix"
+    run planted-dirty --changed-since HEAD~1
+    expect_rc 1
+    expect "commit library changes before checking the locked hub"
+    refuse "checked: "
     ;;
 
   unpinned)
@@ -111,14 +133,28 @@ case "$case" in
     ;;
 
   prose)
-    # The control is a comment-only edit inside a checked fence, which must select and match;
-    # the planted arm is a sentence outside every fence, which must select nothing.
+    # The control is a comment-only edit inside a checked fence, which must name that one fence
+    # and select and match; the planted arms are prose outside every fence, above a checked
+    # fence and at the page's end, which must select nothing.
     label=control
     seed "$page" '/^```nix title="warm-edit.nix"$/a # docs-examples control: a comment-only fence edit'
     run control --changed-since HEAD
     expect_rc 0
     expect "checked fence warm-edit.nix changed since HEAD"
+    [ "$(count ": checked fence ")" -eq 1 ] || fail "the edit named $(count ": checked fence ") changed fences, not 1"
     expect "checked: $n selected, $n matched, 0 failed"
+    git checkout -q -- "$page"
+
+    # Prose inserted ABOVE a checked fence moves every fence below it: selection compares
+    # content, not position, so this selects nothing either.
+    label=planted-above
+    seed "$page" '/^```nix title="warm-edit.nix"$/i A prose line inserted above the checked fence.\n'
+    run planted-above --changed-since HEAD
+    expect_rc 0
+    expect "no checked fence and no hub source changed since HEAD"
+    expect "checked: 0 selected, 0 matched, 0 failed"
+    refuse ": matched"
+    refuse "NOT evaluated ("
     git checkout -q -- "$page"
 
     label=planted
