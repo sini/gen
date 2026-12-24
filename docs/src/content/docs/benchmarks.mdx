@@ -28,6 +28,11 @@ nixpkgs module system, measured with Nix 2.34.8 at the largest size of each work
 | schemaHosts | a host registry with kinds | 1600 | 0.76 | 0.77 |
 | wideFreeform | unknown keys absorbed by a freeform type | 8000 | 0.78 | 0.72 |
 
+Three shapes cost Gen more than nixpkgs. Mounting option roots on a stock nixpkgs `submodule`
+(foreignMount, n 2000) costs 1.03 on both counters. One option declared by each of 1600 modules
+(sameLocFanIn) costs 0.97 in thunks and 1.28 in allocation. Startup, the fixed cost of a single
+evaluation with no per-item slope, is 1.25 in thunks and 1.21 in allocation.
+
 Every workload measured at two sizes grows linearly: counters grow between 3.67× and 3.99× when the input grows 4×. CI
 fails if any workload grows faster than 5.5× for a 4× step, which catches quadratic behaviour.
 
@@ -38,7 +43,8 @@ fails if any workload grows faster than 5.5× for a 4× step, which catches quad
 | overrideWarm | six edits re-evaluated against one warm base, against re-evaluating each from scratch | 0.24 | 0.25 |
 | classShare | rebuilding nodes from a shared class core, against merging each in full | 0.17 | 0.18 |
 
-Both produce byte-identical output to the full path. CI fails if either ratio rises above 0.30.
+Both produce byte-identical output to the full path. CI gates the reused path's own counters, so
+an erosion of the reuse fails the build; the ratios themselves are reported, not gated.
 
 An earlier rebuild library, gen-rebuild, now archived, skipped 66.7% of the composition work on a
 three-host NixOS fleet after an edit to one host, with a result identical to a full rebuild. This
