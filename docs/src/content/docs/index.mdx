@@ -276,10 +276,25 @@ Twenty-three libraries. Five layers. From foundational types and identity to mod
 </Tiles>
 </Section>
 
-<Section kicker="Make it yours" title="Take one library, or build with the whole set." id="get-started">
+<Section kicker="Start here" title="Build what you need." id="get-started">
 <Fragment slot="lede">
-Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the Gen hub to work with the complete library roster. No flakes required: `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the whole set, and the examples above run exactly that way. With flakes, add an input.
+Compose the abstractions your project needs from libraries that speak the same language. Each solves a distinct problem; together they let you build an entire framework without starting from scratch.
 </Fragment>
+<Tiles cols={3}>
+  <Tile who="Building a framework" title="Build a configuration framework" href="/reference/libraries/" more="See every library">
+    Define the features, entities and relationships of your domain.
+  </Tile>
+  <Tile who="Writing a library" title="Model your data" href="/features/configuration/" more="Read the guide">
+    Define types, validate records, compose typed options and explain configuration results.
+  </Tile>
+  <Tile who="Running a fleet" title="See your infrastructure as a graph" href="/guides/getting-started/" more="Get started">
+    Model hosts, users and services in one graph. Query their relationships and understand why each machine receives its configuration.
+  </Tile>
+</Tiles>
+
+<h3 class="adopt-head">Take one library, or build with the whole set.</h3>
+
+Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the Gen hub to work with the complete library roster. No flakes required: `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the whole set, and the examples above run exactly that way. With flakes, add an input.
 
 ```nix title="One library"
 inputs.gen-schema.url = "github:sini/gen-schema";
@@ -292,21 +307,4 @@ inputs.gen.url = "github:sini/gen";
 ```
 
 The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add Gen to a flake](/guides/flake/) to get started.
-</Section>
-
-<Section kicker="Start here" title="Build what you need." id="start-here">
-<Fragment slot="lede">
-Compose the abstractions your project needs from libraries that speak the same language. Each solves a distinct problem; together they let you build an entire framework without starting from scratch.
-</Fragment>
-<Tiles cols={3}>
-  <Tile who="Building a framework" title="Build a configuration framework" href="/reference/libraries/" more="See every library">
-    Define the features, entities and relationships of your domain. Den is built entirely with Gen.
-  </Tile>
-  <Tile who="Writing a library" title="Model your data" href="/features/configuration/" more="Read the guide">
-    Define types, validate records, compose typed options and explain configuration results.
-  </Tile>
-  <Tile who="Running a fleet" title="See your infrastructure as a graph" href="/guides/getting-started/" more="Get started">
-    Model hosts, users and services in one graph. Query their relationships and understand why each machine receives its configuration.
-  </Tile>
-</Tiles>
 </Section>
