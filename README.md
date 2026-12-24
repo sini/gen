@@ -176,7 +176,7 @@ ecosystem needs `lib.*` alone it pulls the pinned `github:nix-community/nixpkgs.
 nixpkgs — policy stated in `ci/flake.nix` and visible in every `ci/` lock file.
 
 **One `.lib` export per library.** Structurally enforced: the roster reads `genInputs.gen-<name>.lib`
-for all 23 roster members. Five of them (gen-assemble, gen-delivery, gen-inspect, gen-program,
+for all 23 roster members. 5 of them (gen-assemble, gen-delivery, gen-inspect, gen-program,
 gen-rules) publish it unapplied, and the hub applies each once to its own substrate
 (`lib/hubSubstrate.nix`). So a library that renames, wraps or drops that output fails hub
 evaluation at its first consumer. All 23 library flakes declare it today.

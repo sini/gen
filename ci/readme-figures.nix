@@ -66,19 +66,26 @@ let
   agentsCarriers = (rosterSize - builtins.length agentsMissing) + (if hubCarriesAgents then 1 else 0);
   agentsDenominator = rosterSize + 1;
 
-  # The two members the hub wires by a raw `import ".../lib"` rather than reading `.lib` — named in
-  # the prose itself, so the check that matters is that BOTH names still sit on the live roster,
-  # rather than re-deriving the pair from `mkGenLibs.nix`'s source (which the DELETION-GROUND OUT
-  # clause keeps this row from editing, and which a source-text regex would only re-describe less
-  # reliably than the roster membership test below already does).
-  namedDirectImportExceptions = [
-    "class"
-    "assemble"
-  ];
-  exceptionsOnRoster = builtins.all (e: builtins.elem e memberKeys) namedDirectImportExceptions;
-  directLibReaders = rosterSize - builtins.length namedDirectImportExceptions;
+  # "Reads `.lib` for all N; M of them publish it unapplied": every member is read through its flake
+  # `.lib`, and the unapplied ones are those whose `.lib` is a function the hub applies once to its
+  # substrate (`lib/hubSubstrate.nix`). Measured from the resolved inputs, never named by hand: the
+  # earlier pair of named raw-import exceptions (gen-class, gen-assemble) went stale when both moved
+  # to `.lib` reads.
+  unapplied = builtins.filter (
+    n: genInputs.${n} ? lib && builtins.isFunction genInputs.${n}.lib
+  ) names;
+  unappliedCount = builtins.length unapplied;
+  unappliedListSpans = spansOf "roster members[.] [0-9]+ of them \\(([^)]*)\\)" doc;
+  unappliedList =
+    if unappliedListSpans == [ ] then "" else builtins.head (builtins.head unappliedListSpans);
+  unappliedNamed =
+    unappliedListSpans != [ ]
+    && builtins.all (n: lib.hasInfix n unappliedList) unapplied
+    &&
+      builtins.length (lib.filter builtins.isList (builtins.split "gen-[a-z]+" unappliedList))
+      == unappliedCount;
 
-  # ── the five sentences, read back out of the committed README ──
+  # ── the figure sentences, read back out of the committed README ──
   #
   # POSIX ERE: a literal parenthesis is backslash-escaped (`\(`/`\)`), the inverse of the bracket rule
   # `architecture-library-graph.nix` documents — measured here, not assumed.
@@ -92,14 +99,14 @@ let
       expected = [ [ purityCarriers ] ];
     }
     {
-      label = "lib-direct-reads";
-      pattern = "for ([0-9]+) of the ([0-9]+) roster members";
-      expected = [
-        [
-          directLibReaders
-          rosterSize
-        ]
-      ];
+      label = "lib-read-all";
+      pattern = "for all ([0-9]+) roster members";
+      expected = [ [ rosterSize ] ];
+    }
+    {
+      label = "lib-unapplied";
+      pattern = "roster members[.] ([0-9]+) of them";
+      expected = [ [ unappliedCount ] ];
     }
     {
       label = "lib-output-declared";
@@ -139,7 +146,7 @@ in
     lib-output-all-covered = libMissing == [ ];
     mkci-all-covered = mkCiMissing == [ ];
     agents-all-covered = agentsMissing == [ ] && hubCarriesAgents;
-    exceptions-on-roster = exceptionsOnRoster; # gen-class / gen-assemble are still live roster members
+    unapplied-named = unappliedNamed; # the sentence names every member whose `.lib` is unapplied
   };
   gateKeys = [
     "figures-agree"
@@ -150,7 +157,7 @@ in
     "lib-output-all-covered"
     "mkci-all-covered"
     "agents-all-covered"
-    "exceptions-on-roster"
+    "unapplied-named"
   ];
   report = {
     inherit
@@ -165,8 +172,8 @@ in
       agentsMissing
       hubCarriesAgents
       agentsDenominator
-      directLibReaders
-      namedDirectImportExceptions
+      unappliedCount
+      unapplied
       ;
     disagreeing = map (r: r.label) disagreeing;
     unreached = map (r: r.label) unreached;
