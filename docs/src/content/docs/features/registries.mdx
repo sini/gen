@@ -61,7 +61,9 @@ $ nix eval --impure --json --file hosts-and-admins.nix
 
 A **kind** is a named set of typed options, like a NixOS submodule type with a name. A **registry**
 is an option holding the instances of one kind, keyed by name. Each instance gets its kind's
-defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
+defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`. Without flakes,
+`import (builtins.fetchGit "https://github.com/sini/gen") { }` returns the same roster as
+`(builtins.getFlake "github:sini/gen").lib.roster`.
 
 ## What you can do
 
@@ -69,11 +71,11 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
 |---|---|---|
 | Declare kinds | `schema.evalSchema { specialArgs?; } modules` | Build a set of kinds from modules under `config.schema.<kind>` |
 | Inherit | `inherits = [ "<kind>" ];` | Give a kind every option of another kind |
-| Mix in | `mkMixin`, `applyMixin`, `composeMixins` | Add a reusable group of options to several kinds |
+| Mix in | `mkMixin`, `applyMixin`, `composeMixins` | Add a reusable group of options to several kinds, applied in order |
 | Hold instances | `mkInstanceRegistry { refs?; extraModules?; } kind` | An option holding a kind's instances, with defaults and `id_hash` |
 | Own `name` | `mkInstanceRegistry { nameOption = "caller"; } kind`, `mkInstanceType { nameOption = "caller"; } kind` | Declare an instance's `name` option yourself instead of gen-schema (default `"schema"`) |
 | Validate | `validateInstances` | Check every instance against its kind's validators |
-| Refine an option | `schema.refined type [ schema.refinements.tcpPort ]`, `checkRefinements` | Narrow an option's type with named predicates such as `positive`, `nonEmpty` and `tcpPort` |
+| Refine an option | `schema.refined type [ schema.refinements.tcpPort ]`, `checkRefinements` | Narrow an option's type with named runtime predicates such as `positive`, `nonEmpty` and `tcpPort` |
 | Reference | `declarationOf "<kind>"`, `mkFieldDeclaration`, `isFieldDeclaration` | An option whose value is another instance, given by name or by value |
 | Document | `renderDocs` | Render a kind's options as documentation |
 | Mint identities | `identity.hashIdentity kind labels valueOf` | A stable `kind:digest` string for any labelled value |
@@ -85,8 +87,10 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
 
 ### Identity
 
-`id_hash` is the kind's name, a colon, and a SHA-256 digest of the instance's primitive option
-values together with the kind's own identity. It follows from content:
+`id_hash` is the kind's name, a colon, and a SHA-256 digest of the kind's identity together with the
+instance's top-level options of type string, integer, boolean or float, its `name` included. Options
+inside a nested group, and options of other types such as `port` or `enum`, are not part of it.
+(Aspects are identified by their declared path.) Within that scope, identity follows from content:
 
 - Evaluating the same instance twice gives the same `id_hash`.
 - A `host` and a `user` with identical values have different hashes, because the kind is part of the
@@ -96,7 +100,8 @@ values together with the kind's own identity. It follows from content:
 Compare instances by `id_hash`. Nix's `==` on module values can recurse forever or fail, and a
 string comparison always terminates. An option marked `identity = false` is left out of the digest.
 
-`hashIdentity` mints the same kind of identity for data outside a registry:
+`hashIdentity` mints the same kind of identity for data outside a registry (partial expression, with
+`gen` bound to the roster):
 
 ```nix
 gen.identity.hashIdentity "host" [ "name" ] (label: { name = "db-1"; }.${label})
@@ -114,7 +119,7 @@ identity: a lambda in an identity position; kind "host", label "check"
 The message never prints the rejected value. The encoder is private, so every library that mints an
 identity follows the same rules.
 
-See [Stable Identity for Everything](/understand/identity/) for why gen gives every value an
+See [Stable Identity for Everything](/understand/identity/) for why Gen gives every value an
 identity.
 
 ### References
@@ -147,6 +152,8 @@ refused by name:
 gen-schema.mkInstanceRegistry: unknown nameOption "callers" (one of ["schema","caller"])
 ```
 
+In a module (partial snippet):
+
 ```nix
 options.spools = gen.schema.mkInstanceRegistry {
   nameOption = "caller";
@@ -177,9 +184,10 @@ named `root` and a user named `root` are different instances.
 
 ### Using gen-schema in a flake-parts flake
 
-A flake-parts flake declares its kinds in a gen tree and enters through the gen hub's flake module,
+A flake-parts flake declares its kinds in a Gen tree and enters through the Gen hub's flake module,
 which composes the tree and hands the resolved values to the flake (see
-[Add gen to a Flake](/guides/flake/) and [Delivery](/features/delivery/)).
+[Add Gen to a Flake](/guides/flake/) and [Delivery](/features/delivery/)). Without flakes, load the
+same libraries through `import (builtins.fetchGit "https://github.com/sini/gen") { }`.
 
 ---
 
