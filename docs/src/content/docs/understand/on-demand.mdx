@@ -10,10 +10,14 @@ and you have its **fully qualified domain name** (`fqdn`).
 The example asks for two names. It also defines an attribute called `audit` that
 throws an error. The two names still evaluate because neither needs `audit`.
 
-Save the file as `domains.nix`. Enable `nix-command` and run the command below
-the file. The first run fetches Gen from GitHub. For the flake route, enable
-`flakes` too and replace the value of `gen` with
-`(builtins.getFlake "github:sini/gen").lib.roster`.
+A **boundary mark** restricts the edge labels a lookup can follow from a node.
+There are no such restrictions here, so `marks` returns an empty list.
+
+Save the code as `domains.nix` and run the command that follows in the same
+directory. Enable `nix-command`. Use `--impure` because the fetch from GitHub
+doesn't pin a revision. To load Gen as a flake, also enable `flakes` and
+replace the value of `gen` with `(builtins.getFlake "github:sini/gen").lib.roster`.
+The JSON output is formatted for readability.
 
 ```nix title="domains.nix"
 let
@@ -74,10 +78,12 @@ $ nix eval --impure --json --file domains.nix
 
 ## How it works
 
-`mkRoots` places the hosts under their environments. `parentGraph` says which node sits above
-which, and `decls` holds each node's own data.
+`sc.mkRoots` constructs the tree. `kindById` assigns each node a kind, either
+`env` or `host`. `parentGraph` places hosts under their environments, and
+`decls` holds each node's data. The lookup goes up the tree, so `children`
+doesn't need to select any nodes for a downward traversal.
 
-`eval` takes a set of **attributes**. An attribute is an equation, `self: id: value`, that says how
+`sc.eval` takes a set of **attributes**. An attribute is an equation, `self: id: value`, that says how
 to compute one value at any node `id`. Inside it, `self.get` reads another attribute, at the same
 node or at a different one. Two shapes cover most needs:
 
@@ -90,8 +96,8 @@ Reading `fqdn` at `db-prod-east` computes its `dc`
 and its `domain`, which it finds at `prod`. The second request reads `web-dev-west`
 and finds its domain at `dev`.
 The `audit` attribute would stop evaluation with an error, but no one reads it, so it never runs.
-Each value is stored on its node the first time it is read, so a second read of the same
-attribute at the same node reuses it.
+Within one evaluation, Gen computes an ordinary attribute once per node on
+first demand. A second read at that node reuses the result.
 
 A framework can define the same attributes for the whole fleet. Only the requested
 values and their dependencies need to be computed.
@@ -103,12 +109,14 @@ equation over the node and its neighbours. Knuth introduced them to give program
 meaning, with inherited attributes flowing down the tree and synthesized attributes flowing up.
 In Hedin's reference attribute grammars an attribute can point at another node.
 Hedin describes how demand evaluation with caching works when the attribute
-dependencies are acyclic and the functions terminate. Gen follows that design. See our readings of
+dependencies are acyclic and the functions terminate. Gen follows that design. See
 [Knuth (1990)](/reference/papers/knuth-1990-genesis-attribute-grammars/) and
 [Hedin (2000)](/reference/papers/hedin-2000-reference-ag/).
 
 Two more results shape the evaluator. Vogt's **higher-order attribute grammars** let an attribute
-compute new nodes. Gen grows nodes with `spawns` and `nta`. The `children` attribute selects existing nodes
+compute new nodes. Gen uses `spawns` to create children of lower-ranked kinds
+and `nta` to create children of the host's own kind. The `children` attribute
+selects existing nodes
 ([Vogt et al. 1989](/reference/papers/vogt-1989-higher-order-ag/)). The tree itself is built with
 the algebraic graph operations `overlay` and `star`, from
 [Mokhov (2017)](/reference/papers/mokhov-2017-algebraic-graphs/).
