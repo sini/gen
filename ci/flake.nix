@@ -377,7 +377,6 @@
         inputs.devshell.flakeModule
         inputs.flake-root.flakeModule
         inputs.git-hooks-nix.flakeModule
-        ./perf-bench-stamp.nix
       ];
 
       # Raw oracle results (system-independent, pure eval) for eyeballing:
@@ -1436,6 +1435,10 @@
                   cp "$reportPath" "$out"
                 '';
             hub-substrate = mkHubSubstrateCheck "hub-substrate" hubSubstrate;
+            perf-bench-stamp = import ./perf-bench-stamp.nix {
+              inherit pkgs;
+              src = self.sourceInfo.outPath;
+            };
             compose-parity =
               let
                 failed = builtins.filter (k: composeParity.gate.${k} != true) composeParity.gateKeys;
