@@ -8,11 +8,14 @@ interface Props {
 	first?: boolean;
 	// Heading and quote on the left, a long lede on the right.
 	split?: boolean;
+	// Vertical rhythm: `roomy` for the worked example, `band` for a compact
+	// tinted prose band.
+	pace?: 'roomy' | 'band';
 }
-const { kicker, title, id, first = false, split = false } = Astro.props;
+const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 ---
 
-<section class:list={['gen-sec', { first, split }]} id={id}>
+<section class:list={['gen-sec', pace, { first, split }]} id={id}>
 	{!split && <slot name="quote" />}
 	<header class="not-content sechead">
 		<div class="title">
@@ -27,12 +30,30 @@ const { kicker, title, id, first = false, split = false } = Astro.props;
 
 <style>
 	.gen-sec {
-		padding-block: clamp(2.5rem, 6vw, 4.5rem);
+		padding-block: clamp(2rem, 5vw, 3.75rem);
 		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	.gen-sec.roomy {
+		padding-bottom: clamp(2.5rem, 6vw, 4.5rem);
 	}
 	.gen-sec.first {
 		padding-top: 0.5rem;
 		border-top: 0;
+	}
+	/* A tinted band that runs to the viewport edges, so the prose section reads
+	   as a pause between the denser ones. */
+	.gen-sec.band {
+		padding-block: clamp(2rem, 4vw, 3rem);
+		border-top: 0;
+		background: var(--sl-color-gray-7);
+		box-shadow: 0 0 0 100vmax var(--sl-color-gray-7);
+		clip-path: inset(0 -100vmax);
+	}
+	.gen-sec.band + :global(.gen-sec) {
+		border-top: 0;
+	}
+	.band :global(.tile) {
+		background: var(--sl-color-black);
 	}
 	.sechead {
 		display: grid;
@@ -48,8 +69,7 @@ const { kicker, title, id, first = false, split = false } = Astro.props;
 		margin: 1.25rem 0 0;
 	}
 	@media (min-width: 50rem) {
-		.split .sechead,
-		.split :global(.story) {
+		.split .sechead {
 			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 			column-gap: clamp(2rem, 5vw, 4rem);
 		}
@@ -60,7 +80,7 @@ const { kicker, title, id, first = false, split = false } = Astro.props;
 	}
 	.kicker {
 		display: block;
-		font-size: 0.75rem;
+		font-size: 0.8125rem;
 		font-weight: 600;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -90,36 +110,35 @@ const { kicker, title, id, first = false, split = false } = Astro.props;
 	.lede :global(p + p) {
 		margin-top: 0.75rem;
 	}
-	/* Two code panels in a row sit side by side, and whatever follows them
-	   spans the section again. */
-	.gen-sec:has(> :global(.expressive-code + .expressive-code)) {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		column-gap: 1rem;
-		align-items: start;
-	}
-	.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(:not(.expressive-code)) {
-		grid-column: 1 / -1;
-	}
-	.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code) {
-		margin: 0;
-		min-width: 0;
-	}
-	.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code + :not(.expressive-code)) {
-		margin-top: 1.25rem;
-	}
-	@media (max-width: 50rem) {
+	/* Two code panels in a row sit side by side where both fit unclipped: the
+	   first takes its own width, the second the rest. Narrower, they stack. */
+	@media (min-width: 72rem) {
 		.gen-sec:has(> :global(.expressive-code + .expressive-code)) {
-			grid-template-columns: minmax(0, 1fr);
-			row-gap: 1rem;
+			display: grid;
+			grid-template-columns: fit-content(50%) minmax(0, 1fr);
+			column-gap: 1rem;
+			align-items: start;
+		}
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(:not(.expressive-code)) {
+			grid-column: 1 / -1;
+		}
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code) {
+			margin: 0;
+			min-width: 0;
+		}
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code + :not(.expressive-code)) {
+			margin-top: 1.25rem;
 		}
 	}
+	/* How it started: a compact aside under the cards, the label above and the
+	   text flowing in two columns on wide screens, so it fills its row. */
 	.gen-sec :global(.story) {
-		display: grid;
-		row-gap: 0.5rem;
-		margin-top: clamp(1.75rem, 4vw, 2.5rem);
-		color: var(--sl-color-gray-3);
-		font-size: 0.95rem;
+		display: block;
+		margin-top: clamp(1.5rem, 3vw, 2rem);
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		color: var(--sl-color-gray-2);
+		font-size: 0.9375rem;
 		line-height: 1.65;
 	}
 	.gen-sec :global(.story p) {
@@ -129,11 +148,18 @@ const { kicker, title, id, first = false, split = false } = Astro.props;
 		margin-top: 0.75rem;
 	}
 	.gen-sec :global(.story-label) {
+		margin-bottom: 0.5rem;
 		color: var(--sl-color-white);
 		font-weight: 600;
 	}
 	.gen-sec :global(.story strong) {
 		color: var(--sl-color-white);
 		font-weight: 600;
+	}
+	@media (min-width: 72rem) {
+		.gen-sec :global(.story > div) {
+			columns: 2;
+			column-gap: clamp(2rem, 5vw, 4rem);
+		}
 	}
 </style>
