@@ -21,22 +21,22 @@ nixpkgs module system, measured with Nix 2.34.8 at the largest size of each work
 
 | workload | what it models | n | thunks, gen ÷ nixpkgs | allocation, gen ÷ nixpkgs |
 |---|---|---:|---:|---:|
-| deepSubmodule | nested submodules | 1600 | 0.52 | 0.41 |
-| registry | `attrsOf (submodule …)` registries | 2000 | 0.70 | 0.56 |
-| lazyRegistry | the same, read lazily | 2000 | 0.70 | 0.56 |
-| scalar | wide, flat typed option sets | 8000 | 0.88 | 0.72 |
-| schemaHosts | a host registry with kinds | 1600 | 0.89 | 0.79 |
-| wideFreeform | unknown keys absorbed by a freeform type | 8000 | 1.10 | 0.81 |
+| deepSubmodule | nested submodules | 1600 | 0.45 | 0.43 |
+| registry | `attrsOf (submodule …)` registries | 2000 | 0.51 | 0.46 |
+| lazyRegistry | the same, read lazily | 2000 | 0.54 | 0.49 |
+| scalar | wide, flat typed option sets | 8000 | 0.67 | 0.65 |
+| schemaHosts | a host registry with kinds | 1600 | 0.76 | 0.77 |
+| wideFreeform | unknown keys absorbed by a freeform type | 8000 | 0.78 | 0.72 |
 
-Every workload measured at two sizes grows linearly: counters grow between 3.95× and 4.00× when the input grows 4×. CI
+Every workload measured at two sizes grows linearly: counters grow between 3.67× and 3.99× when the input grows 4×. CI
 fails if any workload grows faster than 5.5× for a 4× step, which catches quadratic behaviour.
 
 ## Reuse
 
 | workload | what it measures | thunks, reused ÷ full | allocation, reused ÷ full |
 |---|---|---:|---:|
-| overrideWarm | six edits re-evaluated against one warm base, against re-evaluating each from scratch | 0.24 | 0.24 |
-| classShare | rebuilding nodes from a shared class core, against merging each in full | 0.17 | 0.17 |
+| overrideWarm | six edits re-evaluated against one warm base, against re-evaluating each from scratch | 0.24 | 0.25 |
+| classShare | rebuilding nodes from a shared class core, against merging each in full | 0.17 | 0.18 |
 
 Both produce byte-identical output to the full path. CI fails if either ratio rises above 0.30.
 
