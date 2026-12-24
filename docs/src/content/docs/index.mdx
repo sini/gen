@@ -25,7 +25,6 @@ import Tile from '../../components/home/Tile.astro';
 import Stack from '../../components/home/Stack.astro';
 import QuickStep from '../../components/home/QuickStep.astro';
 import PullQuote from '../../components/home/PullQuote.astro';
-import Outcome from '../../components/home/Outcome.astro';
 import Jump from '../../components/home/Jump.astro';
 
 <Jump links={[["Example", "#in-practice"], ["Libraries", "#architecture"], ["Get started", "#get-started"]]} />
@@ -35,137 +34,191 @@ import Jump from '../../components/home/Jump.astro';
 Science is what we understand well enough to explain to a computer. Art is everything else we do.
 </PullQuote>
 <Fragment slot="lede">
-Knuth wrote that about a corner of mathematics that had just gone from needing brilliant insight to following a procedure. Composing Nix has been an art for a long time: merge order, override tricks, and relationships that live in someone's head. gen treats it as a science. Each problem underneath has a settled answer in the literature. Scope graphs give name resolution a formal model, well-founded logic gives recursive rules a meaning, and demand-driven evaluation with early cutoff lets computation follow what changed. gen builds on those answers, and [the reading list](/reference/reading-list/) names every one.
+Knuth wrote that about a corner of mathematics that had gone from requiring brilliant insight to following a procedure. Nix composition has long been an art: merge order, override tricks, and relationships that live in someone's head. gen makes it a science. Each problem underneath has a settled answer in the literature. Scope graphs formalize name resolution; well-founded logic gives recursive rules a meaning; demand-driven evaluation with early cutoff lets computation follow what changed. gen brings those ideas together in pure Nix. [The reading list](/reference/reading-list/) traces the ideas back to their sources.
 </Fragment>
 </Section>
 
-<Section kicker="In practice" title="Two machines. One graph." id="in-practice" pace="roomy">
+<Section kicker="In practice" title="Deliver anywhere. Explain everything." id="in-practice" pace="roomy">
 <Fragment slot="lede">
-Start with a web server and a database. Write their features once, describe which machines need them, then evaluate the graph to see what each machine receives.
+Declare a service once, and gen delivers it to NixOS, terranix and Kubernetes. Add a rule, and gen derives the relationships nobody wrote down, answers SQL over them, and shows why each one holds.
 </Fragment>
 
-<Outcome />
-
 <ol class="not-content qwalk">
-<QuickStep n="01" title="Declare the features">
+<QuickStep n="01" title="Declare it once">
 
-In gen, an *aspect* describes a capability. SSH takes the current node as an argument, so each machine gets its own allowed users. Monitoring includes SSH as an explicit relationship.
+One service, `api`, declares its port once. Its aspect carries content for three targets: an nginx virtual host on NixOS, a cloud firewall rule through terranix, and a Kubernetes service. Each target's modules go to that target's terminal, and every one reads the same port.
 
-```nix
-aspects.ssh.nixos = { node, ... }: {
-  services.openssh.enable = true;
-  services.openssh.settings.AllowUsers = node.users;
-};
-aspects.nginx.nixos.services.nginx.enable = true;
-aspects.monitoring.includes = [ "ssh" ];
-aspects.monitoring.nixos = { node, ... }: {
-  services.prometheus.exporters.node.listenAddress = node.addr;
-};
-```
-
-</QuickStep>
-<QuickStep n="02" title="Describe the machines">
-
-The web server needs nginx and SSH; the database needs monitoring. Because monitoring includes SSH, the database gets it too. That relationship lives in the model, not in a comment or a second list to keep in sync.
+<div class="qcode">
 
 ```nix
-hosts.web = {
-  addr = "10.0.0.2";
-  users = [ "deploy" ];
-  aspects = [ "nginx" "ssh" ];
+aspects.api.nixos = { node, ... }: {
+  services.nginx.virtualHosts.${node.name}.listen = [ { port = node.port; } ];
 };
-hosts.db = {
-  addr = "10.0.0.1";
-  users = [ "deploy" "dba" ];
-  aspects = [ "monitoring" ];
+aspects.api.terranix = { node, ... }: {
+  resource.aws_security_group_rule.${node.name} = { from_port = node.port; to_port = node.port; };
 };
+aspects.api.kubernetes = { node, ... }: {
+  services.${node.name}.spec.ports = [ { port = node.port; } ];
+};
+services.api = { name = "api"; port = 8080; aspects = [ "api" ]; };
 ```
-
-</QuickStep>
-<QuickStep n="03" title="Evaluate the graph">
-
-Run the complete `machines.nix` example below. It produces the configuration for each machine and the include relationships, so you can see both what was delivered and why.
 
 ```console
-$ nix eval --file machines.nix
+$ nix eval --json --file one-service.nix
 {
-  db.services = {
-    openssh = { enable = true; settings.AllowUsers = [ "deploy" "dba" ]; };
-    prometheus.exporters.node.listenAddress = "10.0.0.1";
-  };
-  includesOf = { monitoring = [ "ssh" ]; nginx = [ ]; ssh = [ ]; };
-  web.services = {
-    nginx.enable = true;
-    openssh = { enable = true; settings.AllowUsers = [ "deploy" ]; };
-  };
+  "kubernetes": { "api": { "services": { "api": { "spec": { "ports": [ { "port": 8080 } ] } } } } },
+  "nixos": { "api": { "services": { "nginx": { "virtualHosts": { "api": { "listen": [ { "port": 8080 } ] } } } } } },
+  "terranix": { "api": { "resource": { "aws_security_group_rule": { "api": { "from_port": 8080, "to_port": 8080 } } } } }
 }
 ```
 
+</div>
+</QuickStep>
+<QuickStep n="02" title="Ask it anything">
+
+Four hosts run in two environments, and one database is in maintenance. One rule says a web server reaches a database in its own environment, unless that database is in maintenance. gen solves the rule and derives a `reaches` edge that no declaration states, and SQL finds it.
+
+<div class="qcode">
+
+```nix
+reach = web: db: env: {
+  head = "reaches:${web}:${db}";
+  label = "reaches";
+  pos = [ "runsIn:${web}:${env}" "runsIn:${db}:${env}" ];
+  neg = [ "maintenance:${db}:${env}" ];
+  relata = [ web db ];
+};
+```
+
+```console
+$ nix eval --json --file platform-inspector.nix \
+    --apply 'i: i.query "SELECT src, dst FROM edge WHERE label = '\''reaches'\''"'
+[{
+  "dst": "db-1",
+  "src": "web-1",
+  "witness": [[{"edge":"reaches","from":"web-1","to":"db-1"}]]
+}]
+```
+
+</div>
+</QuickStep>
+<QuickStep n="03" title="Ask why">
+
+Every derived edge carries its explanation. `why` names the rule and the verdict of each condition: both hosts run in prod, and the database is not in maintenance. `web-2` never reaches `db-2`, because `db-2` is.
+
+<div class="qcode">
+
+```console
+$ nix eval --json --file platform-inspector.nix \
+    --apply 'i: i.why (builtins.toJSON [ "reaches" "web-1" "db-1" ])'
+{
+  "derivations": [{
+    "fired": [
+      {"atom": "runsIn:web-1:prod", "sign": "pos", "verdict": "true"},
+      {"atom": "runsIn:db-1:prod", "sign": "pos", "verdict": "true"},
+      {"atom": "maintenance:db-1:prod", "sign": "neg", "verdict": "false"}
+    ],
+    "rule": {
+      "head": "reaches:web-1:db-1",
+      "neg": ["maintenance:db-1:prod"],
+      "pos": ["runsIn:web-1:prod", "runsIn:db-1:prod"]
+    }
+  }],
+  "kind": "rule"
+}
+```
+
+</div>
 </QuickStep>
 </ol>
 
 <details>
-<summary>The whole of `machines.nix`</summary>
+<summary>The whole of `one-service.nix`</summary>
 
-This is a complete Nix expression using gen's module system, without nixpkgs. It demonstrates projection and realization; a terminal such as NixOS's system builder turns realized modules into a system.
+Plain Nix, with no flakes and no nixpkgs. The terminal here merges each target's modules into plain data; in a real flake the `nixos` terminal calls `nixosSystem`, and you supply terminals for terranix or Kubernetes.
 
-```nix
+```nix title="one-service.nix"
 let
   gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
-  m = gen.merge;
-  t = m.types;
+  inherit (gen.merge) evalModuleTree mkOption types;
 
-  cnf.keySemantics.nixos.category = "class";
-  aspectSchema = gen.aspects.mkAspectSchema cnf;
+  cnf.keySemantics = {
+    nixos.category = "class";
+    terranix.category = "class";
+    kubernetes.category = "class";
+  };
 
-  declared = m.evalModuleTree { } [
-      (aspectSchema.mkAspectModule { })
-      { options.hosts = m.mkOption { type = t.attrsOf t.raw; }; }
+  declared = evalModuleTree { } [
+      ((gen.aspects.mkAspectSchema cnf).mkAspectModule { })
+      { options.services = mkOption { type = types.attrsOf types.raw; default = { }; }; }
       {
-        aspects.ssh.nixos =
-          { node, ... }:
-          {
-            services.openssh.enable = true;
-            services.openssh.settings.AllowUsers = node.users;
-          };
-        aspects.nginx.nixos.services.nginx.enable = true;
-        aspects.monitoring.includes = [ "ssh" ];
-        aspects.monitoring.nixos =
-          { node, ... }:
-          {
-            services.prometheus.exporters.node.listenAddress = node.addr;
-          };
-
-        hosts.web = {
-          addr = "10.0.0.2";
-          users = [ "deploy" ];
-          aspects = [ "nginx" "ssh" ];
+        aspects.api.nixos = { node, ... }: {
+          services.nginx.virtualHosts.${node.name}.listen = [ { port = node.port; } ];
         };
-        hosts.db = {
-          addr = "10.0.0.1";
-          users = [ "deploy" "dba" ];
-          aspects = [ "monitoring" ];
+        aspects.api.terranix = { node, ... }: {
+          resource.aws_security_group_rule.${node.name} = { from_port = node.port; to_port = node.port; };
         };
+        aspects.api.kubernetes = { node, ... }: {
+          services.${node.name}.spec.ports = [ { port = node.port; } ];
+        };
+        services.api = { name = "api"; port = 8080; aspects = [ "api" ]; };
       }
     ];
 
-  # The include edges, as graph data. `project` follows them itself.
-  facts = gen.aspects.graphFacts cnf declared.config.aspects;
+  projected = gen.delivery.project { selectNodes = values: values.services; } cnf declared.config;
 
-  projected = gen.delivery.project { selectNodes = v: v.hosts; } cnf declared.config;
-
-  # Each host's `nixos` modules, with `node` bound to that host's record.
-  realized = gen.delivery.realize { } {
-    nixos =
-      { modules, bindings, ... }:
-      (m.evalModuleTree { } ([
-          { freeformType = t.lazyAttrsOf t.anything; }
-        ] ++ map (mod: (gen.bind.wrap { bindings = { inherit (bindings) node; }; } mod).module) modules)).config;
-  } projected;
+  # A data terminal: merge the class's modules into plain configuration, giving each module `node`.
+  toData = { modules, bindings, ... }:
+    (evalModuleTree { } ([ { freeformType = types.lazyAttrsOf types.anything; } ]
+        ++ map (module: (gen.bind.wrap { bindings.node = bindings.node; } module).module) modules)).config;
 in
-{
-  inherit (facts) includesOf;
-  inherit (realized.nixos) web db;
+gen.delivery.realize { } { nixos = toData; terranix = toData; kubernetes = toData; } projected
+```
+
+</details>
+
+<details>
+<summary>The whole of `platform-inspector.nix`</summary>
+
+The hosts, the declared `runsIn` and `maintenance` edges, and the rule, loaded into one inspector. [Inspection](/features/inspection/) covers rendering, reachability and the rest of the queries.
+
+```nix title="platform-inspector.nix"
+let
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
+  register = {
+    host = {
+      web-1 = { role = "webserver"; };
+      web-2 = { role = "webserver"; };
+      db-1  = { role = "database"; };
+      db-2  = { role = "database"; };
+    };
+    env = { prod = { }; dev = { }; };
+  };
+  relations = {
+    runsIn = { web-1 = [ "prod" ]; db-1 = [ "prod" ]; web-2 = [ "dev" ]; db-2 = [ "dev" ]; };
+    maintenance = { db-2 = [ "dev" ]; };
+  };
+  fact = label: src: dst: { head = "${label}:${src}:${dst}"; relata = [ src dst ]; };
+  reach = web: db: env: {
+    head = "reaches:${web}:${db}";
+    label = "reaches";
+    pos = [ "runsIn:${web}:${env}" "runsIn:${db}:${env}" ];
+    neg = [ "maintenance:${db}:${env}" ];
+    relata = [ web db ];
+  };
+  declarations = [
+    (fact "runsIn" "web-1" "prod") (fact "runsIn" "db-1" "prod")
+    (fact "runsIn" "web-2" "dev")  (fact "runsIn" "db-2" "dev")
+    (fact "maintenance" "db-2" "dev")
+    (reach "web-1" "db-1" "prod")
+    (reach "web-2" "db-2" "dev")
+  ];
+  program = gen.program.program (builtins.attrNames register.host ++ builtins.attrNames register.env) declarations;
+  model = gen.program.model { inherit program; interpretation = [ ]; prior = null; complete = true; };
+in
+gen.inspect.mkInspector {
+  inherit register relations declarations model;
+  minted = { nodes = { }; edges = [ ]; };
 }
 ```
 
@@ -175,7 +228,7 @@ in
 
 <Section kicker="The architecture" id="architecture" title="Small libraries. One coherent system.">
 <Fragment slot="lede">
-Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each one works as a flake or as plain Nix.
+Twenty-three libraries. Five layers. From foundational types and identity to module evaluation, logic and complete framework primitives, each library has a distinct role and composes with the others. Libraries build on their peers and the layers below. Use them as flakes or as plain Nix.
 </Fragment>
 <Stack />
 
@@ -194,7 +247,7 @@ Twenty-three libraries, organized into five layers. Start with the foundations o
 
 <Section kicker="Make it yours" title="Take one library, or build with the whole set." id="get-started">
 <Fragment slot="lede">
-Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own, with or without flakes.
+Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. No flakes required: `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the whole set, and the examples above run exactly that way. With flakes, add an input.
 </Fragment>
 
 ```nix title="One library"
@@ -207,22 +260,22 @@ inputs.gen.url = "github:sini/gen";
 # then, in outputs: inputs.gen.lib.roster.schema, .graph, .merge, …
 ```
 
-Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the same set, and the quick start below runs exactly that way. The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
+The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
 </Section>
 
 <Section kicker="Start here" title="Build what you need." id="start-here">
 <Fragment slot="lede">
-gen gives you the primitives to build the tools you need. Each library has a precise job, and together they form the foundation for expressive Nix frameworks.
+Compose the abstractions your project needs from libraries that speak the same language. Each solves a distinct problem; together they let you build an entire framework without starting from scratch.
 </Fragment>
 <Tiles cols={3}>
   <Tile who="Building a framework" title="Build a configuration framework" href="/reference/libraries/" more="See every library">
-    Compose features, entities and relationships into a system of your own. Den is built with gen.
+    Define the features, entities and relationships of your domain. Den is built entirely with gen.
   </Tile>
   <Tile who="Writing a library" title="Model your data" href="/features/configuration/" more="Read the guide">
     Define types, validate records, compose typed options and explain configuration results.
   </Tile>
   <Tile who="Running a fleet" title="See your infrastructure as a graph" href="/guides/getting-started/" more="Get started">
-    Describe machines, users and services as connected entities. Explore their relationships and understand what depends on what.
+    Model hosts, users and services in one graph. Query their relationships and understand why each machine receives its configuration.
   </Tile>
 </Tiles>
 </Section>
