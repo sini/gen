@@ -1237,6 +1237,15 @@
           };
           # The lane's planted failures, each a control and a planted arm in one build, run in the
           # sandbox by the same pinned evaluator (`ci/docs-examples-planted.nix`).
+          #
+          # ★ ONE COLUMN. The builder evaluates with `docsNix`, never with the evaluator evaluating
+          # this flake, so the four drvPaths are identical under all three and a build in each column
+          # repeats one run. They are declared only where the evaluating family is upstream Nix: the
+          # harness's own family rule, which picks `checks.tests-error`'s engine (gen-harness
+          # `error-plane-engines.nix`, `family`), restated here because the harness does not publish
+          # it. In CI that is the `nix` column, whose evaluator is `docsNix` itself; under Lix or
+          # Determinate the names are absent, not skipped. `nix run ./ci#docs-examples` is unaffected.
+          docsColumn = !(lib.hasSuffix "-lix" builtins.nixVersion) && !(builtins ? filterAttrs);
           docsExamplesPlanted = lib.mapAttrs' (n: lib.nameValuePair "docs-examples-${n}") (
             import ./docs-examples-planted.nix {
               inherit pkgs lib docsNix;
@@ -1324,13 +1333,11 @@
             };
           };
 
+          # A conditional import adds the four checks or nothing (`docsColumn` above). It reads
+          # builtins only, never this module's arguments, so it cannot recurse.
+          imports = lib.optional docsColumn { checks = docsExamplesPlanted; };
+
           checks = pinsCompose // {
-            inherit (docsExamplesPlanted)
-              docs-examples-transcript
-              docs-examples-hub-lib
-              docs-examples-unpinned
-              docs-examples-prose
-              ;
             rehost-den-parity = mkParityCheck "rehost-den-parity" denParity denParityKeys;
             mkgenlibs-eval = mkGenLibsCheck "mkgenlibs-eval" mkGenLibsEval;
             agents-md-hub-inputs = mkHubInputSheetCheck "agents-md-hub-inputs" hubInputSheet;
