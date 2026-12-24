@@ -46,7 +46,8 @@ construct different objects, they can represent the same tree.
 ### gen-scope: circular attributes
 
 The public constructor is `circular` in `gen-scope/lib/resolve.nix`.
-A carrier supplies `bottom`, an order test `leq` and a finite height.
+A carrier supplies `bottom`, an order test `leq`, a finite `height` and a Boolean
+`quotient` that says whether `leq` orders equivalence classes of values.
 The author supplies a monotone step. In a reachability calculation, for
 example, adding reachable nodes to the input must never remove one from
 the output.
