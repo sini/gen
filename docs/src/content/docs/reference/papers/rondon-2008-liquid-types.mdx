@@ -1,6 +1,6 @@
 ---
 title: "Rondon, Kawaguchi & Jhala (2008) — Liquid Types"
-description: "A summary of Liquid types and how gen uses it."
+description: "A summary of Liquid types and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ P. M. Rondon, M. Kawaguchi, and R. Jhala, "Liquid types," *PLDI '08: ACM SIGPLAN
 
 [doi:10.1145/1375581.1375602](https://doi.org/10.1145/1375581.1375602)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -31,7 +31,7 @@ The paper validates the approach with DSOLVE, a tool for OCaml that reduces DML'
 
 ## Key Concepts
 
-- **Refinement type `{v:B | e}`** — A base type B augmented with a predicate e over the value variable v. The type denotes values of B satisfying the predicate. This is the structural pattern that gen-schema implements.
+- **Refinement type `{v:B | e}`** — A base type B augmented with a predicate e over the value variable v. The type denotes values of B satisfying the predicate. Gen borrows this notation and co-location for runtime predicates on types, without static liquid type inference.
 
 - **Logical qualifiers and Q*** — User-supplied predicate templates with placeholder variable *. Q* is the finite set obtained by instantiating * with all program variables. The finiteness of Q* is what makes inference decidable.
 
@@ -51,23 +51,25 @@ The paper validates the approach with DSOLVE, a tool for OCaml that reduces DML'
 
 - **A-normalization** — Intermediate expressions must be let-bound to temporary variables so the system can reason about their types. Without this, recursive calls like `s + sum(k-1)` cannot use the non-negativity of `sum(k-1)`.
 
-## How gen uses this
+## How Gen uses this
+
+Rondon, Kawaguchi, and Jhala prove refinement types **statically** before a program runs, using a fixed qualifier set `Q` and decidable conservative subtyping in EUFA (Theorems 1–2). Gen does not perform liquid type inference or static subtyping: `gen-schema` and `gen-types` borrow the `{v:B | e}` notation and co-location of base type and predicate, and check opaque Nix predicates **at runtime** on concrete values.
 
 ### gen-schema
 
-gen-schema's `refined` (`lib/refined.nix`) implements the `{v:B | e}` refinement pattern for module-system option types. A base type (the B) is augmented with predicate metadata stored in a `__schema` attribute. Each refinement is a record `{ check; message; lazy?; }` where `check` is a predicate `self: <bool-expr>` (the e, with `self` binding the value variable v) and `message` is the error text.
+`gen-schema`'s `refined` (`gen-schema/lib/refined.nix`) attaches runtime predicate metadata to module-system option types in a `__schema` attribute. Each refinement is a record `{ check; message; lazy?; }` where `check` is a predicate `self: <bool-expr>` (analogous to `e` with `self` for `v`) and `message` is the diagnostic string.
 
-- `refined baseType refinements` implements the `{v:B | e}` construction from Section 2. `baseType` is B, and `refinements` is one predicate or a list of them, all of which must hold, matching the paper's conjunction of qualifiers. The `__schema` attribute keeps the predicate with the type declaration, as liquid types keep refinements with base types.
-- `checkRefinements fieldPath type value` implements the runtime check: it applies each refinement to the concrete value. A failure produces a record `{ field; message; value; lazy; }` that names the field, where the paper reports a subtyping failure. This is where Findler-style contract blame comes in.
-- `isRefined` / `getRefinements` implement introspection: whether a type carries refinements, and which. This is the structural counterpart of the paper's Shape function, separating the predicate component from the base.
-- Built-in refinements (`refinements.tcpPort`, `refinements.nonEmpty`, `refinements.positive`) are a fixed qualifier set, like the paper's QBC (array bounds checking qualifiers). Users compose them without writing custom predicates.
-- `lazy = true` on a refinement defers its check to access time: when gen-schema builds an instance, strict refinements fail immediately and lazy ones wrap the value with `builtins.addErrorContext`. This follows Chitil's lazy contracts and extends the `{v:B | e}` model beyond what the paper covers.
+- `refined baseType refinements` co-locates predicates with a base type, analogous to `{v:B | e}` in §2. `refinements` is one record or a list of them, all of which must hold, checked in sequence as a conjunction through the option type's `verify` method.
+- `checkRefinements fieldPath type value` runs each refinement against a concrete value and returns `{ field; message; value; lazy; }` records for any failing predicates, reporting which field and predicate failed.
+- Inside `gen-schema/lib/refined.nix`, internal helpers `isRefined` and `getRefinements` inspect `__schema.refinements` on a type record, playing a structural role analogous to `Shape` stripping refinements from a base type.
+- `refinements` (re-exported from `gen-types`: `refinements.tcpPort`, `refinements.nonEmpty`, `refinements.positive`) provides a small stock predicate set for common constraints, analogous in spirit to `QBC` without static solver inference.
+- `lazy = true` on a refinement defers its check to field access: strict refinements fail when validated, while lazy ones wrap the field value with `builtins.addErrorContext` and a deferred check. This follows [Chitil's lazy contracts](/reference/papers/chitil-2012-practical-typed-lazy-contracts/) rather than Rondon et al.'s static system.
 
-`blame field message` (`lib/blame.nix`) produces `{ __blame = true; field; message; }` records, and `collectBlame` gathers them. The paper's subtyping check (whether `[[Gamma]] && [[rho]] => [[theta . q]]` is valid) is pass or fail. gen-schema reports which field and which predicate failed, connecting Rondon's structural refinement to Findler's contract blame.
+`blame field message` (`gen-schema/lib/blame.nix`, with internal helper `collectBlame`) produces `{ __blame = true; field; message; }` records. Where the paper's subtyping check (`[[Gamma]] && [[rho]] => [[theta . q]]`) returns static validity or failure, `gen-schema` reports which field and predicate failed at runtime (single-party field reporting, not Findler's two-party higher-order blame).
 
 ### gen-types
 
-gen-types has its own `refined base refinements` over its pure type checkers, without nixpkgs option types. It runs the base checker first, so predicates only see well-typed values, then checks every predicate in one pass and locates the failing message only when one fails.
+`gen-types` defines its own `refined base refinements` (`gen-types/lib/refined.nix`) over pure structural type checkers, without nixpkgs option types, together with the stock `refinements` (`tcpPort`, `nonEmpty`, `positive`) shared with `gen-schema`. It runs the base checker first so predicates only see well-typed values, checks every predicate eagerly in one pass, and reports the failing value and first failing message when a predicate fails.
 
 ## Further directions
 
@@ -87,6 +89,6 @@ gen-types has its own `refined base refinements` over its pure type checkers, wi
 
 - **Inference of refinement predicates from test suites** — The paper's CEGAR direction (Section 7) could be adapted: given a set of passing and failing configurations from a test suite, automatically synthesize refinement predicates that distinguish valid from invalid configurations. This would be a form of the paper's qualifier discovery applied to NixOS configuration space rather than program variables.
 
-- **Scope-graph-aware refinement checking** — The paper's environment (Gamma) accumulates type bindings along the program path. In gen's scope graph, the resolution path (D \< I \< P) provides an analogous accumulated context. Refinement checking could be scope-aware: a refinement at a child scope inherits the parent's type bindings, enabling invariants like "this user's home directory must be under the host's base path." This would require gen-scope integration that gen-schema avoids by design.
+- **Scope-graph-aware refinement checking** — The paper's environment (Gamma) accumulates type bindings along the program path. In Gen's scope graph, the resolution path (D \< I \< P) provides an analogous accumulated context. Refinement checking could be scope-aware: a refinement at a child scope inherits the parent's type bindings, enabling invariants like "this user's home directory must be under the host's base path." This would require `gen-scope` integration that `gen-schema` avoids by design.
 
-- **Monotonic refinement strengthening in fixpoint loops** — gen's rule dispatch, iterated to a fixpoint, may widen context monotonically. If refinement predicates could participate in the fixpoint (each iteration potentially strengthening the refinements on scope graph nodes), this would mirror the paper's iterative weakening in reverse — starting with weak refinements and converging to the strongest consistent assignment. The question is whether Nix's lazy evaluation model can support this without the explicit state threading that the paper's Solve algorithm requires.
+- **Monotonic refinement strengthening in fixpoint loops** — Gen's rule dispatch, iterated to a fixpoint, may widen context monotonically. If refinement predicates could participate in the fixpoint (each iteration potentially strengthening the refinements on scope graph nodes), this would mirror the paper's iterative weakening in reverse — starting with weak refinements and converging to the strongest consistent assignment. The question is whether Nix's lazy evaluation model can support this without the explicit state threading that the paper's Solve algorithm requires.
