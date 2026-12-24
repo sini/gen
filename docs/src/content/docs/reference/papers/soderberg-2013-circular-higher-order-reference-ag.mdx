@@ -1,6 +1,6 @@
 ---
 title: "Söderberg & Hedin (2013) -- Circular Higher-Order Reference Attribute Grammars"
-description: "A summary of Circular Higher-Order Reference Attribute Grammars and how gen uses it."
+description: "Why a computed subtree and the attributes that depend on it sometimes need a shared fixed point."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -9,57 +9,112 @@ import { Aside } from '@astrojs/starlight/components';
 E. Söderberg and G. Hedin, "Circular Higher-Order Reference Attribute Grammars," *Lecture notes in computer science*, pp. 302–321, 2013.
 
 [doi:10.1007/978-3-319-02654-1_17](https://doi.org/10.1007/978-3-319-02654-1_17)
-
-A summary of the paper and how gen uses it.
 </Aside>
 
-**SLE 2013, LNCS 8225, pp. 302-321. Springer. DOI 10.1007/978-3-319-02654-1_17.**
-Journal extension: *Declarative rewriting through circular nonterminal attributes*, COMLAN 44(A):3-24, 2015, DOI 10.1016/j.cl.2015.08.008.
+A rewrite chooses a new subtree using a value computed from that tree. If the
+rewrite loop stops while the value is still changing, the evaluator can keep
+the wrong tree. In the example in §3 (figures 10–11), the separate loops
+stop at B when the answer should be C.
 
 ## Paper Summary
 
-The paper unifies two previously-separate RAG extensions -- circular attributes (fixed-point iteration, Farrow 1986 / Magnusson-Hedin 2007) and attribute-dependent rewrites (in-place AST transformation, Ekman-Hedin 2004) -- into a single mechanism, the **circular non-terminal attribute (circular NTA)**. Prior work evaluated circular attributes and rewrites in isolation, assuming no interdependence between them. Söderberg & Hedin show that when a rewrite's `when` clause depends on a circular attribute AND the circular attribute depends (via the tree) on the rewritten node, evaluating the two in separate cycles produces WRONG results: the rewrite reads the circular attribute's intermediate BOTTOM value, its guard is prematurely false, and the rewrite terminates too soon with a stale cached value (their Fig. 10-11: the child stabilizes at `B` when the correct final value is `C`).
+Söderberg and Hedin combine three extensions of attribute grammars.
+A reference can point to another node. A nonterminal attribute (NTA)
+can compute a subtree. A circular attribute can depend on its own value
+through other equations. Together they allow a computation to change the
+very structure that determines its dependencies.
 
-The fix is to co-evaluate both in ONE fixed-point cycle so each sees the other's changes. The unification: an NTA whose value is computed by fixed-point iteration over a bounded-height lattice, with a monotonic semantic function and a declared bottom value. A **rewrite is then a special case of a circular NTA** -- §5 shows the general mapping. The deep reframing (§5.1) is to stop viewing the AG as an attribution of the PARSED (initial) AST, and instead view it as an attribution of a COMPUTED AST that is itself a function of the initial AST: "both the computed AST and the attributes of the computed AST is a function of the initial AST... the initial AST remains unchanged during the evaluation -- it is only the attribution that changes, including the computed AST, until it has reached its final state, where all equations are satisfied." Computed children are reference attributes; for nodes without rewrites they are copies of the initial children, and for nodes with rewrites they are defined by a circular NTA in the parent (Designs A/B/C, §5.2, progressively optimized to build NTAs only for node types that statically may-rewrite, and to skip value-comparison using a change-flag stack).
+The problem in §3 is premature finality. An inner computation sees the
+outer computation's initial approximation. Its own answer stops changing,
+so it caches the answer. A later improvement in the outer computation
+needs the inner one to run again. Local stability did not establish
+stability of the pair.
 
-Well-definedness (§4.1) rests on the classical circular-AG conditions applied to AST values: values drawn from a **lattice of bounded height**, a **monotonic** semantic function, and a **bottom value** seeding the iteration (Def. 1 gives AST-value equality: same type, tokens, and recursively-equal children; the parent reference is a computed value, not part of the value). Nested/mutually-dependent circular NTAs converge to a common fixed point regardless of iteration order. In §7, Söderberg and Hedin point to Krishnan and Van Wyk's conservative analysis of multi-level tree creation. That analysis allows equal-order creation: its result also requires completeness, non-circularity, and termination of the generated rewrite rules, and it excludes reference attribute grammars (see the [Krishnan & Van Wyk summary](/reference/papers/krishnan-2012-termination-analysis-hoag/), or the primary's §5, Lemmas 4–6 and Theorem 3, and its §6 exclusion). §6 evaluates on Java name-reclassification rewrites (DemoJavaNames): the unified CIRCULAR-NTA algorithm matches or beats the specialized rewrite evaluators, with substantially better scaling on complex programs because more attributes can be cached during evaluation.
+Section 4 makes the tree itself a value in the iteration. Ordinary
+attributes and tree-valued attributes in the same dependency cycle
+participate in a common fixed point. An intermediate answer can be read
+inside the loop. A result that depended on it cannot yet be cached as final.
 
-## How gen uses this
+For the least-fixed-point argument, values form a lattice of bounded
+height, the functions on the cycle are monotone and iteration begins
+at bottom (§§2.4 and 4.1). For a circular NTA the equation is also
+side-effect free and returns a fresh subtree. Even when two evaluations
+construct different objects, they can represent the same tree.
+
+## How Gen uses this
 
 ### gen-scope: circular attributes
 
-The paper's well-definedness contract is what a gen-scope circular attribute declares. `circular { carrier; } f` returns a declaration whose carrier states a `bottom` value, an order `leq`, a bounded `height`, and whether the order is over a `quotient` of the values (§2.4, §4.1: "a lattice of bounded height, that the semantic function is monotonic, and that a bottom value is provided as the starting point of the fixed-point iteration"). None of these can be recovered from `f`, so each is declared. As in the paper's CIRCULAR-ATTR-EVAL (Fig. 5), the evaluator reads the declaration at demand time. A declaration with no carrier fails at its first demand with an error naming the missing terms. Mutually dependent circular instances iterate together in one shared round, the single co-evaluation cycle §3 shows is needed to avoid reading a stale intermediate value, and the iteration bound is derived from the declared heights.
+The public constructor is `circular` in `gen-scope/lib/resolve.nix`.
+A carrier supplies `bottom`, an order test `leq` and a finite height.
+The author supplies a monotone step. In a reachability calculation, for
+example, adding reachable nodes to the input must never remove one from
+the output.
+
+In `lib/eval.nix`, the evaluator checks that an observed step ascends
+and tests the reverse comparison for stability. Monotonicity is a
+property of the step over all comparable inputs. Observing one ascending
+run cannot prove it. The height-based iteration bound is Gen's derivation.
+The paper's algorithm uses change detection.
+
+For mutually dependent instances Gen evaluates a shared round. An unchanged
+value at one node is insufficient reason to stop if another member of the
+round is still changing.
 
 ### gen-scope: bounded non-terminal attributes
 
-gen-scope synthesizes child nodes from attributes (a node's spawned and NTA children). Gen uses a stricter construction to bound this particular source of tree growth. A kind's `below` names resolve only to earlier registered kinds, so every permitted generated-child edge strictly decreases kind depth. This bounds the depth of generated-child chains; it is not a termination proof for arbitrary reference evaluation or circular attributes. A kind declares the kinds it may spawn in its `below` set, so a cyclic or self-referencing spawn cannot be written, and a spawn of a kind outside `below` fails with an error naming it.
+Gen separates growth from iteration over values. A `spawns` declaration
+produces children of lower-ranked kinds. A same-kind `nta` takes its seed
+from parts of the host's definitions. The former has a kind-depth bound.
+For the latter a termination argument must also account for the definitions
+the child computes from its seed.
+
+The test in `gen-scope/ci/tests/circular-nta.nix` makes the distinction
+concrete. It checks the generated subtree as well as the fixed point over
+that subtree. A fixed-point check alone would also succeed on an empty
+set of instances. The paper goes further in a different direction: the
+subtree itself can change during a circular computation.
 
 ### gen-memo: never cache a non-final value
 
-gen-memo, gen's incremental rebuilder, keeps §4.2's obligation that a value computed during an unfinished fixed-point iteration is never served as final. A rebuild whose dependency cone reaches a cycle fails with a catchable error instead of caching anything, and cyclic components are solved separately to their fixed point by `runScc`.
+Section 4.2 (p. 313) gives the reason to distinguish a usable approximation
+from a reusable answer. In `gen-memo/lib/restabilize.nix`, a component
+advances until stable. Its members can read one another's approximations
+during iteration. Only the settled result belongs in a cache for later
+demands. This is the connection to the paper, independent of the policy
+that decides which components an edit affects.
 
 ### gen-bind: values resolved at their producer
 
-gen-bind thunks follow the §5.1 view of materialization as attribution over a static tree. A thunk created with `mkThunkFrom` records the scope that produced it. When the caller supplies that scope's configuration, the thunk resolves against the producer's configuration rather than the consumer's.
+A separate question is **where** a deferred value is read. With a producer
+configuration supplied, `gen-bind/lib/thunk.nix` resolves the thunk in that
+configuration. This is Gen's binding rule. Section 5.1 instead describes
+a computed tree over a fixed initial tree. It does not specify a binding
+policy for configurations passed between evaluators.
 
 ## Key Concepts
 
-- **Circular NTA (§4):** a non-terminal (tree-valued) attribute computed by fixed-point iteration over a bounded-height lattice, monotonic semantic function, declared bottom value. Generalizes both circular attributes and rewrites.
-
-- **Rewrites as a special form of circular NTA (§5):** an in-place AST rewrite = a circular NTA over the computed children, where the `when` clause is the change condition and consistency (no applicable `when`) is the fixed point. Enables freely mixing rewrites and circular attributes.
-
-- **Interdependence premature-termination bug (§3):** separate evaluation cycles for a generative step and a circular attribute that depend on each other yield a stale intermediate (bottom) value read across the boundary; the generation terminates too soon. Fix = one shared cycle.
-
-- **Computed AST as attribution over the static initial AST (§5.1):** reframe the AG as defining an attribution -- including a computed AST -- that is a pure function of the unchanged initial AST. Computed children are reference attributes; the initial AST is never mutated.
-
-- **Well-definedness conditions (§4.1):** bounded-height value lattice + monotonic semantic function + bottom value. Nested circular NTAs reach a common fixed point independent of iteration order.
-
-- **Bounded-NTA termination (§7, citing Krishnan & Van Wyk SLE 2012):** a conservative analysis of multi-level NTAs that orders node types non-increasingly (equal-order creation is allowed), with a separate termination check for equal-order runs; it excludes reference attribute grammars.
-
-- **Design B may-have-rewrite gating / Design C change-flag stack (§5.2):** build NTAs only for statically rewrite-bearing node types (demand-driven), and skip value comparisons using a push/pop change-flag stack. A node with no rewrites returns its initial child unchanged.
-
-- **Forwarding contrast (§7, Van Wyk CC 2002):** forwarding constructs the transformed tree as an NTA and auto-forwards attributes to it, KEEPING all intermediate steps; rewrites REPLACE nodes.
+- **Structural equality.** Definition 1 and figure 12 compare nulls,
+  node types, tokens and children recursively. Parent links and computed
+  attributes are excluded. A fresh allocation need not signal a change.
+- **Cycle state.** Figure 5 keeps visitation state per attribute instance
+  and shares the change flag across the cycle. A recursive visit reads the
+  current approximation. A new visit inside the cycle can advance it.
+  The driver stops after a pass with no changes.
+- **Rewriting.** Section 5 represents a rewrite through the subtree a
+  circular NTA computes. The original tree gives the stable locations
+  at which those values are defined. The designs in §5.2 explore how
+  to avoid redundant work while detecting changes.
+- **Termination.** Convergence on a value domain and finite creation of
+  new trees require different arguments. A cyclic reference alone does
+  not imply a cyclic dependency.
 
 ## Related cited works
 
-Vogt-Swierstra-Kuiper 1989 (HOAG/NTA), Hedin 2000 (RAGs), Magnusson-Hedin 2007 (circular RAGs), Ekman-Hedin 2004 (rewritable RAGs), Knuth 1968 (AGs), Boyland 2005 (remote attributes, undecidable static circularity), Krishnan-Van Wyk 2012 (HOAG termination), Van Wyk et al. 2002 (forwarding), Demers-Reps-Teitelbaum 1981 / Reps 1982 (incremental AG evaluation), Farrow 1986 (fixed-point circular AG evaluators).
+[Hedin](/reference/papers/hedin-2000-reference-ag/) distinguishes a
+reference from a read through it. [Vogt and colleagues](/reference/papers/vogt-1989-higher-order-ag/)
+give a sufficient condition for finite expansion. Section 7 discusses
+[Krishnan and Van Wyk](/reference/papers/krishnan-2012-termination-analysis-hoag/).
+Their ordering permits equal levels and works together with a rewrite
+termination check for a restricted grammar. It does not establish
+termination for arbitrary circular reference grammars.
