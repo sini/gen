@@ -255,16 +255,13 @@ answered by the hub-level node. Without flakes the same door is `import <gen> { 
 
 The roster is bound once, so every route to it — a bucket, the
 flakeModule, a direct read — holds one value rather than several evaluations of the same source.
-Every member but `class` is shared that way anyway by input memoization; `class` is not, because it is
-an `import` the hub applies itself, and a binding per read would re-allocate it.
 
-**gen-class is the one exception.** Its flake `.lib` leaves the merge engine as `null` — every tier-1
-export works without it — so the hub re-imports gen-class's `./lib` with the gen-merge kernel injected
-as a value. That is what makes `roster.class` carry the tier-2 `applyCoreFixed` path. gen-merge is
-injected rather than declared as a flake input precisely so gen-class stays a single-input Class B
-library.
+**gen-class takes the merge engine through its own input.** Its flake `.lib` applies its declared
+gen-merge input, and the hub's `gen-class.inputs.gen-merge.follows` makes that the hub's own
+gen-merge, so `roster.class` is that `.lib` unchanged and carries the tier-2 `applyCoreFixed` path.
+A consumer that needs only the tier-1 exports imports the gen-class root with `merge = null`.
 
-### Three strata, one declaration
+### Four strata, one declaration
 
 The roster carries a `strata` key declaring, for every member, which layer of the stack it belongs
 to. The declaration is **total and explicit**: a member with no entry is a build error rather than a
@@ -291,7 +288,7 @@ gen.lib.aspects     aspects class link
 gen.lib.framework   assemble delivery inspect program rules settings
 ```
 
-`framework` (gen-assemble, gen-delivery, gen-program, gen-rules, gen-settings) sits above the stack rather than in
+`framework` (gen-assemble, gen-delivery, gen-inspect, gen-program, gen-rules, gen-settings) sits above the stack rather than in
 it — a configuration framework assembles with it, and no substrate vocabulary is defined in its terms —
 but it still publishes `gen.lib.framework`, a roster selection and never a
 re-export, so a bucket path and the flat name are one value and one build. `retiring` is the one value
@@ -312,25 +309,39 @@ is still being settled — and it is **empty today**.
 
 Libraries declare their class honestly: **A** pure `{}`, **B** gen-prelude, **C** nixpkgs-lib,
 **D** nixpkgs-lib plus a gen dependency. Classes C and D are empty among the roster libraries. The
-graph is strictly acyclic and shallow — most libraries have one or two inputs:
+graph is strictly acyclic, and most libraries have five inputs or fewer. Each group below depends
+only on the groups above it:
 
 ```
-gen-prelude   zero inputs (Class A)
 gen-algebra   zero inputs (Class A)
-gen-select    zero inputs (Class A)
+gen-identity  zero inputs (Class A)
+gen-prelude   zero inputs (Class A)
 
-gen-types     ← prelude
-gen-merge     ← prelude, types
-gen-schema    ← prelude, types, merge, algebra
-gen-aspects   ← prelude, merge, schema
-gen-scope     ← prelude
-gen-graph     ← prelude
-gen-bind      ← prelude
+gen-bind      ← algebra, prelude
 gen-dispatch  ← prelude
+gen-graph     ← prelude
 gen-product   ← prelude
-gen-class     ← prelude (+ gen-merge injected by the hub for tier 2)
-gen-settings  ← prelude, algebra, bind, graph
-gen-link      ← prelude, scope, view, schema, algebra, aspects
+gen-select    ← algebra
+gen-types     ← algebra, identity, prelude
+
+gen-memo      ← graph, prelude
+gen-scope     ← algebra, graph, identity, prelude
+gen-view      ← graph, prelude
+
+gen-assemble  ← algebra, prelude, scope
+gen-merge     ← memo, prelude, scope, types
+gen-program   ← algebra, identity, prelude, scope
+
+gen-class     ← merge, prelude
+gen-inspect   ← graph, prelude, program, scope, select
+gen-schema    ← algebra, graph, identity, merge, prelude
+
+gen-aspects   ← algebra, identity, merge, prelude, schema
+gen-settings  ← algebra, bind, graph, identity, prelude, schema, types
+
+gen-delivery  ← algebra, aspects, graph, identity, prelude, scope
+gen-link      ← algebra, aspects, identity, prelude, schema, scope, view
+gen-rules     ← algebra, aspects, identity, merge, program
 ```
 
 Libraries never import each other's flake inputs to reach a sibling's data — gen-select does not
