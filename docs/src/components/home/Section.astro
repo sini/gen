@@ -11,6 +11,7 @@ const { kicker, title, id, first = false } = Astro.props;
 ---
 
 <section class:list={['gen-sec', { first }]} id={id}>
+	<slot name="quote" />
 	<header class="not-content sechead">
 		{kicker && <span class="kicker">{kicker}</span>}
 		<h2 set:html={title} />
@@ -57,6 +58,11 @@ const { kicker, title, id, first = false } = Astro.props;
 	.lede :global(p) {
 		margin: 0;
 	}
+	.lede :global(a) {
+		color: var(--sl-color-text-accent);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
+	}
 	.lede :global(p + p) {
 		margin-top: 0.75rem;
 	}
@@ -83,5 +89,22 @@ const { kicker, title, id, first = false } = Astro.props;
 			grid-template-columns: minmax(0, 1fr);
 			row-gap: 1rem;
 		}
+	}
+	.gen-sec :global(.story) {
+		margin-top: clamp(1.75rem, 4vw, 2.5rem);
+		max-width: 62ch;
+		color: var(--sl-color-gray-3);
+		font-size: 0.95rem;
+		line-height: 1.65;
+	}
+	.gen-sec :global(.story p) {
+		margin: 0;
+	}
+	.gen-sec :global(.story p + p) {
+		margin-top: 0.75rem;
+	}
+	.gen-sec :global(.story strong) {
+		color: var(--sl-color-white);
+		font-weight: 600;
 	}
 </style>
