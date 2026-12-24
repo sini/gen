@@ -12,8 +12,15 @@ hosts that use them; the Gen hub turns each host into a `nixosConfiguration`.
 An aspect is a named, reusable feature. It holds configuration for one or more classes,
 such as `nixos`, and can include other aspects. See [Reusable Features](/understand/features/).
 
-The finished project has five files (and works in plain Nix too: `import (builtins.fetchGit "https://github.com/sini/gen") { }`
-returns the same hub roster without flakes when composing directly outside `flake-parts`):
+This project uses flakes (`flake-parts`). Plain Nix can import the same libraries with
+`import (builtins.fetchGit "https://github.com/sini/gen") { }`; see
+[Your First Graph](/guides/first-graph/).
+
+**Prerequisites:** enable `nix-command` and `flakes` in Nix. If you create the files inside a Git
+repository, track all five files (`git add .`) before evaluating so Nix can see them. The optional
+`nix build` command at the end needs an `x86_64-linux` builder.
+
+The finished project has five files:
 
 <FileTree>
 - flake.nix
@@ -56,7 +63,8 @@ returns the same hub roster without flakes when composing directly outside `flak
    ```
 
    1. Each member of the `hosts` registry becomes one NixOS system.
-   2. Per-host NixOS modules holding the platform and file systems:
+   2. Minimal demonstration hardware modules (`tmpfs` root, no bootloader) so both hosts evaluate
+      and build cleanly without real disk configuration:
 
    ```nix
    # hardware/web.nix (db.nix is the same)
@@ -71,6 +79,8 @@ returns the same hub roster without flakes when composing directly outside `flak
 
 2. ##### Declare the class
 
+   `aspect-cnf.nix` (short for aspect configuration) maps aspect keys to categories:
+
    ```nix
    # aspect-cnf.nix
    {
@@ -84,8 +94,9 @@ returns the same hub roster without flakes when composing directly outside `flak
 
 3. ##### Declare the kinds
 
-   A kind is a typed record type. Every `host` and every `user` is an instance of one. Steps 3, 4
-   and 5 form `gen-modules/deployment.nix` in order (partial excerpts of that file):
+   A **kind** is a typed record type; every `host` and every `user` is an instance of one. Steps
+   3, 4 and 5 concatenate in order into `gen-modules/deployment.nix` (the complete assembled file
+   is also collapsed at the end of step 5):
 
    ```nix
    { config, genAspects, genMerge, genSchema, ... }:                # (1)
@@ -131,7 +142,7 @@ returns the same hub roster without flakes when composing directly outside `flak
    ```
 
    1. Declares the `aspects` option, built from the class declaration in step 2.
-   2. A registry holds the instances of one kind. Each instance gets its `name` and a stable
+   2. A **registry** holds the instances of one kind. Each instance gets its `name` and a stable
       identity. See [Stable Identity for Everything](/understand/identity/).
    3. A host lists only the aspects it asks for. Delivery adds everything they include.
 
@@ -173,7 +184,76 @@ returns the same hub roster without flakes when composing directly outside `flak
    Delivery follows `includes`: a host receives the content of the aspects it lists and of
    everything they include, so `web` gets `webserver`, `ssh`, `monitoring` and `base`.
 
+   <details>
+   <summary>Complete `gen-modules/deployment.nix`</summary>
+
+   ```nix title="gen-modules/deployment.nix"
+   { config, genAspects, genMerge, genSchema, ... }:
+   let
+     inherit (genMerge) mkOption types;
+     aspectSchema = genAspects.mkAspectSchema (import ../aspect-cnf.nix);
+
+     schema = genSchema.evalSchema { schemaOption = aspectSchema.schemaOption; } [ {
+         config.schema.host = {
+           options.aspects = mkOption { type = types.listOf types.str; default = [ ]; };
+         };
+         config.schema.user = {
+           options.hosts = mkOption { type = types.listOf types.str; default = [ ]; };
+           options.admin = mkOption { type = types.bool; default = false; };
+         };
+       } ];
+
+     usersOn = host:
+       builtins.filter (u: builtins.elem host config.users.${u}.hosts)
+         (builtins.attrNames config.users);
+   in
+   {
+     imports = [ (aspectSchema.mkAspectModule { }) ];
+
+     options.hosts = genSchema.mkInstanceRegistry { } schema.host;
+     options.users = genSchema.mkInstanceRegistry { } schema.user;
+
+     config = {
+       hosts.web.aspects = [ "webserver" ];
+       hosts.db.aspects = [ "database" ];
+
+       users.deploy = { hosts = [ "web" "db" ]; admin = true; };
+       users.dba.hosts = [ "db" ];
+
+       aspects.base.nixos = { node, ... }: {
+         networking.hostName = node.name;
+         users.users = builtins.listToAttrs (map (u: {
+           name = u;
+           value = {
+             isNormalUser = true;
+             extraGroups = if config.users.${u}.admin then [ "wheel" ] else [ ];
+           };
+         }) (usersOn node.name));
+         system.stateVersion = "25.05";
+       };
+
+       aspects.ssh.includes = [ "base" ];
+       aspects.ssh.nixos.services.openssh.enable = true;
+
+       aspects.monitoring.includes = [ "base" ];
+       aspects.monitoring.nixos.services.prometheus.exporters.node.enable = true;
+
+       aspects.webserver.includes = [ "ssh" "monitoring" ];
+       aspects.webserver.nixos.services.nginx.enable = true;
+
+       aspects.database.includes = [ "ssh" "monitoring" ];
+       aspects.database.nixos.services.postgresql.enable = true;
+     };
+   }
+   ```
+
+   </details>
+
 6. ##### Evaluate and build
+
+   If this directory is a Git repository, run `git add .` first so Nix sees all five files. The
+   first `nix eval` fetches inputs, writes `flake.lock` and prints lock lines on stderr before
+   returning the result:
 
    ```sh
    nix eval .#nixosConfigurations --apply builtins.attrNames
@@ -188,9 +268,11 @@ returns the same hub roster without flakes when composing directly outside `flak
    nix build .#nixosConfigurations.db.config.system.build.toplevel
    ```
 
-   `db` runs PostgreSQL from `database`, and SSH, the node exporter and its host name from
-   `ssh`, `monitoring` and `base`, which it reaches through includes. It has accounts for
-   `deploy` and `dba`. `web` runs nginx and has an account for `deploy` only.
+   These evaluations verify the configured values and the optional `nix build` verifies the system
+   derivation builds. `db` configures PostgreSQL from `database`, plus SSH, the node exporter and
+   its host name from `ssh`, `monitoring` and `base`, which it reaches through includes, with
+   accounts for `deploy` (`wheel`) and `dba`. `web` configures nginx and an account for `deploy`
+   only.
 
 </Steps>
 
@@ -204,8 +286,8 @@ returns the same hub roster without flakes when composing directly outside `flak
 3. It passed each host's modules, with `node` bound to the host, plus its `extraModules`,
    to `nixpkgs.lib.nixosSystem`. The result is `nixosConfigurations.<host>`.
 
-A framework built on Gen, such as [Den](/guides/den-on-gen/), hides this file behind its own
-vocabulary. The kinds, registries, aspects and delivery underneath are the same.
+A framework built on Gen, such as [Den](/guides/den-on-gen/), hides this kind of wiring behind its
+own vocabulary of hosts, users and aspects.
 
 <CardGrid>
   <LinkCard title="A Small Deployment" href="/examples/small-deployment/"
