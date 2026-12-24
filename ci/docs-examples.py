@@ -1,22 +1,51 @@
 #!/usr/bin/env python3
 """Check the checked transcripts and inventory every other article fence.
 
-Set DOCS_NIX to an absolute executable and DOCS_NIX_VERSION to the expected
-first line of its --version output. Run python3 ci/docs-examples.py with an
-optional --page features/graphs. Use a checkout with committed library inputs
-and a populated Nix store. Article drafts are read directly from disk.
+The acceptance command, from a checkout of this repository:
 
-For example, with the pinned evaluator installed in /opt/nix-2.36.0:
+    nix run ./ci#docs-examples                     # every checked transcript
+    nix run ./ci#docs-examples -- --page features/graphs
+    nix run ./ci#docs-examples -- --changed-since origin/main
 
-    export DOCS_NIX=/opt/nix-2.36.0/bin/nix
-    export DOCS_NIX_VERSION='nix (Nix) 2.36.0'
-    python3 ci/docs-examples.py --page features/graphs --timeout 90
+The app sets DOCS_NIX to the upstream Nix that ci/flake.lock pins as gen-harness's
+`nix-upstream` input (`packages.<system>.nix-cli`) and DOCS_NIX_VERSION to the first
+line of its --version output, then runs this script with the ci lock's python3. Run
+directly, the script needs both variables set by hand.
 
-The inventory records one row per non-pilot fence, including duplicates.
-Hash the opening info string, a newline and the body (including its final
-newline). Review changed rows individually. Pending means untested, manual
-means separately reviewed and held means awaiting a decision. Only the
-checked transcripts count as passing evaluations.
+CHECKED TRANSCRIPTS. A fence is checked when PILOT names it (slug -> the `title` of
+a `nix` fence) and the next fence is a `console` transcript that starts with
+`$ nix eval --impure --json --file <name>`. The rest of the transcript is the
+expected output, compared as canonical JSON: values, types and keys count, key
+order and whitespace do not. The fence must contain exactly one
+`builtins.getFlake "github:sini/gen"`. The checker substitutes the hub at HEAD for it
+and evaluates the source with `--option pure-eval true`, passed by `--expr`, so the
+only inputs a fence can reach are the hub's locked ones; an unpinned fetch is
+refused by the evaluator. The reader's command keeps `--impure --file`.
+
+PINS. The evaluator's version line must equal DOCS_NIX_VERSION and must name the
+`original.ref` of the `nix-upstream` node in ci/flake.lock, so the lock is the one
+place the version is written. The hub's library inputs are its flake.lock, reached
+through the substituted getFlake at a committed revision; uncommitted library
+changes are refused. The evaluation is offline, so the locked inputs must already
+be in the store (`nix flake archive` fetches them).
+
+SELECTION. With no option every checked transcript is evaluated. With
+`--changed-since <rev>` they are all evaluated when a hub-source path (HUB_SOURCE)
+changed since that revision, or when any checked fence or its transcript did, and
+none are evaluated otherwise. A prose edit selects nothing. `--page` narrows either.
+
+INVENTORY. Every other fence has exactly one row in ci/docs-examples.pending:
+`<slug> <sha256 of info string, newline and body> <class>`, sorted. The body
+includes its final newline, and duplicate fences take one row each. Pending means
+untested, manual means separately reviewed and held means awaiting a decision.
+None of the three is a pass: only a matched transcript is. The census runs on every
+invocation and fails on a fence with no row or a row with no fence. Held fences,
+and every changed fence the selection reports, are listed as NOT evaluated.
+
+The last line of a run that reaches the census is
+`checked: S selected, M matched, F failed | census: P pending, K manual, H held`.
+Exit 0 when nothing failed, 1 when a check failed, 137 when an evaluation ran out of
+memory (never retried).
 """
 
 import argparse
@@ -26,7 +55,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
@@ -35,6 +63,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs/src/content/docs"
 INVENTORY = ROOT / "ci/docs-examples.pending"
+CI_LOCK = ROOT / "ci/flake.lock"
 PILOT = {
     "features/aspects": ("webserver-aspects.nix",),
     "features/configuration": (
@@ -48,6 +77,20 @@ PILOT = {
     "features/registries": ("hosts-and-admins.nix",),
     "features/rules": ("platform-acl.nix", "roles.nix"),
 }
+# Every fence reads the whole hub through one getFlake, so a change to any of these
+# selects every checked transcript. ci/flake.lock pins the evaluator and ci/flake.nix
+# resolves it for the app, so a change there can move a result as a library edit can.
+HUB_SOURCE = (
+    "flake.lock",
+    "flake.nix",
+    "default.nix",
+    "lib/",
+    "flakeModules/",
+    "ci/docs-examples.py",
+    "ci/flake.lock",
+    "ci/flake.nix",
+)
+HUB_REF = 'builtins.getFlake "github:sini/gen"'
 
 
 @dataclass(frozen=True)
@@ -65,9 +108,12 @@ class Fence:
         return f"{self.slug}:{self.line}"
 
 
-def fences(page):
-    slug = page.relative_to(DOCS).with_suffix("").as_posix()
-    lines = enumerate(page.read_text().splitlines(keepends=True), 1)
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def fences(slug, text):
+    lines = enumerate(text.splitlines(keepends=True), 1)
     for number, line in lines:
         opening = re.fullmatch(r"(`{3,}|~{3,})(.*)", line.strip())
         if not opening:
@@ -86,30 +132,45 @@ def fences(page):
             raise ValueError(f"{slug}:{number}: unclosed fence")
 
 
+def split(slug, text):
+    """The checked cases of one page, keyed by name, and its other fences."""
+    cases = {}
+    others = []
+    blocks = iter(fences(slug, text))
+    for block in blocks:
+        title = re.fullmatch(r'nix title="(.+)"', block.info)
+        name = title and title.group(1)
+        if name not in PILOT.get(slug, ()):
+            others.append(block)
+            continue
+        if name in cases:
+            raise ValueError(f"{block}: duplicate {name}")
+        transcript = next(blocks, None)
+        command = f"$ nix eval --impure --json --file {name}\n"
+        if (
+            not transcript
+            or transcript.info != "console"
+            or not transcript.body.startswith(command)
+        ):
+            raise ValueError(f"{block}: expected console transcript for {name}")
+        cases[name] = block, transcript.body.removeprefix(command)
+    return cases, others
+
+
+def page_slug(page):
+    return page.relative_to(DOCS).with_suffix("").as_posix()
+
+
 def discover():
     cases = {}
     others = []
     for page in sorted(DOCS.rglob("*")):
         if page.suffix not in (".md", ".mdx"):
             continue
-        blocks = iter(fences(page))
-        for block in blocks:
-            title = re.fullmatch(r'nix title="(.+)"', block.info)
-            name = title and title.group(1)
-            if name not in PILOT.get(block.slug, ()):
-                others.append(block)
-                continue
-            if (block.slug, name) in cases:
-                raise ValueError(f"{block}: duplicate {name}")
-            transcript = next(blocks, None)
-            command = f"$ nix eval --impure --json --file {name}\n"
-            if (
-                not transcript
-                or transcript.info != "console"
-                or not transcript.body.startswith(command)
-            ):
-                raise ValueError(f"{block}: expected console transcript for {name}")
-            cases[block.slug, name] = block, transcript.body.removeprefix(command)
+        slug = page_slug(page)
+        page_cases, page_others = split(slug, page.read_text())
+        cases.update({(slug, name): case for name, case in page_cases.items()})
+        others += page_others
     missing = {(slug, name) for slug, names in PILOT.items() for name in names}
     missing -= cases.keys()
     if missing:
@@ -118,16 +179,19 @@ def discover():
 
 
 def census(others):
+    """Every other fence against its inventory row: the row classes and their counts."""
     rows = INVENTORY.read_text().splitlines()
     if rows != sorted(rows):
         raise ValueError(f"{INVENTORY} must be sorted")
     expected = Counter()
+    kinds = {}
     classes = Counter()
     for row in rows:
         slug, digest, kind = row.split()
         if kind not in ("manual", "pending", "held"):
             raise ValueError(f"unknown inventory class: {row}")
         expected[slug, digest] += 1
+        kinds.setdefault((slug, digest), kind)
         classes[kind] += 1
     issues = []
     for block in others:
@@ -138,11 +202,24 @@ def census(others):
     for slug, digest in expected.elements():
         issues.append(f"{slug}: missing or changed fence {digest}")
     if issues:
-        raise ValueError("\n".join(issues))
-    print(
-        f"{len(others)} other fences: {classes['pending']} pending, {classes['manual']} manual"
-        f", {classes['held']} held"
-    )
+        raise ValueError("census:\n" + "\n".join(issues))
+    return kinds, classes
+
+
+def pinned_version():
+    """The `original.ref` of gen-harness's nix-upstream input in ci/flake.lock."""
+    lock = json.loads(CI_LOCK.read_text())
+    nodes = lock["nodes"]
+    node = lock["root"]
+    for edge in ("gen-harness", "nix-upstream"):
+        target = nodes[node].get("inputs", {}).get(edge)
+        if not isinstance(target, str):
+            raise ValueError(f"{CI_LOCK}: no locked `{edge}` node under `{node}`")
+        node = target
+    ref = nodes[node].get("original", {}).get("ref")
+    if not ref:
+        raise ValueError(f"{CI_LOCK}: node `{node}` records no original.ref")
+    return ref
 
 
 def evaluator():
@@ -156,14 +233,17 @@ def evaluator():
     ]
     if version != want:
         raise ValueError(f"{binary}: expected {want}, got {version}")
+    pin = pinned_version()
+    if version != f"nix (Nix) {pin}":
+        raise ValueError(
+            f"evaluator/lock disagreement: {binary} reports {version!r},"
+            f" ci/flake.lock pins nix-upstream {pin}"
+        )
     print(binary, version)
     return binary
 
 
 def hub():
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-
     untracked = git("ls-files", "--others", "--exclude-standard", "--", "docs", "ci")
     if untracked:
         raise ValueError(f"untracked files in docs/ or ci/:\n{untracked}")
@@ -184,45 +264,102 @@ def hub():
         "flake.lock sha256",
         sha256((ROOT / "flake.lock").read_bytes()).hexdigest(),
     )
-    return "git+" + ROOT.as_uri() + "?rev=" + rev
+    url = "git+" + ROOT.as_uri() + "?rev=" + rev
+    # A shallow clone (a CI checkout) is fetched only when the URL says so.
+    if git("rev-parse", "--is-shallow-repository") == "true":
+        url += "&shallow=1"
+    return url
+
+
+def changes(base, cases, others):
+    """Whether the checked transcripts are selected, and the changed fences that are not."""
+    commit = git("rev-parse", "--verify", "--end-of-options", base + "^{commit}")
+    # The base revision against the working tree, as it is on disk.
+    paths = [p for p in git("diff", "--name-only", "-z", commit, "--").split("\0") if p]
+    hub_paths = [p for p in paths if p in HUB_SOURCE or p.startswith(HUB_SOURCE)]
+    triggered = bool(hub_paths)
+    for p in hub_paths:
+        print(f"{p}: hub source changed since {base}")
+    changed_others = []
+    prefix = DOCS.relative_to(ROOT).as_posix() + "/"
+    for p in paths:
+        if not p.startswith(prefix) or Path(p).suffix not in (".md", ".mdx"):
+            continue
+        slug = page_slug(ROOT / p)
+        listed = subprocess.run(
+            ["git", "ls-tree", "--name-only", commit, "--", p],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+            text=True,
+        ).stdout.strip()
+        # A page new since the base has no base copy: every fence on it is new.
+        text = (
+            subprocess.check_output(
+                ["git", "show", f"{commit}:{p}"], cwd=ROOT, text=True
+            )
+            if listed
+            else ""
+        )
+        base_cases, base_others = split(slug, text)
+        for name in PILOT.get(slug, ()):
+            if (slug, name) in cases and cases[slug, name] != base_cases.get(name):
+                print(
+                    f"{cases[slug, name][0]}: checked fence {name} changed since {base}"
+                )
+                triggered = True
+        before = Counter(block.key for block in base_others)
+        for block in others:
+            if block.slug != slug:
+                continue
+            if before[block.key]:
+                before[block.key] -= 1
+            else:
+                changed_others.append(block)
+    return triggered, changed_others
 
 
 def canonical(text):
     return json.dumps(json.loads(text), sort_keys=True, indent=2).splitlines()
 
 
-def check(binary, url, name, block, printed, timeout=60):
-    ref = 'builtins.getFlake "github:sini/gen"'
-    if block.body.count(ref) != 1 or block.body.count("builtins.getFlake") != 1:
-        raise ValueError("expected one hub input")
-    source = block.body.replace(ref, "builtins.getFlake " + json.dumps(url))
-    with tempfile.TemporaryDirectory() as temp:
-        file = Path(temp) / name
-        file.write_text(source)
-        result = subprocess.run(
-            [
-                binary,
-                "eval",
-                "--offline",
-                "--no-use-registries",
-                "--json",
-                "--file",
-                file,
-            ],
-            env={
-                **os.environ,
-                "NIX_PATH": "",
-                "NIX_CONFIG": os.environ.get("NIX_CONFIG", "") + "\nbuilders =",
-            },
-            capture_output=True,
-            check=False,
-            text=True,
-            timeout=timeout,
+def check(binary, url, block, printed, timeout=60):
+    if block.body.count(HUB_REF) != 1 or block.body.count("builtins.getFlake") != 1:
+        raise ValueError(
+            'unpinned input: expected exactly one builtins.getFlake "github:sini/gen"'
+            " and no other getFlake"
         )
+    source = block.body.replace(HUB_REF, "builtins.getFlake " + json.dumps(url))
+    result = subprocess.run(
+        [
+            binary,
+            "eval",
+            "--offline",
+            "--no-use-registries",
+            "--option",
+            "pure-eval",
+            "true",
+            "--json",
+            "--expr",
+            source,
+        ],
+        env={
+            **os.environ,
+            "NIX_PATH": "",
+            "NIX_CONFIG": os.environ.get("NIX_CONFIG", "") + "\nbuilders =",
+        },
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=timeout,
+    )
     if result.returncode in (-9, 137):
         raise SystemExit(137)
     if result.returncode:
-        raise ValueError(f"evaluation exited {result.returncode}\n{result.stderr}")
+        label = "evaluation exited"
+        if "in pure evaluation mode" in result.stderr:
+            label = "unpinned input refused by pure evaluation; evaluation exited"
+        raise ValueError(f"{label} {result.returncode}\n{result.stderr}")
     diff = list(
         difflib.unified_diff(
             canonical(printed),
@@ -233,12 +370,27 @@ def check(binary, url, name, block, printed, timeout=60):
         )
     )
     if diff:
-        raise ValueError("\n".join(diff))
+        raise ValueError("transcript mismatch\n" + "\n".join(diff))
+
+
+def notice(text):
+    print(text)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::notice title=docs-examples::{text}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    # One stream order in a log: a failure on stderr lands after the lines that led to it.
+    sys.stdout.reconfigure(line_buffering=True)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--page", choices=sorted(PILOT))
+    parser.add_argument(
+        "--changed-since",
+        metavar="REV",
+        help="evaluate only if a checked fence or hub source changed since REV",
+    )
     parser.add_argument(
         "--timeout", type=int, default=60, help="seconds per evaluation (default: 60)"
     )
@@ -246,23 +398,45 @@ def main():
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
     cases, others = discover()
-    census(others)
-    binary, url = evaluator(), hub()
-    failed = False
-    for (slug, name), (block, printed) in cases.items():
-        if args.page and args.page != slug:
-            continue
-        try:
-            check(binary, url, name, block, printed, args.timeout)
-            print(f"{block}: matched")
-        except (ValueError, subprocess.TimeoutExpired) as exc:
-            print(f"{block}: {exc}", file=sys.stderr)
-            failed = True
-    return int(failed)
+    kinds, classes = census(others)
+    tally = (
+        f"census: {classes['pending']} pending, {classes['manual']} manual,"
+        f" {classes['held']} held"
+    )
+    for block in others:
+        if kinds[block.key] == "held":
+            notice(f"{block}: held, NOT evaluated")
+    triggered = True
+    if args.changed_since:
+        triggered, changed_others = changes(args.changed_since, cases, others)
+        for block in changed_others:
+            notice(f"{block}: changed, NOT evaluated ({kinds[block.key]})")
+    selected = {
+        key: case
+        for key, case in cases.items()
+        if triggered and (not args.page or args.page == key[0])
+    }
+    matched = failed = 0
+    if selected:
+        binary, url = evaluator(), hub()
+        for (slug, name), (block, printed) in selected.items():
+            try:
+                check(binary, url, block, printed, args.timeout)
+                print(f"{block}: matched")
+                matched += 1
+            except (ValueError, subprocess.TimeoutExpired) as exc:
+                print(f"{block}: {exc}", file=sys.stderr)
+                failed += 1
+    elif args.changed_since:
+        print(f"no checked fence and no hub source changed since {args.changed_since}")
+    print(
+        f"checked: {len(selected)} selected, {matched} matched, {failed} failed | {tally}"
+    )
+    return int(failed > 0)
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-        sys.exit(str(exc))
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"docs-examples: {exc}")
