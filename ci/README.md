@@ -872,7 +872,8 @@ library source.
   of printed against evaluated; an evaluation error prints the evaluator's exit and stderr (an
   unpinned fetch is labelled as refused by pure evaluation); a census disagreement names the
   unclassified fence or the row with no fence; an evaluator that disagrees with the lock, or
-  uncommitted library source, is refused before anything is evaluated. The last line is always
+  uncommitted library source, is refused before anything is evaluated. Every run that gets past
+  the census and those refusals ends with
   `checked: S selected, M matched, F failed | census: P pending, K manual, H held`.
 
 Its planted failures are four `nix flake check ./ci` cells, `docs-examples-{transcript,hub-lib,unpinned,prose}`

@@ -45,10 +45,11 @@ None of the three is a pass: only a matched transcript is. The census runs on ev
 invocation and fails on a fence with no row or a row with no fence. Held fences,
 and every changed fence the selection reports, are listed as NOT evaluated.
 
-The last line of a run that reaches the census is
-`checked: S selected, M matched, F failed | census: P pending, K manual, H held`.
-Exit 0 when nothing failed, 1 when a check failed, 137 when an evaluation ran out of
-memory (never retried).
+A census failure, or a refusal before evaluation (the evaluator, the lock, uncommitted
+library source), exits 1 with its message. Every other run ends with
+`checked: S selected, M matched, F failed | census: P pending, K manual, H held`
+and exits 0 when nothing failed, 1 when a check failed and 137 when an evaluation ran
+out of memory (never retried).
 """
 
 import argparse
