@@ -36,18 +36,20 @@ const purple = 'var(--sl-color-purple)';
 const orange = 'var(--sl-color-orange)';
 
 // The layout as placed, on a 760-wide canvas; `narrow` maps it into the column.
+// web, db, nginx, ssh and monitoring are the homepage example's names, on nodes
+// whose edges match it: db reaches ssh through monitoring.
 const placed: Node[] = [
   { x: 60, y: 168, label: 'package', hue: purple },
   { x: 132, y: 74, hue: purple },
   { x: 148, y: 246, hue: purple },
   { x: 236, y: 132, label: 'module', hue: blue },
-  { x: 258, y: 226, hue: blue },
+  { x: 258, y: 226, label: 'ssh', below: true, hue: blue },
   { x: 196, y: 170, hue: purple },
-  { x: 342, y: 62, label: 'host', hue: accent },
-  { x: 356, y: 178, hue: accent },
-  { x: 392, y: 262, label: 'user', below: true, hue: accent },
-  { x: 452, y: 120, label: 'service', hue: green },
-  { x: 486, y: 216, hue: green },
+  { x: 342, y: 62, hue: accent },
+  { x: 356, y: 178, label: 'web', hue: accent },
+  { x: 392, y: 262, label: 'db', below: true, hue: accent },
+  { x: 452, y: 120, label: 'nginx', hue: green },
+  { x: 486, y: 216, label: 'monitoring', hue: green },
   { x: 548, y: 58, label: 'network', hue: blue },
   { x: 578, y: 158, hue: green },
   { x: 622, y: 252, label: 'secret', below: true, hue: orange },
