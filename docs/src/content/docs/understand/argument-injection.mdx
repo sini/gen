@@ -7,10 +7,11 @@ A monitoring module needs a target such as `web-1:9100`. Write the module once
 and let it ask for `host` by name. The framework supplies a different host each
 time it uses the module. That is **argument injection**.
 
-Save the file as `monitoring.nix`. Enable `nix-command` and run the command below
-the file. The first run fetches Gen from GitHub. For the flake route, enable
-`flakes` too and replace the value of `gen` with
-`(builtins.getFlake "github:sini/gen").lib.roster`.
+Save the code as `monitoring.nix` and run the command that follows in the same
+directory. Enable `nix-command`. Use `--impure` because the fetch from GitHub
+doesn't pin a revision. To load Gen as a flake, also enable `flakes` and
+replace the value of `gen` with `(builtins.getFlake "github:sini/gen").lib.roster`.
+The JSON output is formatted for readability.
 
 ```nix title="monitoring.nix"
 let
@@ -46,8 +47,10 @@ the value from `bindings.host`. The module system still supplies arguments
 such as `config` that have no binding. You can share a set of bindings across
 features because each module receives only the names it asks for.
 
-Inspect `forWeb1.signature.bound` to see the names already supplied and
-`forWeb1.signature.requires` for the arguments left to the module system.
+`forWeb1.signature.bound` records each supplied argument's name, whether it
+was optional and where its value came from. `forWeb1.signature.requires`
+lists the remaining names with a Boolean for each: `true` means optional,
+`false` means required.
 Replace `forWeb1.module` with `monitoring` and run the command again.
 The module now asks for a host that nobody supplies:
 
@@ -57,8 +60,9 @@ gen-merge: module argument `host' is not defined
 
 ## Checking what is passed in
 
-Restore `forWeb1.module`. Add these two lines below `bindings.host` inside
-the argument to `wrap` (partial excerpt of `monitoring.nix`):
+Restore `forWeb1.module`. In the definition of `forWeb1`, insert these two
+lines immediately after `bindings.host = { name = "web-1"; };` and before
+`} monitoring;` (partial excerpt of `monitoring.nix`):
 
 ```nix
     contracts.host = gen.bind.contract.hasFields [ "name" "system" ];
@@ -77,8 +81,10 @@ Gen checks a binding when the module reads it. Change the target to the
 literal string `"fixed:9100"` and the same contract stays unevaluated.
 
 If the module system also supplies an argument such as `lib`, the binding
-wins by default. Set a merge strategy per name to prefer the module system's
-value or reject the collision.
+wins by default. The `mergeStrategies` option sets the policy per argument.
+For example, add `mergeStrategies.lib = gen.bind.mergeStrategy.systemWins;`
+to the options passed to `wrap` to prefer the module system's value for `lib`.
+Use `gen.bind.mergeStrategy.error` to reject a collision.
 
 ## One value, any module system
 
@@ -132,8 +138,9 @@ $ nix eval --impure --json --file service.nix
 
 Gen evaluates the three modules here to show the data each produces. The
 shared value is a plain Nix record. Gen's types stay on the Gen side of the
-boundary. In a framework, a **terminal** passes the wrapped modules to the
-target's evaluator, which applies its own checks. Only targets that need
+boundary. A **terminal** is a function that turns those modules into a result
+for one target. It passes the wrapped modules to the target's evaluator,
+which applies its own checks. Only targets that need
 nixpkgs load it. See [Delivery](/features/delivery/) for the handoff and
 [adios](https://github.com/adisbladis/adios) for another module system.
 
