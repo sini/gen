@@ -36,6 +36,11 @@ const { n, title } = Astro.props;
 		list-style: none;
 		margin: 0;
 	}
+	@media (max-width: 30rem) {
+		.qstep {
+			padding-block: 1.125rem;
+		}
+	}
 	@media (min-width: 72rem) {
 		.qstep {
 			grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
