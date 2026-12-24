@@ -1,22 +1,25 @@
 ---
 title: Libraries
-description: Every gen library and the feature pages that document what it provides.
+description: Find a Gen library by task, open its examples and load it with plain Nix or a flake.
 source:
   - lib/mkGenLibs.nix
   - lib/hubSubstrate.nix
 ---
 
-gen is 23 libraries, each its own repository at `github:sini/gen-<name>`. The hub,
-`github:sini/gen`, pins all of them and hands them to you as one set. The documentation is organised
-by feature, so this table tells you which pages cover each library and where to find a runnable
-example.
+Use [gen-graph](/guides/getting-started/) to query data you already have,
+[gen-schema](/features/registries/) to define typed records, or
+[gen-merge](/features/configuration/) to combine module definitions.
+The Gen hub pins all 23 libraries to a single set of compatible revisions.
+
+Each row names a repository under [sini](https://github.com/sini) and points to the
+feature that uses it. “None” means this guide has no standalone example for that library.
 
 | Library | What it provides | Documented on | Runnable example |
 |---|---|---|---|
-| gen-prelude | Utility functions the other libraries share, with no dependency on `nixpkgs.lib` | Used by the other libraries | None |
-| gen-identity | `hashIdentity`, the function that mints every content-derived identity | [Kinds, Registries and Identity](/features/registries/) | `firewall-settings.nix` on [Typed Configuration](/features/configuration/#layered-settings) |
-| gen-algebra | Layered records, comparable functions and `either` | [Typed Configuration](/features/configuration/), [Kinds, Registries and Identity](/features/registries/) | None yet |
-| gen-types | Type checkers that each give a readable error | [Typed Configuration](/features/configuration/) | Partial snippet on [Typed Configuration](/features/configuration/#types) (`merge.types` used in `ssh-port.nix`) |
+| gen-prelude | Shared utilities, including functions copied from nixpkgs, with no nixpkgs import | Used by the other libraries | None |
+| gen-identity | `hashIdentity`, which hashes a kind and selected fields | [Kinds, Registries and Identity](/features/registries/) | `hosts-and-admins.nix` on [Kinds, Registries and Identity](/features/registries/) |
+| gen-algebra | Layered records, comparable functions and `either` | [Typed Configuration](/features/configuration/), [Kinds, Registries and Identity](/features/registries/) | None |
+| gen-types | Type checkers that each give a readable error | [Typed Configuration](/features/configuration/) | `ssh-port.nix` uses `merge.types` on [Typed Configuration](/features/configuration/#types) |
 | gen-merge | The module system: `evalModuleTree`, priorities, submodules and provenance | [Typed Configuration](/features/configuration/), [Inspection](/features/inspection/) | `ssh-port.nix` on [Typed Configuration](/features/configuration/) |
 | gen-scope | The evaluator: node trees, attributes computed on demand, labelled path queries, binding nodes and the rule solver | [Evaluation](/features/evaluation/), [Graphs and Queries](/features/graphs/#labelled-path-queries), [Rules](/features/rules/), [Kinds, Registries and Identity](/features/registries/) | `platform-attributes.nix` on [Evaluation](/features/evaluation/) |
 | gen-memo | Incremental rebuild: reuse, early cutoff, and a trace of what was reused | [Incremental Rebuild](/features/incremental/), [Inspection](/features/inspection/) | None directly (`warm-edit.nix` on [Incremental Rebuild](/features/incremental/) exercises hub warm reuse) |
@@ -25,29 +28,76 @@ example.
 | gen-schema | Kinds with typed options, and registries of their instances | [Kinds, Registries and Identity](/features/registries/) | `hosts-and-admins.nix` on [Kinds, Registries and Identity](/features/registries/) |
 | gen-aspects | Aspects: declaration, key categories, guards and graph facts | [Aspects](/features/aspects/) | `webserver-aspects.nix` on [Aspects](/features/aspects/) |
 | gen-select | Selectors that match nodes by kind, attribute and position | [Graphs and Queries](/features/graphs/) | `prod-webservers.nix` on [Graphs and Queries](/features/graphs/#selectors) |
-| gen-dispatch | Rules applied step by step as typed actions | [Rules](/features/rules/) | None yet |
-| gen-product | Graph products, such as hosts × users | [Graphs and Queries](/features/graphs/) | None yet |
+| gen-dispatch | Rules applied step by step as tagged actions | [Rules](/features/rules/) | None |
+| gen-product | Graph products, such as hosts × users | [Graphs and Queries](/features/graphs/) | None |
 | gen-settings | Settings resolved against ordered override layers, with provenance | [Typed Configuration](/features/configuration/) | `firewall-settings.nix` on [Typed Configuration](/features/configuration/#layered-settings) |
-| gen-link | Aspect graphs federated from several flakes | [Aspects](/features/aspects/) | None yet |
+| gen-link | Aspect graphs federated from several flakes | [Aspects](/features/aspects/) | None |
 | gen-view | Views that move content along edges, name resolution and schedule checks | [Delivery](/features/delivery/), [Evaluation](/features/evaluation/) | `nearest-firewall.nix` on [Delivery](/features/delivery/#movement-views) |
 | gen-program | Logic programs built from rule declarations, and their models | [Rules](/features/rules/) | `platform-acl.nix` on [Rules](/features/rules/) |
 | gen-delivery | Projecting each node's class content and realising it through terminals | [Delivery](/features/delivery/) | `one-service.nix` on [Delivery](/features/delivery/) |
-| gen-class | Sharing one computed core across nodes of the same shape | [Incremental Rebuild](/features/incremental/) | None yet (partial snippet on [Incremental Rebuild](/features/incremental/#shared-cores)) |
-| gen-assemble | One node set assembled from many contributions | [Evaluation](/features/evaluation/) | None yet |
+| gen-class | Sharing one computed core across nodes grouped by a key | [Incremental Rebuild](/features/incremental/) | None (partial snippet on [Incremental Rebuild](/features/incremental/#shared-cores)) |
+| gen-assemble | One node set assembled from many contributions | [Evaluation](/features/evaluation/) | None |
 | gen-inspect | Queries, explanations and diagrams over a built graph | [Inspection](/features/inspection/) | `platform-inspector.nix` on [Inspection](/features/inspection/) |
-| gen-rules | The one place a closure is applied: closures lowered to first-order nodes and rules, and the rule patterns | No feature page yet | None yet |
+| gen-rules | Lowering closures to first-order nodes and rules, and applying registered closures | [Guards](/features/aspects/#guards) | None |
 
 ## Taking one library or all of them
 
-Inside a flake's `outputs`, the hub gives you every library at once (partial snippet):
+For one library, use its repository directly. [Getting Started](/guides/getting-started/)
+shows both ways to load `gen-graph`. For the whole set, use the hub. These two examples
+ask the same question of the hub's graph library. Which service has no incoming edges?
 
-```nix
-genLibs = inputs.gen.lib.roster;   # genLibs.graph, genLibs.merge, …
+For either route, enable `nix-command` and give Nix access to GitHub. For the flake,
+also enable `flakes` and add `flake.nix` to Git if you are in a repository.
+
+### Plain Nix
+
+Save this as `default.nix`. Importing the hub returns the libraries as an attribute set.
+
+```nix title="default.nix"
+let
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
+  deps = { web = [ "api" ]; api = [ ]; };
+in
+gen.graph.roots {
+  nodes = builtins.attrNames deps;
+  edges = id: deps.${id};
+}
 ```
 
-Outside a flake, `import <gen checkout> { }` returns the same set.
+```console
+$ nix eval --impure --json --file default.nix
+["web"]
+```
 
-A library also works on its own. Add `github:sini/gen-<name>` as an input and use
-`inputs.gen-<name>.lib`. Five libraries, gen-assemble, gen-delivery, gen-inspect, gen-program and gen-rules,
-publish `.lib` as a function of the libraries they build on, so you call it with those libraries
-first. The hub makes that call for you.
+### With a flake
+
+Save this as `flake.nix`. The hub exposes the same set at `inputs.gen.lib.roster`.
+
+```nix title="flake.nix"
+{
+  inputs.gen.url = "github:sini/gen";
+  outputs = inputs:
+    let
+      gen = inputs.gen.lib.roster;
+      deps = { web = [ "api" ]; api = [ ]; };
+    in {
+      roots = gen.graph.roots {
+        nodes = builtins.attrNames deps;
+        edges = id: deps.${id};
+      };
+    };
+}
+```
+
+```console
+$ nix eval --json .#roots
+["web"]
+```
+
+If you take a library directly as a flake input, use `inputs.gen-<name>.lib`.
+Five libraries expose a function there, `gen-assemble`, `gen-delivery`, `gen-inspect`,
+`gen-program` and `gen-rules`. Pass that function the libraries it depends on.
+The hub makes those calls for you.
+
+For the fields that enter an instance hash and the path that identifies an aspect,
+see [Choosing a tool](/understand/choosing/#pairs-that-are-easy-to-mix-up).
