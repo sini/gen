@@ -1,11 +1,11 @@
 ---
 title: Incremental Rebuild
-description: Re-compose after an edit, reuse what did not change, read what was reused and why, and share work across similar nodes.
+description: Re-compose after an edit within one evaluation, reuse what did not change, read what was reused and why, and share work across similar nodes.
 ---
 
 A deployed module tree gets one edit: the monitoring retention changes from 7 to 30 days. Gen
-re-composes from the previous result, reuses the option the edit did not touch, and reports what it
-did. In this example the warm result equals a cold run.
+re-composes from the previous result in the same evaluation, reuses the option the edit did not
+touch, and reports what it did. In this example the warm result equals a cold run.
 
 ```nix title="warm-edit.nix"
 let
@@ -119,7 +119,7 @@ member computes only what differs. `gateCore` compares the core-applied result w
 real result by SHA-256 and returns the decision as a record. Reuse is allowed only when the two
 are equal.
 
-For the theory, see [Rebuilding Only What Changed](/understand/incremental/).
+For the theory, see [Reusing Results Within One Evaluation](/understand/incremental/).
 
 ---
 

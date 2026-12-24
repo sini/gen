@@ -95,7 +95,7 @@ relatum into a labelled edge, so the account appears in graph queries like any o
   cache key, together with a record of the inputs and dependencies a result used. It is not enough
   on its own: two values with one identity can still differ in ways it does not cover, such as the
   packages a string refers to. Identity guards against mistakes; it is not a cryptographic
-  guarantee. See [Rebuilding Only What Changed](/understand/incremental/).
+  guarantee. See [Reusing Results Within One Evaluation](/understand/incremental/).
 - **Error messages.** Nix's own errors point at a line of source code. An error from Gen can
   also name the part of the configuration it concerns, such as the option that got a wrong value
   ([An Enhanced Module Type System](/understand/module-types/)) or the source of a bad argument

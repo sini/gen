@@ -107,8 +107,9 @@ is computed at most once per node. See [Values Computed on Demand](/understand/o
 **Assembly.** Combining many layered contributions into one node set before evaluation. See
 [Evaluation](/features/evaluation/).
 
-**Warm run.** A re-evaluation after an edit that reuses results from an earlier run. Its output is
-meant to equal a cold run's, with some current limits. See [Rebuilding Only What Changed](/understand/incremental/).
+**Warm run.** A re-evaluation after an edit that reuses results from an earlier composition in the
+same evaluation. Its output is meant to equal a cold run's, with some current limits. See
+[Reusing Results Within One Evaluation](/understand/incremental/).
 
 **Class share.** Computing one shared core for a group of nodes with the same shape, then applying
 it to each member. See [Incremental Rebuild](/features/incremental/).
