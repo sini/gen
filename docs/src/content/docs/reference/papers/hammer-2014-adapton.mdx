@@ -10,7 +10,7 @@ M. A. Hammer, K. Y. Phang, M. Hicks, and J. S. Foster, "Adapton," *PLDI '14: ACM
 
 [doi:10.1145/2594291.2594324](https://doi.org/10.1145/2594291.2594324)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -59,7 +59,7 @@ Related work (S7) positions Adapton against self-adjusting computation (Acar et 
 
 - **Call-by-push-value foundation (S3 p.3-4).** λcdd_ic = Levy's CBPV [27,28] (explicit thunk/force, values vs. computations syntactically split, explicit evaluation order) + `ref`/`get`/`set` + inner/outer layers. CBPV chosen as "canonical" since both CBV and CBN translate into it.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-memo
 
@@ -84,7 +84,7 @@ Adapton stores edges in both directions: an ordered outgoing list for propagatio
 
 ### Correspondence
 
-| Adapton concept | gen realisation |
+| Adapton concept | Gen realisation |
 |---|---|
 | DCG (S2, S5.2) | The dependency graph gen-memo decides over, read through a caller-supplied accessor: keys as nodes, recorded dependencies as edges |
 | `set` and dirtying (Alg. 1 lines 1-5) | `applyDelta`: record the change as pending, recompute nothing |
@@ -95,7 +95,7 @@ Adapton stores edges in both directions: an ordered outgoing list for propagatio
 | Inner and outer layers (S1, S3) | Node equations are inner and read only. `applyDelta`, `override` and `retract` are outer operations |
 | Soundness (Thm. 4.3) | gen-memo's contract: the incremental result is meant to be byte-identical to a cold run |
 
-The paper's lesson for gen is that demand-driven rebuilding is more general than eager cone recomputation. It comes from separating invalidation from revalidation and from checking value equality at each edge during the demand-ordered walk. gen-memo has the first separation. The second needs state across evaluations.
+The paper's lesson for Gen is that demand-driven rebuilding is more general than eager cone recomputation. It comes from separating invalidation from revalidation and from checking value equality at each edge during the demand-ordered walk. gen-memo has the first separation. The second needs state across evaluations.
 
 ## Appendix: Follow-up Work
 
@@ -119,6 +119,6 @@ The paper's lesson for gen is that demand-driven rebuilding is more general than
 
 - **GC without weak references (S5.1, S5.2 p.8).** Adapton's `gc` needs weak hash tables and a tracing collector. Within one Nix evaluation, laziness already drops unforced thunks. GC is meaningful only for an externally persisted trace: evict entries unreachable from any key demanded in the latest run, a pure reachability computation the harness runs between evaluations.
 
-- **The inner and outer layers as a static discipline (S3, Fig. 3 p.5).** Adapton's split between read-only inner code and mutating outer code maps onto gen: node equations only read other attributes, and gen-memo's delta operations are the outer layer. OCaml Adapton could not enforce the split statically (fn. 1 p.7). Nix's purity enforces the read-only inner half already.
+- **The inner and outer layers as a static discipline (S3, Fig. 3 p.5).** Adapton's split between read-only inner code and mutating outer code maps onto Gen: node equations only read other attributes, and gen-memo's delta operations are the outer layer. OCaml Adapton could not enforce the split statically (fn. 1 p.7). Nix's purity enforces the read-only inner half already.
 
 - **Trace granularity (S4 p.4-6; cf. Mokhov S4.2.2).** Adapton's DCT is hierarchical, with a subtree per force, and Mokhov's verifying trace is flat, a dependency-hash list per key. The tree structure is what gives sharing, swapping and switching. gen-memo's trace is the flat form. A persisted trace across evaluations could be flat (cheap, per key) or hierarchical (supports the three patterns, costs more storage and a tree diff), and that choice is open.

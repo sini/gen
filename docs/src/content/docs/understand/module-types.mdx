@@ -5,7 +5,7 @@ description: Typed options and priority merging in a module system that runs wit
 
 A server's ssh setup is spread over three files. The ssh module declares two options, a port and
 a list of allowed users. A hardening module suggests a different port as a default. The server's
-own file picks the port it actually uses and adds a user. gen has to decide the result and say
+own file picks the port it actually uses and adds a user. Gen has to decide the result and say
 where each value came from.
 
 ```nix
@@ -51,14 +51,14 @@ in
 
 ## How definitions merge
 
-This is the module system Nix users know from NixOS, reimplemented in gen's `merge` library with
+This is the module system Nix users know from NixOS, reimplemented in Gen's `merge` library with
 no dependency on nixpkgs. Every definition has a priority, and a lower number wins. A plain
 definition has priority 100, `mkDefault` has 1000, and an option's `default` has 1500. So the
 server's `2222` beats the hardening module's `2200`, which beats the built-in `22`. List options
 merge instead: `allowUsers` combines the users from both files. `mkIf`, `mkForce`, `mkMerge` and
 submodules are built to work as they do in NixOS, and are tested against nixpkgs. One known
 difference applies to any types: `mkForce` around a whole `config = mkMerge [ ... ]` whose parts set
-the same option. A few of gen's own types also differ in corner cases; gen-merge keeps the
+the same option. A few of Gen's own types also differ in corner cases; gen-merge keeps the
 [list](https://github.com/sini/gen-merge#known-open-defects).
 
 **Compat mode.** The engine also accepts nixpkgs' own `lib.mkOption`, `lib.types` and
@@ -66,10 +66,10 @@ the same option. A few of gen's own types also differ in corner cases; gen-merge
 `lib.types.port` merges to the same result as above. This lets a module written for nixpkgs,
 including a custom `mkOptionType`, move over unchanged while a port is under way. A leaf type such
 as `port` costs nothing extra, while a nixpkgs `submodule` runs nixpkgs' own evaluator for each
-instance and gives back the speed of gen's engine. [Benchmarks](/benchmarks/) has the
+instance and gives back the speed of Gen's engine. [Benchmarks](/benchmarks/) has the
 measurements.
 
-## What gen adds
+## What Gen adds
 
 **Provenance.** The result carries `provenance` next to `config`. For every option it records
 which file won, at which priority, and every definition it considered. When a value surprises you,
@@ -91,10 +91,10 @@ with the message `must be positive`.
 
 ## The theory
 
-A type in gen is a **contract**: a check attached to a value, which reports the value and the
+A type in Gen is a **contract**: a check attached to a value, which reports the value and the
 expectation it failed when the check fails. Findler and Felleisen worked out how to check
 contracts on higher-order values and how to report which party is to blame for a failure.
-gen's refined types and kind validators are contracts in that sense, and argument injection
+Gen's refined types and kind validators are contracts in that sense, and argument injection
 attaches contracts to the values it passes in and names their source on failure
 ([Automatic Argument Injection](/understand/argument-injection/)).
 See our reading of [Findler & Felleisen (2002)](/reference/papers/findler-2002-contracts-higher-order/).

@@ -1,20 +1,20 @@
 ---
 title: Coming From the Module System
-description: How evalModules, lib.types, specialArgs, imports and mkIf map onto gen.
+description: How evalModules, lib.types, specialArgs, imports and mkIf map onto Gen.
 ---
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
+<Aside type="caution">Gen is pre-release and its API is still changing.</Aside>
 
-If you have written NixOS modules, you already know most of gen's module system. gen-merge
+If you have written NixOS modules, you already know most of Gen's module system. gen-merge
 merges modules with the same grammar as nixpkgs' `lib.evalModules`: options, `imports`,
 priorities, `mkIf`, submodules. It needs no nixpkgs, and it records which file set every
 value.
 
 ## The mapping
 
-| nixpkgs module system | gen |
+| nixpkgs module system | Gen |
 |---|---|
 | `lib.evalModules { modules; specialArgs; }` | `genMerge.evalModuleTree { specialArgs; } modules` (options first, the module list last) |
 | `lib.mkOption`, `lib.types.*` | `genMerge.mkOption`, `genMerge.types.*` |
@@ -115,7 +115,7 @@ expected type 'int' but value "eighty" is of type 'string'
   ```
 
   See [Automatic Argument Injection](/understand/argument-injection/).
-- **Nodes and edges.** nixpkgs evaluates one machine at a time. In gen, hosts, users and
+- **Nodes and edges.** nixpkgs evaluates one machine at a time. In Gen, hosts, users and
   features are nodes in one graph, so a module can ask which users belong to this host.
   [From an Aspect to a NixOS System](/guides/aspects-to-nixos/) shows this.
 
@@ -138,7 +138,7 @@ genMerge.evalModuleTree { specialArgs = { inherit (inputs.nixpkgs) lib; }; } [
 ```
 
 The result matches `lib.evalModules` over the same modules, apart from a
-[few known differences](/understand/module-types/). gen's benchmark corpus, run this way, produces
+[few known differences](/understand/module-types/). Gen's benchmark corpus, run this way, produces
 byte-identical output. Leaf types such as `port` and `lines` add no merge work of their own, because gen-merge does the merging. A nixpkgs `submodule` type runs
 `lib.evalModules` for every instance, so it gives back the speed gen-merge gains on nested
 records. Use this mode to carry custom nixpkgs types through a port. See
@@ -146,7 +146,7 @@ records. Use this mode to carry custom nixpkgs types through a port. See
 
 <CardGrid>
   <LinkCard title="An Enhanced Module Type System" href="/understand/module-types/"
-    description="How gen's typed merging works and what it adds." />
+    description="How Gen's typed merging works and what it adds." />
   <LinkCard title="Typed Configuration" href="/features/configuration/"
     description="Types, merging, provenance and layered settings." />
 </CardGrid>
