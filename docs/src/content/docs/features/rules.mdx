@@ -74,7 +74,7 @@ pairs by environment before Gen solves the rules.
 |---|---|---|
 | Write a program | `program.program frozen declarations` | Collect rules `{ head; label?; promote?; pos?; neg?; relata; }` into one program |
 | Solve it | `program.model { program; interpretation; prior; complete; }` | Compute every atom's verdict |
-| Read a verdict | `.resolve atom`, `.trueAtoms`, `.falseAtoms`, `.undefinedAtoms`, `.withheldAtoms` | Ask about one atom, or list atoms by verdict |
+| Read a verdict | `.resolve atom`, `.trueAtoms`, `.falseAtoms`, `.undefinedAtoms`, `.withheldAtoms` | Ask about one atom or list atoms by verdict. `.falseAtoms` lists false atoms only in a complete model. |
 | Turn results into edges | `program.ruleEdges model declarations` | The edge of every labelled rule, and the ones whose head the model includes |
 | Run passes | `prior = <previous model>` | Solve again after new rules arrive, with a check that no earlier rule was dropped |
 | Check stability | `.adjudication`, `adjudicate`, `stableModelBudget` | Decide whether the program has a stable model, within a search budget |
@@ -126,7 +126,7 @@ is false. That includes a misspelt name.
 | `flag` | Meaning | `included` |
 |---|---|---|
 | `T` | the program is complete and the atom has a true or false verdict | `true` or `false` |
-| `P` | more rules may still arrive | `true` only when the atom is derived without any negation; otherwise it fails |
+| `P` | more rules may still arrive | `true` for an atom with negation-free rule support. Every other pending membership fails by name. |
 | `U` | the atom is undefined | fails |
 
 Read `flag` before `included`. In `roles.nix`, changing the first lookup from
@@ -137,9 +137,10 @@ the same relation can still have definite answers.
 
 When rules arrive in batches, pass the previous model as `prior` and submit the
 whole program so far. Gen rejects a pass that drops a previous rule. Set
-`complete = true` on the final pass. Until then, use `resolve` to check for
-`P` before acting on a conclusion. A pending answer is not permission to treat
-an atom as false.
+`complete = true` on the final pass. Until then, Gen withholds any two-valued
+answer that a later rule could change. For a withheld atom, `resolve` reports
+`P`, both `included` and `verdict` refuse the read by name, and `withheldAtoms`
+lists the atom. An undefined atom still reports `U`.
 
 If you generate rules from a changing context, rebuild the declarations from the
 new context and start with `prior = null`. A fact generated from an earlier
@@ -163,7 +164,9 @@ A labelled rule connects the first identifier in `relata` to the second.
   in `platform-acl.nix`.
 - `declined` explains an absence. Every head for that edge is false.
 
-Add `reached` to the edges you declared. Keep `declined` for explanation.
+Use `reached` as the edge set for an access query. To query declared and derived
+relationships together, combine your declared edges with `reached`. Keep `declined`
+for explanation.
 An undefined head raises an error when you ask for the decision.
 
 A rule may carry `promote`, a relation kind, instead of `label`. Its head, when included, then
