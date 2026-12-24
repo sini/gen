@@ -15,7 +15,8 @@ full toolkit is in progress, under Next.
 - **Graphs and queries.** Reachability, ordering, cycles, path queries over edge labels, node
   selectors and product graphs. See [Graphs and Queries](/features/graphs/).
 - **Typed configuration without nixpkgs.** A module system with priorities, conditions, submodules
-  and freeform types, which records which file set every value. See
+  and freeform types, which records which file set every value. Settings resolved against ordered
+  override layers, with the chain of sources for each value. See
   [Typed Configuration](/features/configuration/).
 - **Kinds and identity.** Typed registries of hosts, users or anything else, each instance with an
   identity derived from its content. See [Kinds, Registries and Identity](/features/registries/).
@@ -53,6 +54,4 @@ full toolkit is in progress, under Next.
 - **gen's extensions for every module system.** Identity, argument injection, provenance and
   rules offered to modules written for any framework.
 - **Interactive graph tools.** Rendering and exploring a configuration's graph as you work on it.
-- **Layered settings.** Settings resolved against ordered override layers, with the full chain of
-  where each value came from, promoted from experimental.
 - **A first stable release.** A versioned API with a compatibility promise.
