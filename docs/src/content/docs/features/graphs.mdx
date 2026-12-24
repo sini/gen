@@ -7,6 +7,10 @@ A `prod` environment spans two datacenters, with a web server in one and a datab
 `contains` edges run from the environment to its datacenters and from each datacenter to its
 machines. One `connects` edge says the web server talks to the database.
 
+Save this as `platform-graph.nix`. With plain Nix (no flakes), replace
+`(builtins.getFlake "github:sini/gen").lib.roster` with
+`import (builtins.fetchGit "https://github.com/sini/gen") { }`.
+
 ```nix title="platform-graph.nix"
 let
   gen = (builtins.getFlake "github:sini/gen").lib.roster;
@@ -63,8 +67,7 @@ $ nix eval --impure --json --file platform-graph.nix
 
 The graph is your data. Gen reads it through an **accessor record**: a set of functions such as
 `edges = id: [ ... ]`, plus the node list where a query needs one. Nothing is copied into a
-Gen-specific structure first. Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }`
-returns the same roster as `(builtins.getFlake "github:sini/gen").lib.roster`.
+Gen-specific structure first.
 
 ## What you can do
 
@@ -72,14 +75,14 @@ returns the same roster as `(builtins.getFlake "github:sini/gen").lib.roster`.
 |---|---|---|
 | Enumerate | `roots`, `leaves`, `select` | Nodes with no incoming edges, with no outgoing edges, or matching a predicate over node data |
 | Reach | `reachableFrom`, `reachableVia`, `reachableWhere`, `canReach` | Everything a node reaches, optionally restricted by edge or node |
-| Impact | `dependents`, `dependentsOf`, `directDependents`, `impactOf` | Everything that reaches a node, directly or transitively (`nodes` must list every id an edge leads to) |
+| Impact | `dependents`, `dependentsOf`, `directDependents`, `impactOf` | Everything that reaches a node, directly or transitively |
 | Walk | `ancestorsOf`, `pathsBetween`, `expandPreorder`, `foldPreorder`, `foldReach` | Parent chains, bounded path enumeration, preorder walks and folds |
 | Order | `topoOrder`, `topoOrderKahn`, `phaseOrder` | A dependency order, or the cycles that prevent one |
 | Cycles | `cycles`, `cyclePaths`, `condensation`, `lowlink` | Strongly connected components and the acyclic graph between them |
 | Closure | `transitiveClosure`, `transitiveReduction` | Every implied edge, or (on acyclic graphs) the fewest edges with the same reachability |
 | Labelled queries | gen-scope's `resolve`, `wellFormed`, `wfl` | Nodes at the end of paths whose edge labels match a regular expression |
 | Edge algebra | `unionEdges`, `intersectEdges`, `differenceEdges`, `transpose`, `compose`, `materialize` | Combine and reverse edge relations |
-| Selectors | `matches`, `attrs`, `and`, `not`, `any`, `has`, `kind`, `within`, `child`, `descendant` | Composable node predicates, written as data |
+| Selectors | `matches`, `attrs`, `and`, `not`, `anyOf`, `has`, `kind`, `within`, `child`, `descendant` | Composable node predicates, written as data |
 | Products | `cartesian`, `tensor`, `strong`, `lexicographic`, `productN`, `restrict`, `slice`, `fiber` | A graph over pairs of nodes, for example hosts × users |
 
 ## Details
@@ -98,8 +101,7 @@ A query reads only the fields it needs:
 A missing field fails with an error naming the function and the field, for example
 `gen-graph.ancestorsOf: required field 'parent' is missing`.
 
-Whole-graph queries such as `dependents` and `transitiveClosure` expect `nodes` to list every id an
-edge leads to. `transitiveReduction` computes the minimal equivalent edge set of an acyclic graph.
+`transitiveReduction` assumes an acyclic graph and computes the minimal equivalent edge set.
 
 ### Options come first
 
@@ -150,18 +152,19 @@ $ nix eval --impure --json --file prod-webservers.nix
 ["web-1"]
 ```
 
-Adapters exist for registries, scope graphs, plain graphs and products (`adapters.registry`,
-`adapters.scope`, `adapters.graph`, `adapters.product`). One selector runs against any of them.
-`has` tests direct children only, unlike CSS `:has()`.
+Adapters exist for registries, scope graphs, plain graphs, products and programs
+(`adapters.registry`, `adapters.scope`, `adapters.graph`, `adapters.product`, `adapters.program`).
+One selector runs against any adapter that supplies the fields it reads. `has` tests direct
+children only, unlike CSS `:has()`.
 
 ### Products
 
-A graph product is itself an accessor record, so every query above runs on it. `productN
-"cartesian"` over hosts and users gives one node per (host, user) pair. The coordinates are registry
-entries carrying an `id_hash` (see [Kinds, Registries and Identity](/features/registries/)).
-`restrict` keeps the pairs a membership relation lists, since not every user exists on every host;
-leaving out a pair also removes the paths through it. `slice` fixes some coordinates and keeps the
-rest, and `fiber` keeps the cells over one entry of one dimension.
+A graph product is itself an accessor record, so graph queries such as `reachableFrom`,
+`dependents`, `topoOrder`, `cycles`, `roots` and `leaves` run on it. `productN "cartesian"` over
+hosts and users gives one node per (host, user) pair. The coordinates are registry entries carrying
+an `id_hash` (see [Kinds, Registries and Identity](/features/registries/)). `restrict` keeps the
+pairs a membership relation lists, since not every user exists on every host. `slice` fixes some
+coordinates and keeps the rest, and `fiber` keeps the cells over one entry of one dimension.
 
 For the model behind this page, see [Your Configuration as a Graph](/understand/graph/). `unionEdges`
 and `transpose` follow [Algebraic Graphs with Class](/reference/papers/mokhov-2017-algebraic-graphs/),
