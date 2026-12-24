@@ -61,9 +61,10 @@ $ nix eval --impure --json --file platform-graph.nix
 }
 ```
 
-The graph is your data. gen reads it through an **accessor record**: a set of functions such as
+The graph is your data. Gen reads it through an **accessor record**: a set of functions such as
 `edges = id: [ ... ]`, plus the node list where a query needs one. Nothing is copied into a
-gen-specific structure first.
+Gen-specific structure first. Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }`
+returns the same roster as `(builtins.getFlake "github:sini/gen").lib.roster`.
 
 ## What you can do
 
@@ -71,11 +72,11 @@ gen-specific structure first.
 |---|---|---|
 | Enumerate | `roots`, `leaves`, `select` | Nodes with no incoming edges, with no outgoing edges, or matching a predicate over node data |
 | Reach | `reachableFrom`, `reachableVia`, `reachableWhere`, `canReach` | Everything a node reaches, optionally restricted by edge or node |
-| Impact | `dependents`, `dependentsOf`, `directDependents`, `impactOf` | Everything that reaches a node, directly or transitively |
+| Impact | `dependents`, `dependentsOf`, `directDependents`, `impactOf` | Everything that reaches a node, directly or transitively (`nodes` must list every id an edge leads to) |
 | Walk | `ancestorsOf`, `pathsBetween`, `expandPreorder`, `foldPreorder`, `foldReach` | Parent chains, bounded path enumeration, preorder walks and folds |
 | Order | `topoOrder`, `topoOrderKahn`, `phaseOrder` | A dependency order, or the cycles that prevent one |
 | Cycles | `cycles`, `cyclePaths`, `condensation`, `lowlink` | Strongly connected components and the acyclic graph between them |
-| Closure | `transitiveClosure`, `transitiveReduction` | Every implied edge, or the fewest edges with the same reachability |
+| Closure | `transitiveClosure`, `transitiveReduction` | Every implied edge, or (on acyclic graphs) the fewest edges with the same reachability |
 | Labelled queries | gen-scope's `resolve`, `wellFormed`, `wfl` | Nodes at the end of paths whose edge labels match a regular expression |
 | Edge algebra | `unionEdges`, `intersectEdges`, `differenceEdges`, `transpose`, `compose`, `materialize` | Combine and reverse edge relations |
 | Selectors | `matches`, `attrs`, `and`, `not`, `any`, `has`, `kind`, `within`, `child`, `descendant` | Composable node predicates, written as data |
@@ -96,6 +97,9 @@ A query reads only the fields it needs:
 
 A missing field fails with an error naming the function and the field, for example
 `gen-graph.ancestorsOf: required field 'parent' is missing`.
+
+Whole-graph queries such as `dependents` and `transitiveClosure` expect `nodes` to list every id an
+edge leads to. `transitiveReduction` computes the minimal equivalent edge set of an acyclic graph.
 
 ### Options come first
 
@@ -148,19 +152,23 @@ $ nix eval --impure --json --file prod-webservers.nix
 
 Adapters exist for registries, scope graphs, plain graphs and products (`adapters.registry`,
 `adapters.scope`, `adapters.graph`, `adapters.product`). One selector runs against any of them.
+`has` tests direct children only, unlike CSS `:has()`.
 
 ### Products
 
 A graph product is itself an accessor record, so every query above runs on it. `productN
 "cartesian"` over hosts and users gives one node per (host, user) pair. The coordinates are registry
 entries carrying an `id_hash` (see [Kinds, Registries and Identity](/features/registries/)).
-`restrict` keeps the pairs a membership relation lists, since not every user exists on every host.
-`slice` fixes some coordinates and keeps the rest, and `fiber` keeps the cells over one entry of one
-dimension.
+`restrict` keeps the pairs a membership relation lists, since not every user exists on every host;
+leaving out a pair also removes the paths through it. `slice` fixes some coordinates and keeps the
+rest, and `fiber` keeps the cells over one entry of one dimension.
 
-For the model behind this page, see [Your Configuration as a Graph](/understand/graph/). The edge
-algebra and `transpose` follow [Algebraic Graphs with Class](/reference/papers/mokhov-2017-algebraic-graphs/),
-where transposing a graph flips the arguments of `connect` and leaves `overlay` unchanged.
+For the model behind this page, see [Your Configuration as a Graph](/understand/graph/). `unionEdges`
+and `transpose` follow [Algebraic Graphs with Class](/reference/papers/mokhov-2017-algebraic-graphs/),
+where transposing a graph flips the arguments of `connect` and leaves `overlay` unchanged. In the
+paper, every expression built from the four operations is a valid graph (`gen-scope`'s constructors
+follow that). `gen-graph` reads your data through accessor functions, so your data must be well
+formed.
 
 ---
 
