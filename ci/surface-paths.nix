@@ -104,6 +104,9 @@
   # gen-aspects 23e91a1 → f5bb759 (den-hoag-7gp66, the relock wave): `key` is renamed `aspectKey`
   # (gen-aspects 27f32d0). It lost 1 top-level name(s) and gained 1; the lost lines are deleted, with no
   # tombstone (ADR-0011's no-alias rider, den-hoag-ufv7b R1).
+  # gen-aspects 2cf9d883c → the integrated relock v4 pin (den-hoag-3i3et): gained FIVE paths, `sameCopy`
+  # (2a3bc6d, the owner's rename of `sameSighting`) and the door `projectionFacts` with its `__contract` /
+  # `__functionArgs` / `__functor` leaves (0adf890, graph facts for projection). Nothing removed.
   aspects = [
     "applyGuard"
     "aspectId"
@@ -193,6 +196,11 @@
     "pred.has"
     "pred.not"
     "pred.tagEq"
+    "projectionFacts"
+    "projectionFacts.__contract"
+    "projectionFacts.__functionArgs"
+    "projectionFacts.__functor"
+    "sameCopy"
     "structuralKeys"
   ];
   # gen-assemble 42de540 → c15a910 (den-hoag-7gp66, the relock wave): `union` is renamed
@@ -215,6 +223,10 @@
     "unionContributions.__functionArgs"
     "unionContributions.__functor"
   ];
+  # gen-bind 6b2dda5a0 → the integrated relock v4 pin: gained THREE paths, `crossing.exact.asserted`
+  # (10cbf79, den-hoag-i42ix: a plain value is asserted, not exact) and the refusal codes
+  # `crossing.codes.importAlreadyFilled` and `crossing.codes.mergePolicyNotBuilt` (ee9737e, den-hoag-u5jy1).
+  # Nothing removed.
   bind = [
     "adaptArgs"
     "composeWith"
@@ -282,6 +294,7 @@
     "crossing.codes.gateEnumNotFinite"
     "crossing.codes.gateSelectOutsideEnum"
     "crossing.codes.higherOrderContract"
+    "crossing.codes.importAlreadyFilled"
     "crossing.codes.importExportOverlap"
     "crossing.codes.linksetIncoherent"
     "crossing.codes.litPayloadBudget"
@@ -289,6 +302,7 @@
     "crossing.codes.litPayloadFunction"
     "crossing.codes.litPayloadThrows"
     "crossing.codes.mergeIncompatibility"
+    "crossing.codes.mergePolicyNotBuilt"
     "crossing.codes.mergePolicyVocabulary"
     "crossing.codes.pathJoinOperand"
     "crossing.codes.pathOperandStoreCopying"
@@ -331,6 +345,7 @@
     "crossing.environment.__functor"
     "crossing.exact"
     "crossing.exact.approx"
+    "crossing.exact.asserted"
     "crossing.exact.exact"
     "crossing.exportDeclFields"
     "crossing.importDeclFields"
@@ -550,6 +565,9 @@
   # `rankWordOf`, `wordLess` and `pathLess`, which had no caller; `query`, `regex`, `labeledFrom`
   # and `boundedBy` became registered tombstones (retirementEntries above), so they are still
   # published names. Nothing was added.
+  # gen-graph c2dd5b448 → the integrated relock v4 pin (den-hoag-m4ppi G7a/G7b): gained the doors
+  # `orderedContributions` (63f45a5) and `cycleThrough` (c10f8ed), each with its `__contract` /
+  # `__functionArgs` / `__functor` leaves. Nothing removed.
   graph = [
     "ancestorsOf"
     "ancestorsOf.__contract"
@@ -589,6 +607,10 @@
     "cyclePaths.__contract"
     "cyclePaths.__functionArgs"
     "cyclePaths.__functor"
+    "cycleThrough"
+    "cycleThrough.__contract"
+    "cycleThrough.__functionArgs"
+    "cycleThrough.__functor"
     "cycles"
     "cycles.__contract"
     "cycles.__functionArgs"
@@ -749,6 +771,10 @@
     "mkProjectionFindings"
     "mkSpawnedNodeRef"
     "nodeRefFindings"
+    "orderedContributions"
+    "orderedContributions.__contract"
+    "orderedContributions.__functionArgs"
+    "orderedContributions.__functor"
     "pathsBetween"
     "pathsBetween.__contract"
     "pathsBetween.__functionArgs"
@@ -1350,6 +1376,8 @@
   # submodule, and `registrations`, the tables a load-time closure's site names. Nothing was removed.
   # gen-rules d6a5f33 → 8c8ebf9 (den-hoag-dj7nj U3): `defunctionalize` became a door, so it gained
   # its `__contract` / `__functionArgs` / `__functor` leaves. Nothing removed.
+  # gen-rules 51379a9ad → the integrated relock v4 pin: gained ONE name, `terminalSlots` (1ce8515, the
+  # door's declared terminal slots). Nothing removed.
   rules = [
     "abnormality"
     "conditionalEdge"
@@ -1361,6 +1389,7 @@
     "lambdasMount"
     "mkApply"
     "registrations"
+    "terminalSlots"
   ];
   # gen-schema 88c41cb → 168cf21 (den-hoag-pgpg8): the surface gained ONE name,
   # `identityKeysForKind`, the kind-boundary identity-key derivation. Nothing was removed and no
