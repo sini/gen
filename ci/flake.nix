@@ -377,6 +377,7 @@
         inputs.devshell.flakeModule
         inputs.flake-root.flakeModule
         inputs.git-hooks-nix.flakeModule
+        ./perf-bench-stamp.nix
       ];
 
       # Raw oracle results (system-independent, pure eval) for eyeballing:
@@ -1158,6 +1159,8 @@
               export PERF_WORKLOADS=${./perf-bench.nix}
               export PERF_SRCS=${perfSrcs}
               export PERF_COMBINATION=${perfCombination}
+              PERF_STAMP=${./perf-bench-stamp.sh}
+              PERF_HUB_REV=${lib.escapeShellArg (self.sourceInfo.rev or self.sourceInfo.dirtyRev or "")}
             ''
             + builtins.readFile ./perf-bench.sh;
           };
