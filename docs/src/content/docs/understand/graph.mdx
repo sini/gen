@@ -1,19 +1,25 @@
 ---
 title: Your Configuration as a Graph
-description: Hosts, users and features are nodes joined by labelled edges, and a question is a path over the labels, as in scope graphs.
+description: Follow labelled edges to find a host's features and work backwards from an account to the hosts that use it.
 ---
 
-A small fleet has two web servers and a database, two operator accounts, and a few features.
-Drawn on a whiteboard it is a graph: hosts, users and features are boxes, and the lines between
-them say what relates to what. `web-1` has the user `deploy`, `web-1` uses the `webserver`
-feature, and `webserver` includes `ssh`.
+Which features does `web-1` get? Which machines have the `dba` account? The
+same graph answers both questions. Follow the feature edges from the web server,
+or trace the user edges back from the account.
 
-gen keeps that picture as the configuration itself. Each box is a **node**. Each line is an
-**edge** with a **label** that says what kind of relation it is.
+A **node** names one thing, such as a host, an account or a feature. An **edge**
+connects two nodes. Its **label** tells you what the connection means. In this
+fleet, `web-1` has a `user` edge to `deploy` and a `feature` edge to `webserver`.
+The `webserver` feature itself has an `includes` edge to `ssh`.
 
-```nix
+Save the file as `fleet.nix`. Enable `nix-command` and run the command below
+the file. The first run fetches Gen from GitHub. For the flake route, enable
+`flakes` too and replace the value of `gen` with
+`(builtins.getFlake "github:sini/gen").lib.roster`.
+
+```nix title="fleet.nix"
 let
-  gen = (builtins.getFlake "github:sini/gen").lib.roster;
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
 
   edges = [
     { from = "web-1"; to = "deploy"; label = "user"; }
@@ -56,31 +62,34 @@ in
 }
 ```
 
-```text
-{ dbaHosts = [ "db-1" ]; web1Features = [ "ssh" "webserver" ]; }
+```console
+$ nix eval --impure --json --file fleet.nix
+{"dbaHosts":["db-1"],"web1Features":["webserver","ssh"]}
 ```
 
 ## How a question is asked
 
-The first query reads as a sentence: start at `web-1`, follow one `feature` edge, then follow any
+To read `web1Features`, start at `web-1`, follow one `feature` edge, then follow any
 number of `includes` edges. The `wellFormed` expression is a regular expression over edge labels:
 a label matches itself, labels written in order match in order, and `*` matches zero or more
 repeats. `resolve` answers every node at the end of a matching path.
 
-The second query walks edges backwards. `dependents` returns every node that can reach `dba`,
-which in the `user` relation means every host that has the account.
+The `dbaHosts` query walks edges backwards. `dependents` returns every node that can reach `dba`,
+which in the `user` relation means every host that has the account. Here only
+`db-1` has an edge to `dba`. For a whole-graph query, list every node in `nodes`,
+including the accounts at the ends of the edges.
 
-gen reads your data through the functions you pass (`follow` above), so the data can stay in
+Gen reads your data through the functions you pass (`follow` above), so the data can stay in
 whatever shape you already keep it in. The same approach answers the other common questions
-about a graph: roots and leaves, cycles, a safe build order, all paths between two nodes. The
+about a graph: roots and leaves, cycles, a safe build order, bounded paths between two nodes. The
 [Graphs and Queries](/features/graphs/) page lists them.
 
 ## The theory
 
 A **scope graph** is a graph whose edges carry labels, used to resolve names in programming
 languages: to find what a name refers to, you follow edges whose labels match a regular
-expression. gen applies the same model to configuration. A host, a feature and an environment are
+expression. Gen applies the same model to configuration. A host, a feature and an environment are
 scopes, and a question about them is a path over labelled edges. See our reading of
-[Neron et al. (2015)](/reference/papers/neron-2015-scope-graphs/).
+[Néron et al. (2015)](/reference/papers/neron-2015-scope-graphs/).
 
 Next: [Reusable Features](/understand/features/).
