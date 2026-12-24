@@ -50,7 +50,7 @@ flowchart LR
 3. Attributes on each node are computed when something reads them, and at most once.
 4. Delivery collects each node's content for each class and hands it to the terminal for that
    class.
-5. After an edit, Gen merges again what the edit can affect and reuses the rest, across every host
+5. After an edit, Gen recomputes what the edit can reach and reuses the rest, across every host
    composed in the same evaluation. A full run is the reference; see the
    [current limits](/understand/incremental/).
 

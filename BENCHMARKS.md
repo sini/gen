@@ -183,8 +183,9 @@ frozen as permanent regressions by
 (CI-green at hola `d643a8d`, run `28727988245`).
 
 The headline: **the fleet dedup opportunity is plane-shaped**, and the three planes are not
-in tension — large on the cross-host plane (reuse across a change, in one eval), already free on
-the in-eval declaration plane, small-but-real on the in-eval realization plane.
+in tension — large on the across-a-change plane (the reuse runs inside one eval; the saving is
+priced at per-host cost), already free on the in-eval declaration plane, small-but-real on the
+in-eval realization plane.
 
 ### The G6 split — composition is a minority of the terminal (nix 2.34.7)
 
@@ -207,15 +208,18 @@ cost lives in value/derivation realization, corroborating the prior `hola perf` 
 
 ### The dedup arms — the three planes, all byte-gated
 
-| plane                                                                     | measurement                                                                                                                             | number                                                                                                                                                                                                          |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **incremental across a change** (Arm R, gen-rebuild; cross-host, in-eval) | a localized single-host edit recomputes only that host and skips the rest, byte-identical to a full rebuild (`resultEqualsFullRebuild`) | edit at bitstream **skips 66.7%** of fleet composition (blade + cortex = 35,350,336 fcalls); pessimal shared-node edit saves 0                                                                                  |
-| **in-eval declaration** (Arm C keystone, den s2)                          | is the shared option-declaration tree free to share within one eval?                                                                    | blade+cortex from one `out` = **18,836,571** fcalls ≈ **1.066×** a single host — already free via native memoization; den@s2 adds **+4.6%** overhead here (byte-sound: terminal drvPath byte-identical, no win) |
-| **in-eval realization** (Task 7b, config-merge)                           | is host-specific realization free to share within one eval?                                                                             | blade+cortex `systemd.units` from one `out` ≈ **1.489×** a single host; injecting the byte-identical shared core saves ~**1.6%**/member                                                                         |
+| plane                                                                       | measurement                                                                                                                             | number                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **incremental across a change** (Arm R, gen-rebuild; reuse inside one eval) | a localized single-host edit recomputes only that host and skips the rest, byte-identical to a full rebuild (`resultEqualsFullRebuild`) | edit at bitstream **skips 66.7%** of fleet composition (blade + cortex = 35,350,336 fcalls); pessimal shared-node edit saves 0; saving priced at the skipped hosts' per-host counters, not measured in one eval |
+| **in-eval declaration** (Arm C keystone, den s2)                            | is the shared option-declaration tree free to share within one eval?                                                                    | blade+cortex from one `out` = **18,836,571** fcalls ≈ **1.066×** a single host — already free via native memoization; den@s2 adds **+4.6%** overhead here (byte-sound: terminal drvPath byte-identical, no win) |
+| **in-eval realization** (Task 7b, config-merge)                             | is host-specific realization free to share within one eval?                                                                             | blade+cortex `systemd.units` from one `out` ≈ **1.489×** a single host; injecting the byte-identical shared core saves ~**1.6%**/member                                                                         |
 
 **Arm R** is incremental reuse *across a change*, not a single-eval speedup (gen-rebuild does
 not beat `O(|cone|)`); the win exists because a prior store is reused after a localized edit.
-Floor: saving `>= 0.60` of fleet composition fcalls (measured 0.667).
+Floor: saving `>= 0.60` of fleet composition fcalls (measured 0.667). The 66.7% sums blade's and
+cortex's `baseline-composition` counters, each measured in its own process (`dedup-savings.json`
+`crossPlaneNote`). Inside one eval the declaration share of that work is already natively shared
+(the next row), and the in-eval cross-host saving has no measurement yet.
 
 **Arm C** is byte-sound but shows no composition win *in this separate-per-host harness*: the
 ~60% Plane-2a prior is a cross-host fleet-eval-sharing collapse that separate evals cannot

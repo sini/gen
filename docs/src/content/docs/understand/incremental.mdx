@@ -41,9 +41,9 @@ in
 ## How it works
 
 A **cold** run evaluates everything from scratch. A **warm** run starts from a previous result and
-an edit, both in one Nix evaluation, and Gen reuses work across every composition in it.
-`override` appends the edit's modules to the originals, decides which options the edit can affect,
-merges those again, and carries every other value over unchanged.
+an edit, both in the same Nix evaluation. `override` appends the edit's modules to the originals,
+decides which options the edit can affect, merges those again, and carries every other value over
+unchanged.
 
 A warm run is meant to give exactly the values a cold run over the same modules gives, and the
 example checks this directly: `warm.values` equals `cold.values`.
@@ -59,10 +59,11 @@ lists the options carried over, and `remerged` lists the options merged again wi
 each. When a warm run has nothing to reuse, `inert` is `true`, so a warm run that saved no work is
 visible in the trace.
 
-Gen's incremental library applies the same approach to any graph of computed values. It tracks
-which values depend on which, marks the values an edit could affect, and recomputes those. When a
-recomputed value comes out the same as before, the values that depend on it are kept as they are.
-The [Benchmarks](/benchmarks/) page measures the savings.
+Gen's incremental library applies the same approach to any graph of computed values, such as every
+host of a fleet composed in one evaluation. It tracks which values depend on which, marks the values
+an edit could affect, and recomputes those. When a recomputed value comes out the same as before,
+the values that depend on it are kept as they are. The [Benchmarks](/benchmarks/) page measures the
+savings.
 
 ## The theory
 
