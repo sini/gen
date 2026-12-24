@@ -6,6 +6,10 @@ description: Declare kinds with typed options, keep registries of instances with
 A deployment has hosts, and an `admin` kind that inherits from `user`. Each user names the host that
 holds their home directory, and reading that field returns the host.
 
+Save this as `hosts-and-admins.nix`. With plain Nix (no flakes), replace
+`(builtins.getFlake "github:sini/gen").lib.roster` with
+`import (builtins.fetchGit "https://github.com/sini/gen") { }`.
+
 ```nix title="hosts-and-admins.nix"
 let
   gen = (builtins.getFlake "github:sini/gen").lib.roster;
@@ -69,14 +73,14 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
 |---|---|---|
 | Declare kinds | `schema.evalSchema { specialArgs?; } modules` | Build a set of kinds from modules under `config.schema.<kind>` |
 | Inherit | `inherits = [ "<kind>" ];` | Give a kind every option of another kind |
-| Mix in | `mkMixin`, `applyMixin`, `composeMixins` | Add a reusable group of options to several kinds |
+| Mix in | `mkMixin`, `applyMixin`, `composeMixins` | Add a reusable group of options to several kinds, applied in order |
 | Hold instances | `mkInstanceRegistry { refs?; extraModules?; } kind` | An option holding a kind's instances, with defaults and `id_hash` |
 | Own `name` | `mkInstanceRegistry { nameOption = "caller"; } kind`, `mkInstanceType { nameOption = "caller"; } kind` | Declare an instance's `name` option yourself instead of gen-schema (default `"schema"`) |
 | Validate | `validateInstances` | Check every instance against its kind's validators |
-| Refine an option | `schema.refined type [ schema.refinements.tcpPort ]`, `checkRefinements` | Narrow an option's type with named predicates such as `positive`, `nonEmpty` and `tcpPort` |
+| Refine an option | `schema.refined type [ schema.refinements.tcpPort ]`, `checkRefinements` | Narrow an option's type with named runtime predicates such as `positive`, `nonEmpty` and `tcpPort` |
 | Reference | `declarationOf "<kind>"`, `mkFieldDeclaration`, `isFieldDeclaration` | An option whose value is another instance, given by name or by value |
 | Document | `renderDocs` | Render a kind's options as documentation |
-| Mint identities | `identity.hashIdentity kind labels valueOf` | A stable `kind:digest` string for any labelled value |
+| Mint identities | `identity.hashIdentity kind labels valueOf` | A stable `kind:digest` string for labelled inert data |
 | Compare kinds | `kindEq` | Whether two kind values are the same declaration |
 | Kind lineage | `ancestorsForKind` | A kind's transitive ancestors, each once, every kind before its own ancestors |
 | Comparable functions | `algebra.mkIntensional`, `conservativeEq`, `identityOf` | Give a function an identity so it can be compared |
@@ -85,18 +89,23 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
 
 ### Identity
 
-`id_hash` is the kind's name, a colon, and a SHA-256 digest of the instance's primitive option
-values together with the kind's own identity. It follows from content:
+`id_hash` is the kind's name, a colon, and a SHA-256 digest of the kind's identity together with the
+instance's top-level options of type string, integer, boolean or float, its `name` included. Options
+inside a nested group, and options of other types such as `port` or `enum`, are not part of it.
+Aspects are identified by their declared path (see [Aspects](/features/aspects/)). Within that
+scope, identity follows from content:
 
 - Evaluating the same instance twice gives the same `id_hash`.
 - A `host` and a `user` with identical values have different hashes, because the kind is part of the
   digest.
 - Key order does not matter.
 
-Compare instances by `id_hash`. Nix's `==` on module values can recurse forever or fail, and a
-string comparison always terminates. An option marked `identity = false` is left out of the digest.
+Compare instances by `id_hash` to check whether two entries share the same kind and top-level
+scalar identity fields. Nix's `==` on module values can recurse forever or fail, while a string
+comparison always terminates. An option marked `identity = false` is left out of the digest.
 
-`hashIdentity` mints the same kind of identity for data outside a registry:
+`hashIdentity` mints the same kind of identity for data outside a registry (partial expression, with
+`gen` bound to the roster):
 
 ```nix
 gen.identity.hashIdentity "host" [ "name" ] (label: { name = "db-1"; }.${label})
@@ -105,7 +114,7 @@ gen.identity.hashIdentity "host" [ "name" ] (label: { name = "db-1"; }.${label})
 
 Only inert data gets an identity: strings, booleans, integers, floats below 2^53 in magnitude,
 `null`, and lists and attribute sets of them. A function, a path or a derivation has no total
-encoding, so it gets no identity and the call fails, naming the kind and the label:
+encoding, so it gets no identity and the call fails, naming the kind and the label (error output):
 
 ```
 identity: a lambda in an identity position; kind "host", label "check"
@@ -114,8 +123,8 @@ identity: a lambda in an identity position; kind "host", label "check"
 The message never prints the rejected value. The encoder is private, so every library that mints an
 identity follows the same rules.
 
-See [Stable Identity for Everything](/understand/identity/) for why gen gives every value an
-identity.
+See [Stable Identity for Everything](/understand/identity/) for how Gen identifies registry
+instances and nodes.
 
 ### References
 
@@ -123,7 +132,7 @@ identity.
 `refs.<option>` on `mkInstanceRegistry`. The value can be written as the host's name (`"web-1"`) or
 as the host itself (`config.hosts.web-1`). Either way, reading it returns the registry entry.
 
-A name with no entry fails with an error listing the names that exist:
+A name with no entry fails with an error listing the names that exist (error output):
 
 ```
 gen-schema: ref field 'home' on kind 'admin': reference 'web-3' not found in instance registry (available: db-1, web-1)
@@ -141,11 +150,13 @@ nixpkgs submodule does, is refused, because two declarations may not both state 
 `nameOption = "caller"` gen-schema declares no `name` option, so your declaration is the only one, and
 its type, `default` and `apply` are yours. The `name` module argument (the attribute key) is supplied in
 both modes. Both `mkInstanceRegistry` and `mkInstanceType` take the option, and any other value is
-refused by name:
+refused by name (error output):
 
 ```
 gen-schema.mkInstanceRegistry: unknown nameOption "callers" (one of ["schema","caller"])
 ```
+
+In a module with `gen`, `kinds.spool`, `mkOption` and `types` in scope (partial snippet):
 
 ```nix
 options.spools = gen.schema.mkInstanceRegistry {
@@ -177,9 +188,10 @@ named `root` and a user named `root` are different instances.
 
 ### Using gen-schema in a flake-parts flake
 
-A flake-parts flake declares its kinds in a gen tree and enters through the gen hub's flake module,
+A flake-parts flake declares its kinds in a Gen tree and enters through the Gen hub's flake module,
 which composes the tree and hands the resolved values to the flake (see
-[Add gen to a Flake](/guides/flake/) and [Delivery](/features/delivery/)).
+[Add Gen to a Flake](/guides/flake/) and [Delivery](/features/delivery/)). Without flakes, load the
+same libraries through `import (builtins.fetchGit "https://github.com/sini/gen") { }`.
 
 ---
 
