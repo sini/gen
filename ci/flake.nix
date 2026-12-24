@@ -1240,12 +1240,32 @@
           #
           # ★ ONE COLUMN. The builder evaluates with `docsNix`, never with the evaluator evaluating
           # this flake, so the four drvPaths are identical under all three and a build in each column
-          # repeats one run. They are declared only where the evaluating family is upstream Nix: the
-          # harness's own family rule, which picks `checks.tests-error`'s engine (gen-harness
-          # `error-plane-engines.nix`, `family`), restated here because the harness does not publish
-          # it. In CI that is the `nix` column, whose evaluator is `docsNix` itself; under Lix or
-          # Determinate the names are absent, not skipped. `nix run ./ci#docs-examples` is unaffected.
-          docsColumn = !(lib.hasSuffix "-lix" builtins.nixVersion) && !(builtins ? filterAttrs);
+          # repeats one run. They are declared only where the evaluating Nix reports exactly the
+          # version this lock pins for `nix-upstream` (its `original.ref`, the string
+          # `ci/docs-examples.py`'s `pinned_version` reads), read from ci/flake.lock with no fetch.
+          # In CI that is the `nix` column, which installs that release and whose identity step
+          # refuses any other. The test fails toward duplication, never absence: an evaluator from
+          # another family reporting the same string would build them too. Lix (`2.18.3-lix`),
+          # Determinate 3.24.3 (`2.35.6`) and a local upstream Nix other than the pin (2.35.6
+          # included) declare none of the four; `nix run ./ci#docs-examples` is unaffected. A lock
+          # with no such node throws here rather than reading as "not this column".
+          docsPin =
+            let
+              lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+              edge =
+                node: name:
+                let
+                  target = lock.nodes.${node}.inputs.${name} or null;
+                in
+                if builtins.isString target then
+                  target
+                else
+                  throw "docs-examples: ci/flake.lock has no locked `${name}` node under `${node}`";
+              upstream = edge (edge lock.root "gen-harness") "nix-upstream";
+            in
+            lock.nodes.${upstream}.original.ref
+              or (throw "docs-examples: ci/flake.lock node `${upstream}` records no original.ref");
+          docsColumn = builtins.nixVersion == docsPin;
           docsExamplesPlanted = lib.mapAttrs' (n: lib.nameValuePair "docs-examples-${n}") (
             import ./docs-examples-planted.nix {
               inherit pkgs lib docsNix;
@@ -1334,7 +1354,8 @@
           };
 
           # A conditional import adds the four checks or nothing (`docsColumn` above). It reads
-          # builtins only, never this module's arguments, so it cannot recurse.
+          # `builtins.nixVersion` and ci/flake.lock only, never this module's arguments, so it
+          # cannot recurse.
           imports = lib.optional docsColumn { checks = docsExamplesPlanted; };
 
           checks = pinsCompose // {

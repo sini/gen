@@ -892,7 +892,9 @@ transcript that prints a key twice; a
 `"warm": "30d"` and evaluates `"7d"`); an unpinned `fetchTarball` in a checked fence; and a
 prose-only page edit, above a checked fence and at the page's end, which must select nothing while
 a comment-only fence edit selects all. A seed
-that changes nothing reds its cell. The four are declared only when the flake is evaluated by
-upstream Nix, so CI builds them once, in the `nix` column, whose evaluator is the pinned one; their
-builder evaluates with that evaluator in every column, so a Lix or Determinate build would repeat
-the same run. Under Lix or Determinate the names are absent.
+that changes nothing reds its cell. The four are declared only when the evaluating Nix reports
+exactly the version ci/flake.lock pins for `nix-upstream`, so CI builds them once, in the `nix`
+column, which installs that release; their builder evaluates with that release in every column, so
+a build anywhere else would repeat the same run. The comparison fails toward duplication, never
+absence: another evaluator reporting the same version would build them too. Lix, Determinate and a
+local upstream Nix other than the pin declare none of the four.
