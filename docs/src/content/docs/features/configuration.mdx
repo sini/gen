@@ -72,8 +72,9 @@ The module language is the one NixOS uses: `options`, `config`, `mkDefault`, `mk
 Every gen-types checker (`gen.types.*`) is a record with a `name`, a `verify` function and a
 `check` function. `verify` returns `null` when a value fits and a message when it does not;
 `check value result` returns `result` when `value` passes `verify` and throws that message
-otherwise. Option types from `merge.types` are module-system types and carry no `verify`. Nested
-types name the position that failed (partial expressions, with `gen` bound to the roster):
+otherwise. `merge.types` re-exports these checkers as its leaf types (`int`, `str`, `bool`), which
+keep `verify`; its composite option types, such as `listOf`, `attrsOf`, `nullOr` and `submodule`,
+are module-system types and carry no `verify`. Nested types name the position that failed (partial expressions, with `gen` bound to the roster):
 
 ```nix
 gen.types.int.verify 22                              # null
