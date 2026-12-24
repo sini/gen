@@ -13,8 +13,6 @@ Z. Palmer, N. W. Filardo, and K. Wu, "Intensional functions," *Proceedings of th
 A summary of the paper and how Gen uses it.
 </Aside>
 
-Palmer, Zachary, Nathaniel Wesley Filardo, and Ke Wu. "Intensional Functions." Proc. ACM Program. Lang. 8, OOPSLA2, Article 274 (October 2024), 26 pages. https://doi.org/10.1145/3689714
-
 ## Paper Summary
 
 Functions in functional languages are extensional: they support a single elimination form (application) and cannot be compared, hashed, serialized, or subjected to any non-application operation. When algorithms need to deduplicate continuations, cache function results keyed by function identity, or transmit closures across process boundaries, programmers resort to manual defunctionalization (Reynolds 1972) -- replacing functions with tagged first-order data and routing all calls through a dispatch function. This transformation is tedious, error-prone, far-reaching (transitively affecting all callers), and obscures program intent.
@@ -98,5 +96,5 @@ Because the registry coordinate discharges only conditionally on the declared `r
 
 **Convergence bounds from intensional structure**: Intensional identity bounds the number of distinct continuations (one per program point and closure). Formalizing this could yield termination bounds for Gen's fixpoint loops over rules, bounded by the number of identified rules.
 
-**Composition of intensional identity**: When intensional functions are composed (f . g), what is the identity of the composition? The paper does not address this. A theory of compositional identity would let composed rules and composed attribute equations keep an identity, which they lose today.
+**Composition of intensional identity**: When intensional functions are composed (f . g), what is the identity of the composition? The paper does not address this. A theory of compositional identity would let composed rules and composed attribute equations keep an identity across composition.
 
