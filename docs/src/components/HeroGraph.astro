@@ -746,6 +746,7 @@ const description = live
             </span>
           </div>
           <div class="card">
+            <div class="view">
             {[
               { sheet: 'build', file: 'fleet.nix', rows: build },
               { sheet: 'change', file: 'fleet-maintenance.nix', rows: changeRows },
@@ -762,6 +763,7 @@ const description = live
                 ))}
               </div>
             ))}
+            </div>
           </div>
         </div>
       </div>
@@ -999,6 +1001,7 @@ const description = live
     const bar = one('.bar');
     const tab = one('[data-file]');
     const card = one('.card');
+    const view = one('.view');
     const say = one('[data-live]');
     const pause = one('[data-ctl="pause"]');
 
@@ -1049,6 +1052,7 @@ const description = live
       }
     };
     const useSheet = (name: string) => {
+      fit([]);
       const sheet = one(`.sheet[data-sheet="${name}"]`);
       pick('.sheet').forEach((s) => s.classList.toggle('on', s === sheet));
       tab.textContent = sheet.dataset.file!;
@@ -1057,15 +1061,31 @@ const description = live
     };
     // A new line goes under the last and becomes the highlighted one; once the card is full,
     // the lines above slide up to make room.
+    let grow = 0;
+    // Open, the window also takes the body's 3px padding under the card.
+    const place = (sheet: HTMLElement) =>
+      sheet.style.setProperty('--scroll', `${-Math.max(0, sheet.offsetHeight - card.clientHeight - (grow ? 3 + grow : 0))}px`);
     const addRow = (id: string, keep = false) => {
       const row = one(`[data-r="${id}"]`);
       const sheet = row.parentElement!;
       if (!keep) sheet.querySelectorAll('.cur').forEach((r) => r.classList.remove('cur'));
       row.classList.add('in', 'cur');
-      sheet.style.setProperty('--scroll', `${-Math.max(0, sheet.offsetHeight - card.clientHeight)}px`);
+      place(sheet);
       return row;
     };
+    // While a beat of several lines holds, the card opens downward over the top of the graph
+    // until every line of the beat shows, never past the first region's frame.
+    const fit = (rows: HTMLElement[]) => {
+      const need = rows.reduce((h, r) => h + r.offsetHeight, 0) - card.clientHeight - 3;
+      const frame = byId('b:prod').find((el) => el.getBoundingClientRect().height > 0);
+      const room = frame ? frame.getBoundingClientRect().top - card.getBoundingClientRect().bottom - 4 - 1 : 0;
+      grow = Math.max(0, Math.min(need, room));
+      view.style.setProperty('--grow', `${grow}px`);
+      view.classList.toggle('grown', grow > 0);
+      if (rows.length) place(rows[0].parentElement!);
+    };
     const clearRows = () => {
+      fit([]);
       pick('.dl').forEach((r) => {
         r.classList.remove('in', 'cur', 'preview', 'arrive');
         fill(r.querySelector('.typed-t')!, 0);
@@ -1073,6 +1093,7 @@ const description = live
       pick('.sheet').forEach((s) => s.style.removeProperty('--scroll'));
     };
     const question = (q: string) => {
+      fit([]);
       bar.dataset.mode = 'ask';
       pick('.q').forEach((el) => el.classList.toggle('on', el.dataset.q === q));
       return one(`.q[data-q="${q}"]`);
@@ -1163,9 +1184,13 @@ const description = live
       await wait(CODE);
       // The beat's lines come in one under another, all highlighted, each changing the graph
       // as it lands; the dwell starts once the last is in.
+      const rows: HTMLElement[] = [];
       for (const [n, l] of b.lines.entries()) {
         if (n) await wait(NEXT);
-        await arrive(addRow(l.row, n > 0), l.whole);
+        const row = addRow(l.row, n > 0);
+        rows.push(row);
+        fit(rows);
+        await arrive(row, l.whole);
         later(LEAD - CODE, () => {
           const stagger = Math.min(60, 600 / Math.max(1, l.reveal.length));
           l.reveal.forEach((id, i) => solidify(id, Math.round(i * stagger)));
@@ -1512,7 +1537,27 @@ const description = live
 
   .card {
     position: relative;
+  }
+
+  /* The card's window onto its file. It fills the card and the body's padding below it, and
+     opens downward by --grow, over the graph, framed like the body it extends. */
+  .view {
+    position: absolute;
+    inset: 0 -1px auto;
+    z-index: 2;
+    height: calc(100% + 4px + var(--grow, 0px));
     overflow: hidden;
+    border: 1px solid transparent;
+    border-top: 0;
+    border-radius: 0 0 0.5rem 0.5rem;
+    background: var(--sl-color-code-bg);
+    transition:
+      height 0.35s cubic-bezier(0.3, 0, 0.2, 1),
+      border-color 0.35s;
+  }
+
+  .view.grown {
+    border-color: var(--sl-color-code-line);
   }
 
   .sheet {
