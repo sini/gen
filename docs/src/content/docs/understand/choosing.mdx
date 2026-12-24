@@ -9,18 +9,18 @@ If you need to decide which services should be allowed to talk, start with a rul
 
 | You want to | Use | Read |
 |---|---|---|
-| ask which nodes relate to which, along certain kinds of edge | a labelled path query | [Graph](/understand/graph/), [Graphs and Queries](/features/graphs/) |
-| bundle configuration and reuse it on several hosts | an aspect, with `includes` for dependencies | [Features](/understand/features/), [Aspects](/features/aspects/) |
-| declare what a host or user looks like, with defaults | a kind and a registry | [Identity](/understand/identity/), [Kinds, Registries and Identity](/features/registries/) |
-| find out which file set a value | `provenance` on the merge result | [Module types](/understand/module-types/), [Typed Configuration](/features/configuration/) |
-| reject bad values with a clear message | a type, or a refined type | [Module types](/understand/module-types/) |
-| give a module the host or user it configures | argument injection with `wrap` | [Argument injection](/understand/argument-injection/) |
-| derive relations from conditions, such as an access list | rules solved as a logic program | [How rules work](/understand/rules/), [Rule functions](/features/rules/) |
-| compute a value per node from the node and its surroundings | an attribute | [On demand](/understand/on-demand/), [Evaluation](/features/evaluation/) |
-| move settings along edges and compare the contributions | a view | [Delivery](/features/delivery/) |
-| turn each host's content into a NixOS system | delivery to a terminal | [Delivery](/features/delivery/) |
-| reuse earlier results after an edit | `compose` and `override` | [Incremental](/understand/incremental/), [Incremental Rebuild](/features/incremental/) |
-| see why an edge exists, or query the graph with SQL | the inspector | [Inspection](/features/inspection/) |
+| ask which nodes relate to which, along certain kinds of edge | a path query that follows edges by label | [Graph](/understand/graph/), [Graphs and Queries](/features/graphs/) |
+| bundle configuration and reuse it on several hosts | an aspect (a named bundle of settings) with `includes` for dependencies | [Features](/understand/features/), [Aspects](/features/aspects/) |
+| declare what a host or user looks like, with defaults | a kind (the record type) and a registry (named instances of that type) | [Identity](/understand/identity/), [Kinds, Registries and Identity](/features/registries/) |
+| find out which file set a value | `provenance`, the record of definitions behind a merged value | [Module types](/understand/module-types/), [Typed Configuration](/features/configuration/) |
+| reject bad values with a clear message | a type, refined with a predicate for extra checks | [Module types](/understand/module-types/) |
+| give a module the host or user it configures | `wrap`, which binds arguments by name before the module runs | [Argument injection](/understand/argument-injection/) |
+| derive relations from conditions, such as an access list | a logic program that derives new facts from rules | [How rules work](/understand/rules/), [Rule functions](/features/rules/) |
+| compute a value per node from the node and its surroundings | an attribute, a value computed at a node | [On demand](/understand/on-demand/), [Evaluation](/features/evaluation/) |
+| move settings along edges and compare the contributions | a view, which selects contributions along edges | [Delivery](/features/delivery/) |
+| turn each host's content into a NixOS system | a terminal, the function that builds a result from delivered modules | [Delivery](/features/delivery/) |
+| reuse earlier results after an edit | `compose` to merge the modules and `override` to apply an edit | [Incremental](/understand/incremental/), [Incremental Rebuild](/features/incremental/) |
+| see why an edge exists, or query the graph with SQL | the inspector, which queries graph facts and explains their origins | [Inspection](/features/inspection/) |
 
 ## Pairs that are easy to mix up
 
@@ -29,8 +29,8 @@ brings `ssh`. Use a rule when a relation depends on facts about the nodes: a web
 database only in the same environment and only while the database is up.
 
 **A query or a rule?** A query reads the edges that exist. A rule derives a relationship
-from facts. To query the resulting graph, solve the rules and add the edges from
-`ruleEdges` to the ones you declared.
+from facts. Solve the rules, then call `ruleEdges` to turn labelled rules into edge lists.
+Add the edges in its `reached` list to the ones you declared before querying the graph.
 
 **A merge priority or a view order?** A merge priority decides between definitions of one option,
 such as the server's own port against a default. A view order decides between contributions that
