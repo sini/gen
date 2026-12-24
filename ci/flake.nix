@@ -1376,6 +1376,10 @@
             direction-of-dependence = mkDirectionCheck "direction-of-dependence" directionOfDependence;
             architecture-library-graph = mkArchitectureGraphCheck "architecture-library-graph" architectureLibraryGraph;
             readme-figures = mkReadmeFiguresCheck "readme-figures" readmeFigures;
+            lock-tiers = import ./lock-tiers.nix {
+              inherit (inputs) gen;
+              inherit lib pkgs;
+            };
             # `sole-evaluator` is NOT here, and its absence is the point: it is reported by
             # `apps.sole-evaluator-report` below. See `mkSoleEvaluatorReport` for the rule.
             pin-coherence = mkPinCoherenceCheck "pin-coherence" pinCoherence;

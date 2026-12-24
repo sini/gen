@@ -312,6 +312,8 @@ Libraries declare their class honestly: **A** pure `{}`, **B** gen-prelude, **C*
 graph is strictly acyclic, and most libraries have five inputs or fewer. Each block below is one
 dependency depth: a library depends only on blocks above it.
 
+<!-- lock-tiers:begin (rendered from flake.lock by ci/lock-tiers.nix) -->
+
 ```
 gen-algebra   zero inputs (Class A)
 gen-identity  zero inputs (Class A)
@@ -343,6 +345,8 @@ gen-delivery  ← algebra, aspects, graph, identity, prelude, scope
 gen-link      ← algebra, aspects, identity, prelude, schema, scope, view
 gen-rules     ← algebra, aspects, identity, merge, program
 ```
+
+<!-- lock-tiers:end -->
 
 Libraries never import each other's flake inputs to reach a sibling's data — gen-select does not
 import gen-scope, it provides an adapter that accepts gen-scope's result shape. That is what keeps the
