@@ -29,13 +29,24 @@ import Jump from '../../components/home/Jump.astro';
 
 <Jump links={[["Example", "#in-practice"], ["Libraries", "#architecture"], ["Get started", "#get-started"]]} />
 
-<Section kicker="The ideas behind gen" title="Composition, from an art to a science." split first>
+<Section kicker="The ideas behind gen" title="Composition, from an art to a science." split pace="band">
 <PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
 Science is what we understand well enough to explain to a computer. Art is everything else we do.
 </PullQuote>
 <Fragment slot="lede">
 Knuth wrote that about a corner of mathematics that had gone from requiring brilliant insight to following a procedure. Nix composition has long been an art: merge order, override tricks, and relationships that live in someone's head. gen makes it a science. Each problem underneath has a settled answer in the literature. Scope graphs formalize name resolution; well-founded logic gives recursive rules a meaning; demand-driven evaluation with early cutoff lets computation follow what changed. gen brings those ideas together in pure Nix. [The reading list](/reference/reading-list/) traces the ideas back to their sources.
 </Fragment>
+
+<div class="not-content story">
+<h3>How it started</h3>
+<div>
+
+gen grew out of the Den project, as a collaboration between sini and vic. A shared love of functional programming, and of Nix's truly declarative nature, made them fast friends. gen was first architected to replace Den's internals with a series of small, composable modules. It quickly outgrew that brief: a module system, logic programs, graph theory, and anything its architects thought you would ever need to express a complex relation in pure Nix.
+
+What does gen mean? Next-gen Den? Graph Enabled Nix? Who knows.
+
+</div>
+</div>
 </Section>
 
 <Section kicker="In practice" title="Deliver anywhere. Explain everything." id="in-practice" pace="roomy">
@@ -278,14 +289,4 @@ Compose the abstractions your project needs from libraries that speak the same l
     Model hosts, users and services in one graph. Query their relationships and understand why each machine receives its configuration.
   </Tile>
 </Tiles>
-</Section>
-
-<Section title="How it started" pace="story">
-<div class="not-content">
-
-gen grew out of the Den project, as a collaboration between sini and vic. A shared love of functional programming, and of Nix's truly declarative nature, made them fast friends. gen was first architected to replace Den's internals with a series of small, composable modules. It quickly outgrew that brief: a module system, logic programs, graph theory, and anything its architects thought you would ever need to express a complex relation in pure Nix.
-
-What does gen mean? Next-gen Den? Graph Enabled Nix? Who knows.
-
-</div>
 </Section>
