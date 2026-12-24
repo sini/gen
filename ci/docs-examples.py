@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pilot transcripts and inventory every other article fence.
+"""Check the checked transcripts and inventory every other article fence.
 
 Set DOCS_NIX to an absolute executable and DOCS_NIX_VERSION to the expected
 first line of its --version output. Run python3 ci/docs-examples.py with an
@@ -16,7 +16,7 @@ The inventory records one row per non-pilot fence, including duplicates.
 Hash the opening info string, a newline and the body (including its final
 newline). Review changed rows individually. Pending means untested, manual
 means separately reviewed and held means awaiting a decision. Only the
-pilot transcripts count as passing evaluations.
+checked transcripts count as passing evaluations.
 """
 
 import argparse
@@ -36,9 +36,17 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs/src/content/docs"
 INVENTORY = ROOT / "ci/docs-examples.pending"
 PILOT = {
-    "features/incremental": "warm-edit.nix",
-    "features/configuration": "ssh-port.nix",
-    "features/graphs": "platform-graph.nix",
+    "features/aspects": ("webserver-aspects.nix",),
+    "features/configuration": (
+        "ssh-port.nix",
+        "hostname.nix",
+        "firewall-settings.nix",
+    ),
+    "features/evaluation": ("platform-attributes.nix",),
+    "features/graphs": ("platform-graph.nix", "prod-webservers.nix"),
+    "features/incremental": ("warm-edit.nix",),
+    "features/registries": ("hosts-and-admins.nix",),
+    "features/rules": ("platform-acl.nix", "roles.nix"),
 }
 
 
@@ -86,11 +94,12 @@ def discover():
             continue
         blocks = iter(fences(page))
         for block in blocks:
-            name = PILOT.get(block.slug)
-            if not name or block.info != f'nix title="{name}"':
+            title = re.fullmatch(r'nix title="(.+)"', block.info)
+            name = title and title.group(1)
+            if name not in PILOT.get(block.slug, ()):
                 others.append(block)
                 continue
-            if block.slug in cases:
+            if (block.slug, name) in cases:
                 raise ValueError(f"{block}: duplicate {name}")
             transcript = next(blocks, None)
             command = f"$ nix eval --impure --json --file {name}\n"
@@ -100,10 +109,11 @@ def discover():
                 or not transcript.body.startswith(command)
             ):
                 raise ValueError(f"{block}: expected console transcript for {name}")
-            cases[block.slug] = block, transcript.body.removeprefix(command)
-    missing = PILOT.keys() - cases.keys()
+            cases[block.slug, name] = block, transcript.body.removeprefix(command)
+    missing = {(slug, name) for slug, names in PILOT.items() for name in names}
+    missing -= cases.keys()
     if missing:
-        raise ValueError(f"missing pilot examples: {sorted(missing)}")
+        raise ValueError(f"missing checked examples: {sorted(missing)}")
     return cases, others
 
 
@@ -181,13 +191,13 @@ def canonical(text):
     return json.dumps(json.loads(text), sort_keys=True, indent=2).splitlines()
 
 
-def check(binary, url, block, printed, timeout=60):
+def check(binary, url, name, block, printed, timeout=60):
     ref = 'builtins.getFlake "github:sini/gen"'
     if block.body.count(ref) != 1 or block.body.count("builtins.getFlake") != 1:
         raise ValueError("expected one hub input")
     source = block.body.replace(ref, "builtins.getFlake " + json.dumps(url))
     with tempfile.TemporaryDirectory() as temp:
-        file = Path(temp) / PILOT[block.slug]
+        file = Path(temp) / name
         file.write_text(source)
         result = subprocess.run(
             [
@@ -239,11 +249,11 @@ def main():
     census(others)
     binary, url = evaluator(), hub()
     failed = False
-    for slug, (block, printed) in cases.items():
+    for (slug, name), (block, printed) in cases.items():
         if args.page and args.page != slug:
             continue
         try:
-            check(binary, url, block, printed, args.timeout)
+            check(binary, url, name, block, printed, args.timeout)
             print(f"{block}: matched")
         except (ValueError, subprocess.TimeoutExpired) as exc:
             print(f"{block}: {exc}", file=sys.stderr)
