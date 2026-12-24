@@ -33,7 +33,7 @@ The first-order, order-independent interpreter is the paper's culminating artifa
 
 The paper also discusses extensions for imperative features: assignment requires threading a store through the interpreter, and jumps (goto/labels) require first-class continuations in M or, after defunctionalization, explicit continuation data structures. The `J` operator (Landin's jump operator for non-local returns) receives particular attention as a test case for the CPS + defunctionalization methodology.
 
-Reynolds' defunctionalization and CPS transformation became foundational techniques in programming language theory and compiler construction. Defunctionalization was later formalized by Danvy and Nielsen (2001) and connected to the broader theory of program transformations. The CPS transformation Reynolds introduces (building on work by Fischer, Plotkin, and others) became central to denotational semantics and compiler intermediate representations.
+Reynolds' defunctionalization and CPS transformation became foundational techniques in programming language theory and compiler construction. Defunctionalization was later surveyed and illustrated by Danvy and Nielsen (2001) and connected to the broader theory of program transformations. The CPS transformation Reynolds introduces (building on work by Fischer, Plotkin, and others) became central to denotational semantics and compiler intermediate representations.
 
 ## Key Concepts
 
@@ -61,7 +61,7 @@ Reynolds' defunctionalization and CPS transformation became foundational techniq
 
 ## How Gen uses this
 
-### gen-aspects: first-order guard records
+### gen-aspects: guard defunctionalization
 
 A guard decides whether an aspect's content applies in a given context.
 
@@ -76,26 +76,27 @@ function that builds a term from these at declaration, never a new interpreted f
 term or first-order data, lifted to its term and checked against the configuration's declared
 names where the guard meets its `cnf`. One interpreter, `gen-algebra`'s resolver, reads every
 condition through the read environment `gen-aspects` supplies: the analogue of Reynolds' `apply`.
-Because the condition and the body are data, a guard's identity is minted over the two without
-hashing a closure.
+For a guard outside the aspect tree, `guardKey` computes an identity from its condition and body
+(excluding class content) without hashing a closure; a guard declared at an aspect position is
+identified by its path, like any other aspect.
 
-**Context closures** such as `{ host, ... }: { nixos = ...; }` are not a second guard form. gen-aspects refuses one by name at an aspect position: a closure crosses the gen-rules door, which lowers it to a door node, so the one closure crossing sits at that door. A context-dependent aspect is written as a guard, `guard (pred.has "host") { … }`, whose body reads the context through read terms.
+**Context closures** such as `{ host, ... }: { nixos = ...; }` are not a second guard form. `gen-aspects` refuses one by name at an aspect position. A framework that accepts function-style rules invokes the `gen-rules` loader separately to turn them into first-order data at that boundary. A context-dependent aspect is written as a guard, `guard (pred.has "host") { … }`, whose body reads the context through read terms.
 
 `canTake` (`lib/can-take.nix`) reads a function's formals to decide whether the available context satisfies its required parameters. This inspects first-order data instead of trying the call.
 
 ### gen-bind: partial application as closure manipulation
 
-gen-bind's `wrap` performs partial application: given a module function `{ host, config, lib, ... }: { ... }` and bindings `{ host = ...; }`, it produces a function that still accepts `config` and `lib` from the module system with `host` pre-bound. In Reynolds' terms it constructs a new closure whose environment includes the bound values.
+`gen-bind`'s `wrap` (`lib/wrap.nix`) performs partial application: given a module function `{ host, config, lib, ... }: { ... }` and bindings `{ host = ...; }`, it returns a record `{ module; signature; }` whose `module` still accepts `config` and `lib` from the module system with `host` pre-bound. In Reynolds' terms, `module` wraps the original function in a new closure carrying the bound values.
 
-`builtins.functionArgs` is Nix's analogue of Reynolds' formal parameter reflection. A definitional interpreter knows each lambda's parameter names because it processes the abstract syntax. In Nix, `builtins.functionArgs` exposes the same information at runtime, so gen-bind can read a function's interface without calling it.
+`builtins.functionArgs` exposes a Nix function's declared formal parameter names and default-presence flags at runtime, not the free variables captured inside a closure. That is enough for `gen-bind` to inspect which arguments a module asks for without calling it.
 
-Every `wrap` result carries a signature (`lib/signature.nix`): what the module still `requires` from the module system, what gen-bind `bound`, what is `unsatisfied`, and the `declaredMergeStrategies` per bound name. It is the first-order record of the module's binding state, like the environment record of a defunctionalized closure, tracking which variables are bound and which are still free.
+The `signature` field (`lib/signature.nix`) records what the module still `requires` from the module system, what `gen-bind` `bound`, what is `unsatisfied`, and the `declaredMergeStrategies` per bound name — a first-order record of the module's binding interface alongside the wrapped module.
 
 ## Further directions
 
 ### Unexploited Ideas
 
-**Systematic CPS for pipeline control flow (S7-8)**: Reynolds' CPS transformation makes control flow explicit and first-order. gen-scope uses Nix's native call stack for attribute evaluation order. Applying CPS transformation to attribute computations would make the evaluation schedule inspectable and controllable -- enabling explicit scheduling policies (breadth-first vs. depth-first attribute evaluation), better error reporting (the continuation stack is data, not an opaque call stack), and potentially incremental re-evaluation (continuations can be checkpointed).
+**Systematic CPS for pipeline control flow (S7-8)**: Reynolds' CPS transformation makes continuations explicit as functions; a separate defunctionalization step then turns those continuations into first-order data. `gen-scope` uses Nix's native call stack for attribute evaluation order. Applying CPS followed by defunctionalization to attribute computations would make the evaluation schedule inspectable and controllable -- enabling explicit scheduling policies (breadth-first vs. depth-first attribute evaluation), better error reporting (the continuation stack is data, not an opaque call stack), and potentially incremental re-evaluation (continuations can be checkpointed).
 
 **Defunctionalized continuations as reified evaluation traces (S8)**: After both CPS and defunctionalization, the continuation stack is a list of tagged data records. In Gen, this would mean every pending attribute computation is represented as an inspectable record: what attribute, on which node, waiting for what. This reified evaluation trace could power debugging tools (show the user exactly why a particular attribute is being computed), cycle detection (inspect the continuation stack for duplicate entries), and profiling (count and categorize pending computations).
 
