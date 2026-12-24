@@ -1,0 +1,132 @@
+{
+  "_comment": "The homepage's library map (components/home/StackMap.astro): a dependency-layer view, top layer first. Each library depends only on libraries in its own layer or the layers below, as the hub's flake.lock records them; ci/stackmap-layers.nix holds every roster member to exactly one layer and refuses an upward edge. It is presentation, not a second canonical architecture: the roster's role strata are gen.lib.roster.strata.",
+  "layers": [
+    {
+      "label": "Framework",
+      "gloss": "Describe systems through aspects, compose them across projects, deliver configuration to the right destinations, and ask why it arrived there.",
+      "href": "/features/aspects/",
+      "members": [
+        {
+          "name": "aspects",
+          "what": "define features, guard them, and describe their relationships"
+        },
+        {
+          "name": "delivery",
+          "what": "project and realize the content each node receives"
+        },
+        {
+          "name": "link",
+          "what": "compose aspect graphs from separate flakes"
+        },
+        {
+          "name": "inspect",
+          "what": "query and visualize a graph, and explain its relationships"
+        },
+        {
+          "name": "rules",
+          "what": "lower Nix closures into structured rule programs"
+        }
+      ]
+    },
+    {
+      "label": "Logic",
+      "gloss": "Express relationships as rules. Compute the consequences together, including the cases where an answer is undefined.",
+      "href": "/features/rules/",
+      "members": [
+        {
+          "name": "program",
+          "what": "build and evaluate logic programs"
+        },
+        {
+          "name": "dispatch",
+          "what": "turn rule outcomes into ordered, tagged actions"
+        }
+      ]
+    },
+    {
+      "label": "Selection and composition",
+      "gloss": "Select the entities that matter, combine graphs, and assemble one model from independently declared contributions.",
+      "href": "/features/graphs/",
+      "members": [
+        {
+          "name": "select",
+          "what": "select nodes by kind, attributes and position"
+        },
+        {
+          "name": "product",
+          "what": "compose dimensions such as hosts and users"
+        },
+        {
+          "name": "view",
+          "what": "project and move content along graph edges"
+        },
+        {
+          "name": "class",
+          "what": "identify common configuration across a group of nodes for shared evaluation work"
+        },
+        {
+          "name": "assemble",
+          "what": "combine contributions into a node set"
+        }
+      ]
+    },
+    {
+      "label": "Modules, data and evaluation",
+      "gloss": "Define and merge typed configuration, resolve dependencies, compute values on demand, and reuse earlier work when inputs change.",
+      "href": "/features/configuration/",
+      "members": [
+        {
+          "name": "merge",
+          "what": "a full module system with priorities, submodules and provenance"
+        },
+        {
+          "name": "schema",
+          "what": "typed kinds and registries of their instances"
+        },
+        {
+          "name": "settings",
+          "what": "resolve settings against ordered override layers"
+        },
+        {
+          "name": "bind",
+          "what": "bind values to functions and connect content to its destinations"
+        },
+        {
+          "name": "graph",
+          "what": "reachability, ordering and cycles over your own data"
+        },
+        {
+          "name": "scope",
+          "what": "demand-driven attributes, dynamic node trees and path queries"
+        },
+        {
+          "name": "memo",
+          "what": "incremental computation with early cutoff"
+        }
+      ]
+    },
+    {
+      "label": "Foundations",
+      "gloss": "A standard library for building Nix libraries, independent of nixpkgs.lib.",
+      "href": "/reference/libraries/",
+      "members": [
+        {
+          "name": "prelude",
+          "what": "the shared utility functions"
+        },
+        {
+          "name": "types",
+          "what": "composable type checkers with readable errors"
+        },
+        {
+          "name": "algebra",
+          "what": "records, functions and algebraic building blocks"
+        },
+        {
+          "name": "identity",
+          "what": "content-derived identity for typed instances"
+        }
+      ]
+    }
+  ]
+}

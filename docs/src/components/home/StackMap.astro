@@ -1,70 +1,19 @@
 ---
 import Arrow from './Arrow.astro';
-// gen's libraries as a map: one row per layer, top layer first, each with its
-// libraries as linked chips and their one-line descriptions behind a disclosure.
-// Every library depends only on peers in its own layer or on layers below
-// (checked against each flake's inputs); keep it so when a library gains an
-// input. Each line paraphrases the library's row on /reference/libraries/.
-const layers = [
-	{
-		name: 'Framework',
-		line: 'Describe systems through aspects, compose them across projects, deliver configuration to the right destinations, and ask why it arrived there.',
-		href: '/features/aspects/',
-		libs: [
-			['aspects', 'define features, guard them, and describe their relationships'],
-			['delivery', 'project and realize the content each node receives'],
-			['link', 'compose aspect graphs from separate flakes'],
-			['inspect', 'query and visualize a graph, and explain its relationships'],
-			['rules', 'lower Nix closures into structured rule programs'],
-		],
-	},
-	{
-		name: 'Logic',
-		line: 'Express relationships as rules. Compute the consequences together, including the cases where an answer is undefined.',
-		href: '/features/rules/',
-		libs: [
-			['program', 'build and evaluate logic programs'],
-			['dispatch', 'turn rule outcomes into ordered, tagged actions'],
-		],
-	},
-	{
-		name: 'Selection and composition',
-		line: 'Select the entities that matter, combine graphs, and assemble one model from independently declared contributions.',
-		href: '/features/graphs/',
-		libs: [
-			['select', 'select nodes by kind, attributes and position'],
-			['product', 'compose dimensions such as hosts and users'],
-			['view', 'project and move content along graph edges'],
-			['class', 'identify common configuration across a group of nodes for shared evaluation work'],
-			['assemble', 'combine contributions into a node set'],
-		],
-	},
-	{
-		name: 'Modules, data and evaluation',
-		line: 'Define and merge typed configuration, resolve dependencies, compute values on demand, and reuse earlier work when inputs change.',
-		href: '/features/configuration/',
-		libs: [
-			['merge', 'a full module system with priorities, submodules and provenance'],
-			['schema', 'typed kinds and registries of their instances'],
-			['settings', 'resolve settings against ordered override layers'],
-			['bind', 'bind values to functions and connect content to its destinations'],
-			['graph', 'reachability, ordering and cycles over your own data'],
-			['scope', 'demand-driven attributes, dynamic node trees and path queries'],
-			['memo', 'incremental computation with early cutoff'],
-		],
-	},
-	{
-		name: 'Foundations',
-		line: 'A standard library for building Nix libraries, independent of nixpkgs.lib.',
-		href: '/reference/libraries/',
-		libs: [
-			['prelude', 'the shared utility functions'],
-			['types', 'composable type checkers with readable errors'],
-			['algebra', 'records, functions and algebraic building blocks'],
-			['identity', 'content-derived identity for typed instances'],
-		],
-	},
-];
+import data from '../../data/stackmap-layers.json';
+// gen's libraries as a dependency-layer view: one row per layer, top layer first, each with
+// its libraries as linked chips and their one-line descriptions behind a disclosure. The rows
+// come from data/stackmap-layers.json, and ci/stackmap-layers.nix holds them to the hub's
+// flake.lock: every roster member in exactly one layer, and each library's gen-* inputs in
+// its own layer or a lower one. The layers are this page's view, not the roster's role strata
+// (gen.lib.roster.strata, published as lib.substrate … lib.framework). Each library's line
+// paraphrases its row on /reference/libraries/.
+const layers = data.layers.map((l) => ({
+	name: l.label,
+	line: l.gloss,
+	href: l.href,
+	libs: l.members.map((m) => [m.name, m.what] as const),
+}));
 
 // Each chip opens the first feature page the library's row on
 // /reference/libraries/ names; libraries without one open that catalogue.
