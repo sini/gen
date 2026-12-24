@@ -6,53 +6,65 @@ description: How Den's entities, aspects, policies and channels sit on Gen's lib
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 [Den](https://github.com/denful/den) is a configuration framework for NixOS, `nix-darwin` and
-Home Manager, built on Gen's libraries (Den v2; prototype implementation of Den's public API on
-Gen libraries only at [vic/dungeon](https://github.com/vic/dungeon)). This page shows where each
-Den concept sits on a Gen construct, as a concrete example of layering a framework on Gen. Gen
-itself has no hosts, users or homes: those are Den's names for kinds it declares.
+Home Manager, built on Gen's libraries (Den v2, built at
+[vic/dungeon](https://github.com/vic/dungeon)). This page shows which Gen libraries Den v2 uses
+directly and how Den's vocabulary layers over Gen. Gen itself has no hosts, users or homes: those
+are Den's names for entities and scopes it declares.
 
 ## How Den sits on Gen
 
-Den reaches every Gen library through the Gen hub: your `gen` input if you declare one, or the
-revision Den pins. Every Gen library Den uses comes from one revision.
+Den uses one Gen hub revision. Set Den's `gen` input to follow yours to share that revision across
+your flake.
 
-- **Entity kinds and instances (`gen-schema`, `gen-identity`):** `den.schema` is a `gen-schema`
-  option, so `den.schema.host`, `den.schema.user` and `den.schema.home` are Gen kinds. Each host,
-  user and home is an instance built with `mkInstanceType`, carrying an `id_hash` computed from its
-  kind and its top-level options of type string, integer, boolean or float (its `name` included;
-  nested groups and types such as `port` or `enum` are excluded).
-- **Typed attributes and merging (`gen-merge`, `gen-algebra`):** `gen-merge` folds typed values
-  without needing nixpkgs, while `gen-algebra` and `gen-identity` back conditions such as
-  `den.lib.cond`.
-- **Aspects, guards and delivery (`gen-aspects`, `gen-rules`, `gen-bind`, `gen-delivery`, `gen-view`):**
-  Den's aspects are `gen-aspects` entries identified by their declared path, with `includes` and one
-  key per target class (`nixos`, `darwin`, `homeManager`). Parametric aspects lower into guard
-  records through `gen-rules`, `gen-bind` injects context arguments such as `host` and `user`,
-  channels move data across nodes through `gen-view`, and `gen-delivery` projects and realizes each
-  target through its terminal.
-- **Relationships, policies and inspection (`gen-graph`, `gen-program`, `gen-inspect`):** the
-  host → users → homes pipeline is a graph walked by `gen-graph`, `den.policies` evaluate as logic
-  rules in `gen-program`, and diagrams and "why" queries run through `gen-inspect`.
+- **Entity kinds and identities (`gen-schema`, `gen-identity`):** `den.schema` declares Den's
+  entity kinds (`host` and `user` kinds backed by `gen-schema`). Each schema instance carries an
+  `id_hash` computed from its kind and its top-level options of type string, integer, boolean or
+  float (its `name` included, unless opted out with `identity = false`; nested groups and types
+  such as `port` or `enum` are excluded). Standalone `den.homes` entries are raw records whose
+  `id_hash` is minted with `gen-identity`'s `hashIdentity` over `name` and `system`.
+- **Typed merging (`gen-merge`, `gen-types`):** `gen-merge` and `gen-types` merge Den's typed
+  options and module definitions without needing nixpkgs.
+- **Aspects and key categories (`gen-aspects`):** Den's aspects are `gen-aspects` entries
+  identified by their declared path, with `includes`, target class keys (`nixos`, `darwin`,
+  `homeManager`) and `channel` keys for quirks.
+- **Entity scopes and channels (`gen-scope`, `gen-view`):** Den models its `host`, `user` and
+  `home` scopes (each a container holding declarations and links to related entities) with
+  `gen-scope`, and routes **channels** (data payloads Den calls quirks and pipes) across scopes
+  with `gen-view`.
+- **Activation and policies (`gen-program`):** Den uses `gen-program` models for aspect activation,
+  include-closure membership and policy evaluation.
+- **Argument injection and parametric aspects (`gen-bind`):** Den normalizes parametric aspects
+  (functions taking context arguments such as `{ host, user }`) and uses `gen-bind`'s `wrap` to
+  inject context arguments into class modules. In Den v2's design, closures crossing into rule
+  programs go through `gen-rules`.
+
+Den builds each target system (`nixos`, `darwin`, `homeManager`) from the collected class modules
+of its scopes, and supplies its own batteries on top.
 
 ## Den's concepts on Gen's constructs
 
-| Den concept | Gen construct | Read more |
+| Den concept | Gen library Den v2 uses | Read more |
 |---|---|---|
-| `den.schema.<kind>` | a kind, declared with `gen-schema`'s `evalSchema` or `mkSchemaOption` | [Kinds, Registries and Identity](/features/registries/) |
-| `den.hosts`, `den.homes` | instances of a kind (`mkInstanceType`), each with an `id_hash` over its kind and top-level scalar options | [Stable Identity for Everything](/understand/identity/) |
-| `den.aspects` | `gen-aspects` aspects identified by declared path, with `includes` and one key per class | [Aspects](/features/aspects/) |
-| a Nix class: `nixos`, `darwin`, `homeManager` | an aspect key declared `category = "class"` and built by a terminal | [Delivery](/features/delivery/) |
-| a parametric aspect, `{ host, user }: { … }` | a guard record; `gen-rules` turns the function into data at the framework loader | [Aspects](/features/aspects/) |
-| a class module taking `host`, `nixos = { host, ... }: { … }` | argument injection: `gen-bind` binds the named arguments | [Automatic Argument Injection](/understand/argument-injection/) |
-| the host → users → homes pipeline | edges in one graph, walked by `gen-graph` queries | [Your Configuration as a Graph](/understand/graph/) |
-| `den.policies` | rules solved by `gen-program`, whose verdicts become graph edges | [Rules That Add Relationships](/understand/rules/) |
-| quirks and pipes | a channel key on an aspect (`category = "channel"`), moved between nodes by `gen-view` | [Delivery](/features/delivery/) |
-| Den's diagrams and debugging | `gen-inspect`: SQL and selector queries over the graph, `why` explanations, Mermaid rendering | [Inspection](/features/inspection/) |
-| batteries | framework content, which Den provides itself | |
+| `den.schema.host`, `den.schema.user` | `gen-schema` kinds and strict/typed entity schemas | [Kinds, Registries and Identity](/features/registries/) |
+| `den.hosts`, `den.users`, `den.homes` | `gen-schema` instances (hosts and users) and `gen-identity` (`hashIdentity` on standalone homes), each carrying an `id_hash` | [Stable Identity for Everything](/understand/identity/) |
+| `den.aspects` | `gen-aspects` aspects identified by declared path, with `includes`, class keys and channel keys | [Aspects](/features/aspects/) |
+| target classes (`nixos`, `darwin`, `homeManager`) | `gen-aspects` keys declared `category = "class"`, collected into target configurations by Den | [Aspects](/features/aspects/) |
+| parametric aspects (`{ host, user }: { … }`) | Den's own normalization and `gen-bind` `wrap` (Den v2's closure door design uses `gen-rules`) | [Automatic Argument Injection](/understand/argument-injection/) |
+| class modules taking `host` (`nixos = { host, ... }: { … }`) | `gen-bind` `wrap` injecting context arguments | [Automatic Argument Injection](/understand/argument-injection/) |
+| entity scopes (`host` → `user` → `home`) | `gen-scope` scopes and `gen-program` activation models | [Evaluation](/features/evaluation/), [Rules](/features/rules/) |
+| `den.policies` | `gen-program` rule models for policy evaluation | [Rules That Add Relationships](/understand/rules/) |
+| quirks and pipes | `gen-aspects` `channel` keys routed between scopes by `gen-view` | [Delivery](/features/delivery/) |
+| typed option merging | `gen-merge` and `gen-types` | [Typed Configuration](/features/configuration/) |
+| batteries | framework content provided by Den itself | |
 
 ## One host, two layers
 
-In Den, a host and an aspect look like this (partial Den snippet):
+The two partial snippets below express the same configuration — host `web-1`, user `deploy` on
+`web-1`, `web-1` including a separately declared `ssh` aspect, and `web-1`'s `nixos` module
+setting `networking.hostName` — first in Den's vocabulary and then directly in a Gen tree (an
+analogy showing how a raw Gen declaration expresses the same facts).
+
+In Den (partial Den snippet; `den.aspects.ssh` declared separately):
 
 ```nix
 den.hosts.x86_64-linux.web-1.users.deploy = { };
@@ -63,24 +75,28 @@ den.aspects.web-1 = {
 };
 ```
 
-In the Gen layer underneath, the same facts sit in Gen's own terms: the host is an instance of a
-`host` kind, and the aspect's `nixos` module receives the host as `node` (partial Gen snippet):
+Directly in a Gen tree (partial Gen snippet; `aspects.ssh` declared separately):
 
 ```nix
-hosts.web-1.aspects = [ "base" "ssh" ];
+hosts.web-1.aspects = [ "web-1" ];
+users.deploy.hosts = [ "web-1" ];
 
-aspects.base.nixos = { node, ... }: { networking.hostName = node.name; };
-aspects.ssh.includes = [ "base" ];
+aspects.web-1 = {
+  includes = [ "ssh" ];
+  nixos = { node, ... }: { networking.hostName = node.name; };
+};
 ```
 
-Den supplies the kinds, the registry names, the context argument names and the pipeline. Gen
-supplies merging, identity, graphs, rules and delivery. [From an Aspect to a NixOS
-System](/guides/aspects-to-nixos/) builds the Gen layer directly from scratch.
+Den supplies the domain vocabulary (hosts, users, homes, context argument names, batteries and
+target assembly). Gen supplies the typed merging, schemas, identities, aspects, scopes, views,
+rule models and argument binding underneath. [From an Aspect to a NixOS
+System](/guides/aspects-to-nixos/) builds a standalone Gen tree directly without Den.
 
-## Calling Gen from a Den configuration
+## Calling Gen alongside a Den configuration
 
-A Den configuration can call any Gen library directly through the hub roster (with flakes via
-`inputs.gen.lib.roster`, or without flakes via `builtins.fetchGit`):
+Because Den does not wrap or hide the Gen roster, you can call any Gen library directly from plain
+Nix or from a flake module without touching any Den API. Save this as `den-graph-query.nix` and
+run it with `nix-command` enabled:
 
 ```nix title="den-graph-query.nix"
 let
