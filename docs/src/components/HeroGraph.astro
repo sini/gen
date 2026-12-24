@@ -43,12 +43,12 @@ interface Props {
 const { hero = false, sequence = 'build' } = Astro.props;
 
 type Query = { name: string; file: string; apply: string };
-type Facts = { nodes: { id: string; kind: string }[]; edges: { src: string; dst: string; label: string; origin: string }[] };
+type Facts = { nodes: { id: string; kind: string }[]; edges: { src: string; dst: string; label: string; hasRule: boolean; hasDeclaration: boolean }[] };
 type Witness = ({ edge: string; from: string; to: string } | { id: string; kind: string })[][];
 type Row = Record<string, string> & { witness: Witness };
 type Atom = { atom: string; sign: string; verdict: string };
-type Why = { kind: string; derivations: { fired: Atom[]; rule: { head: string } }[] };
-type Change = { label: string; src: string; dst: string; origin: string };
+type Why = { declarations: unknown[]; derivations: { fired: Atom[]; rule: { head: string } }[]; facts: unknown[]; promotions: unknown[] };
+type Change = { label: string; src: string; dst: string; hasRule: boolean; hasDeclaration: boolean };
 type Delta = { nodes: { removed: string[]; added: string[] }; edges: { before: number; after: number; unchanged: number; removed: Change[]; added: Change[] } };
 
 const outputs = import.meta.glob<unknown>('./hero/out/*.json', { eager: true, import: 'default' });
@@ -341,7 +341,7 @@ const edgesFor = (l: (typeof layouts)[number]) =>
         if (outside(p, quad(s, c, t, i / 60), 2) < 0) throw new Error(`HeroGraph: ${l.name} edge ${k} runs through ${p.id}`);
       }
     }
-    return [{ id: `e:${k}`, d: curve(s, c, t), derived: e.origin === 'rule', rails: e.label === 'replicaOf' ? rails(s, c, t) : undefined, only }];
+    return [{ id: `e:${k}`, d: curve(s, c, t), derived: e.hasRule, rails: e.label === 'replicaOf' ? rails(s, c, t) : undefined, only }];
   });
 
 const drawn = layouts.map((l) => ({ ...l, edges: edgesFor(l) }));
@@ -379,7 +379,8 @@ const reachWaves = (rows: Row[], src: string) => {
 
 // A why lights the edge asked about, then what its rule fired on: hosts, and declared edges.
 const whyOf = (w: Why) => {
-  if (w.kind !== 'rule' || w.derivations.length !== 1) throw new Error(`HeroGraph: expected one rule derivation, got ${w.kind} × ${w.derivations.length}`);
+  const others = w.declarations.length + w.facts.length + w.promotions.length;
+  if (others || w.derivations.length !== 1) throw new Error(`HeroGraph: expected one rule derivation and nothing else, got ${w.derivations.length} and ${others} more`);
   const [, a, b] = w.derivations[0].rule.head.split(':');
   const fired = w.derivations[0].fired;
   const edges: string[] = [];
@@ -415,11 +416,11 @@ const whyOf = (w: Why) => {
     }
     throw new Error(`HeroGraph: no words for ${f.sign} ${f.atom}`);
   });
-  return { kind: w.kind, a, b, fired, waves: [[lit[0]], lit.slice(1), ...(rest.length ? [rest] : [])], because };
+  return { derivations: w.derivations.length, a, b, fired, waves: [[lit[0]], lit.slice(1), ...(rest.length ? [rest] : [])], because };
 };
 
 const hostsOf = (region: string) => grid[region].map(([id]) => `n:${id}`);
-const ruleEdges = (f?: Facts) => (f?.edges ?? []).filter((e) => e.origin === 'rule').map((e) => `e:${key(e.label, e.src, e.dst)}`);
+const ruleEdges = (f?: Facts) => (f?.edges ?? []).filter((e) => e.hasRule).map((e) => `e:${key(e.label, e.src, e.dst)}`);
 
 // What each declaration of the build adds, counted from the fixture's facts: its nodes, and
 // the edges they bring (containment included, though it is drawn as nesting).
@@ -427,7 +428,7 @@ const kinds = new Map((before?.nodes ?? []).map((n) => [n.id, n.kind]));
 const factEdges = before?.edges ?? [];
 const nodesOfKind = (...ks: string[]) => [...kinds].filter(([, k]) => ks.includes(k)).map(([id]) => id);
 const inFrom = (ids: string[]) => factEdges.filter((e) => e.label === 'in' && ids.includes(e.src)).length;
-const ofLabel = (label: string, origin: string) => factEdges.filter((e) => e.label === label && e.origin === origin).length;
+const declaredOf = (label: string) => factEdges.filter((e) => e.label === label && e.hasDeclaration).length;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const regionIds = nodesOfKind('region');
@@ -441,8 +442,8 @@ const decls: DeclSource[] = live
         ...decl('fleet.nix', 'dependsOn = { lb = [ "api" ]; api = [ "db" "cache" "queue" ]; worker = [ "queue" ]; };'),
         reveal: [...serviceOrder.map((s) => `n:${s}`), ...allEdges.filter((e) => e.label === 'dependsOn').map((e) => `e:${key(e.label, e.src, e.dst)}`), 'k:dependsOn'],
         nodes: serviceIds.length,
-        declared: ofLabel('dependsOn', 'declaration'),
-        added: [`+ ${plural(serviceIds.length, 'service')},`, `${plural(ofLabel('dependsOn', 'declaration'), 'dependsOn edge')}`],
+        declared: declaredOf('dependsOn'),
+        added: [`+ ${plural(serviceIds.length, 'service')},`, `${plural(declaredOf('dependsOn'), 'dependsOn edge')}`],
       },
       {
         ...decl('fleet.nix', 'regions = { us-east = "prod"; eu-west = "prod"; us-west = "staging"; };'),
@@ -467,8 +468,8 @@ const decls: DeclSource[] = live
       {
         ...decl('fleet.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'),
         reveal: [`e:${key('replicaOf', 'db-2', 'db-1')}`, 'k:replicaOf'],
-        declared: ofLabel('replicaOf', 'declaration'),
-        added: [`+ ${plural(ofLabel('replicaOf', 'declaration'), 'replicaOf edge')}`],
+        declared: declaredOf('replicaOf'),
+        added: [`+ ${plural(declaredOf('replicaOf'), 'replicaOf edge')}`],
       },
       {
         ...decl('fleet.nix', 'needs = a: b: atom a b "needs:${a}:${b}" [ "dependsOn:${role a}:${role b}" "in:${a}:${region a}" "in:${b}:${region a}" ] [ ];'),
@@ -497,7 +498,7 @@ const build = decls.map((b, i) => {
   return { ...b, row: `b${i}`, reveal: b.reveal ?? [], derive: b.derive ?? [], answer: `build-${i}`, totals: { nodes: nodeTotal, declared: declTotal, derived: derivedTotal } };
 });
 if (live) {
-  const want = { nodes: before!.nodes.length, declared: ofLabel('in', 'declaration') + ofLabel('dependsOn', 'declaration') + ofLabel('replicaOf', 'declaration'), derived: ruleEdges(before).length };
+  const want = { nodes: before!.nodes.length, declared: declaredOf('in') + declaredOf('dependsOn') + declaredOf('replicaOf'), derived: ruleEdges(before).length };
   const got = build[build.length - 1].totals;
   if (got.nodes !== want.nodes || got.declared + got.derived !== before!.edges.length || got.derived !== want.derived)
     throw new Error(`HeroGraph: build totals ${JSON.stringify(got)} are not the fixture's ${JSON.stringify(want)}, ${before!.edges.length} edges`);
@@ -523,7 +524,7 @@ if (live) {
   const d = delta!;
   if (ks(d.edges.removed) !== [...vanish].sort().join(' ') || ks(d.edges.added) !== [...appear].sort().join(' '))
     throw new Error('HeroGraph: delta.json and the fact files disagree');
-  if (d.nodes.removed.length || d.nodes.added.length || d.edges.added.length !== changed || ![...d.edges.removed, ...d.edges.added].every((c) => c.origin === 'rule'))
+  if (d.nodes.removed.length || d.nodes.added.length || d.edges.added.length !== changed || ![...d.edges.removed, ...d.edges.added].every((c) => c.hasRule && !c.hasDeclaration))
     throw new Error('HeroGraph: the change is no longer one derived edge for another');
   if (decl('fleet.nix', 'maintenance = [ ];').line !== changeRows[1].line) throw new Error('HeroGraph: maintenance moved');
 }
@@ -546,7 +547,7 @@ const regionOrder = Object.keys(grid);
 const replicas = factEdges.filter((e) => e.label === 'replicaOf');
 const caps: Record<string, string> = live
   ? {
-      services: `Declare ${plural(serviceIds.length, 'service')} and the ${plural(ofLabel('dependsOn', 'declaration'), 'dependency', 'dependencies')} between them.`,
+      services: `Declare ${plural(serviceIds.length, 'service')} and the ${plural(declaredOf('dependsOn'), 'dependency', 'dependencies')} between them.`,
       regions: `Put ${uniq(regionOrder.map(envOf))
         .map((e) => `${list(regionOrder.filter((r) => envOf(r) === e))} in ${e}`)
         .join(', and ')}.`,
@@ -829,7 +830,7 @@ const description = live
           </div>
           {[{ name: 'why-after', w: whyA! }].map(({ name, w }) => (
             <div class="answer" data-answer={name}>
-              <span><span class="nb"><span class="muted">kind</span> {w.kind}</span>  <span class="nb"><span class="muted">head</span> reaches:{w.a}:{w.b}</span></span>
+              <span><span class="nb"><span class="muted">derivations</span> {w.derivations}</span>  <span class="nb"><span class="muted">head</span> reaches:{w.a}:{w.b}</span></span>
               <span class="atoms">
                 {w.fired.map((f, i) => (
                   <>
