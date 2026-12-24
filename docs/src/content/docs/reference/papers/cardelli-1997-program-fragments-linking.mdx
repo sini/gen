@@ -6,7 +6,7 @@ description: "Separate compilation, agreement between fragments and what a Gen c
 import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="note" title="The paper">
-L. Cardelli, "Program fragments, linking, and modularization," *the 24th ACM SIGPLAN-SIGACT symposium*, pp. 266–277, 1997.
+L. Cardelli, "Program fragments, linking, and modularization," *The 24th ACM SIGPLAN-SIGACT Symposium*, pp. 266–277, 1997.
 
 [doi:10.1145/263699.263735](https://doi.org/10.1145/263699.263735)
 </Aside>
@@ -73,7 +73,7 @@ Three different operations have distinct conflict rules:
   contribute once. Give distinct modules distinct identities.
 - The crossing interface in `gen-bind/lib/crossing-linkset.nix` works
   with target identities. The environment of a unit contains the peers
-  required by its declared crossings, excluding the unit itself.
+  demanded by its crossings, excluding the unit itself.
   Coherence requires those peers to be members of the linkset.
   `linked` means the unit has no peer demand left in that environment.
 
