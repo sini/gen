@@ -191,10 +191,7 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 	.split > :global(.story p + p) {
 		margin-top: 0.875rem;
 	}
-	@media (min-width: 64rem) {
-		.split > :global(.story > div) {
-			columns: 2;
-			column-gap: clamp(2rem, 5vw, 3.5rem);
-		}
+	.split > :global(.story > div) {
+		max-width: 70ch;
 	}
 </style>
