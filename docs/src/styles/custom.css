@@ -8,6 +8,21 @@
  * hairline grey for every rule.
  */
 
+/* Code shows exactly what a reader types: no ligatures or contextual alternates, which in
+   JetBrains Mono would draw != as ≠ and -> as one arrow glyph. The hero's figure is set in
+   mono throughout; its narrator is prose, in Inter, and keeps them. */
+code,
+pre,
+kbd,
+samp,
+.hero-graph .frame {
+  font-variant-ligatures: none;
+}
+
+.hero-graph .narrator {
+  font-variant-ligatures: normal;
+}
+
 :root {
   --sl-font: var(--font-inter);
   --sl-font-mono: var(--font-jetbrains-mono);
