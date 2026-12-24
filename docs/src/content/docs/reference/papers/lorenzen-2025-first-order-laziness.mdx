@@ -1,6 +1,6 @@
 ---
 title: "Lorenzen et al. (2025) — First-Order Laziness"
-description: "A summary of First-order laziness and how gen uses it."
+description: "A summary of First-order laziness and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. Lorenzen, D. Leijen, W. Swierstra, and S. Lindley, "First-order laziness," *P
 
 [doi:10.1145/3747530](https://doi.org/10.1145/3747530) · [read the paper](https://dl.acm.org/doi/pdf/10.1145/3747530)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -53,13 +53,18 @@ The paper's contributions span programming methodology, formal semantics, compil
 
 - **Quotient type interpretation** — Lazy constructors `A ->_F B` can be viewed as a quotient type over `A + B` quotiented by `step`. Recursive lazy constructors are quotiented by `eval`. Mutation under the quotient preserves referential transparency.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-aspects
 
-The paper's central idea, a lazy constructor that can be inspected before it is forced, is how gen-aspects stores class content (`lib/types.nix`).
+The paper's central idea — a deferred representation that can be inspected before it is forced —
+informs how `gen-aspects` stores class content (`lib/types.nix`). Because a `deferredModule` may
+still hold a Nix module function, this is an analogy to the paper's named first-order constructors
+rather than a literal implementation of them.
 
-An aspect's keys are classified by `cnf.keySemantics`. Each key whose category is `class` (e.g. `nixos`) gets a `deferredModule` option, built from gen-merge's types:
+An aspect's keys are classified by `cnf.keySemantics`. Each key whose category is `class` (e.g.
+`nixos`) gets a `deferredModule` option, built from `gen-merge`'s types (partial excerpt from
+`gen-aspects/lib/types.nix`):
 
 ```nix
 classOptions = prelude.genAttrs (keyOf "class") (
@@ -79,10 +84,10 @@ This maps to the paper as follows:
 | Paper concept (S1-2.3) | gen-aspects realization |
 |------------------------|----------------------|
 | Lazy constructor (tagged data) | `deferredModule`, module content held as data until a module evaluation imports it |
-| Inspectable before forcing | gen can examine aspect metadata, includes, identity and which class keys carry content without running the class's module evaluation |
+| Inspectable before forcing | Gen can examine aspect metadata, includes, identity and which class keys carry content without running the class's module evaluation |
 | Evaluated on demand | The `deferredModule` is forced only when the consuming NixOS, Darwin or Home Manager evaluation imports it |
 | Memoization | Nix memoizes the forced value; once evaluated, the result is shared by every consumer |
-| Defunctionalization (S3.1) | A guard is first-order data, a condition term and a body term, read by one interpreter (Reynolds 1972). A context closure (`{ host, ... }: { ... }`) is not wrapped: gen-aspects refuses it by name, and it crosses the gen-rules door, which lowers it to a door node |
+| First-order guards (S3.1) | Guards are informed by Reynolds (1972): authors write first-order condition and body records themselves, and one interpreter reads them; class content stays an ordinary module. A context closure (`{ host, ... }: { ... }`) is refused by name at an aspect position and crosses the `gen-rules` door |
 
 The paper's fusion optimization (S3.3, eliminating indirection nodes between stream cells and streams) has an analogue: class options are declared directly on the aspect submodule, so no intermediate container sits between an aspect and its class content.
 
@@ -94,7 +99,7 @@ The paper's fusion optimization (S3.3, eliminating indirection nodes between str
 
 **Schorr-Waite traversal for nested deferred modules (S2.5, S5.5-5.6).** When aspects include other aspects that include further aspects, the chain of deferred modules can nest deeply. The paper's Schorr-Waite technique evaluates nested lazy constructors in constant stack space by reversing pointers in-place. While Nix's lazy evaluation handles this via thunk chains, the conceptual model of in-place pointer reversal could inform a more memory-efficient scope graph traversal for deep inclusion chains.
 
-**Fusion / indirection elimination (S3.3).** The paper shows how inlining stream cells into streams eliminates indirection nodes, halving memory usage. gen has an indirection between the aspect node in the graph and its class content as a `deferredModule`. Fusing these — making the scope graph node directly carry its class content without an intermediate option layer — could reduce the per-aspect evaluation overhead.
+**Fusion / indirection elimination (S3.3).** The paper shows how inlining stream cells into streams eliminates indirection nodes, halving memory usage. Gen has an indirection between the aspect node in the graph and its class content as a `deferredModule`. Fusing these — making the scope graph node directly carry its class content without an intermediate option layer — could reduce the per-aspect evaluation overhead.
 
 **Quotient type interpretation (S7).** Lazy constructors as quotient types (quotienting `A + B` by the forcing function) provide a clean semantic model for any "inspectable deferred value" pattern. This interpretation has not been applied to gen-schema's deferred refs or gen-bind's thunks (`mkThunk`), both of which are deferred values that could benefit from the quotient framing.
 
