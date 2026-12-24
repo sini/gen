@@ -82,7 +82,8 @@ for evaluating interdependent circular attributes.
 ### gen-dispatch
 
 The comparison here concerns who supplies the cases of an operation.
-`mkProduction` describes a production rule. `mkActions` constructs tagged
+`mkProduction` in `gen-dispatch/lib/core/rule.nix` describes a production rule.
+`mkActions` constructs tagged
 actions, and `dispatch` processes groups in the caller's order
 (`gen-dispatch/lib/core/actions.nix` and `lib/core/dispatch.nix`).
 A framework chooses how to interpret those actions. Adding a production extends
