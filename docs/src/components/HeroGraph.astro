@@ -712,7 +712,9 @@ const description = live
           ))}
         </div>
         <div class="answers" aria-hidden="true">
-          <div class="answer" data-answer="start"><span class="muted"><b>0</b> nodes · <b>0</b> edges</span></div>
+          <div class="answer" data-answer="start">
+            <span class="muted">fleet.nix · <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> declared edges · <b>{derivedTotal}</b> derived</span>
+          </div>
           {build.map((b) => (
             <div class="answer" data-answer={b.answer}>
               <span>{b.added}</span>
