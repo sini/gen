@@ -26,6 +26,9 @@ import StackMap from '../../components/home/StackMap.astro';
 import QuickStep from '../../components/home/QuickStep.astro';
 import PullQuote from '../../components/home/PullQuote.astro';
 import Jump from '../../components/home/Jump.astro';
+import DeliveryFigure from '../../components/home/DeliveryFigure.astro';
+import ReachFigure from '../../components/home/ReachFigure.astro';
+import WhyFigure from '../../components/home/WhyFigure.astro';
 
 <Jump links={[["Example", "#in-practice"], ["Libraries", "#architecture"], ["Get started", "#get-started"]]} />
 
@@ -59,6 +62,8 @@ Declare a service once, and Gen delivers it to NixOS, terranix and Kubernetes. A
 
 One service, `api`, declares its port once. Its aspect carries content for three targets: an nginx virtual host on NixOS, a cloud firewall rule through terranix, and a Kubernetes service. Each target's modules go to that target's terminal, and every one reads the same port.
 
+<DeliveryFigure />
+
 <div class="qcode">
 
 ```nix
@@ -74,6 +79,9 @@ aspects.api.kubernetes = { node, ... }: {
 services.api = { name = "api"; port = 8080; aspects = [ "api" ]; };
 ```
 
+<details class="qout">
+<summary>Command and output</summary>
+
 ```console
 $ nix eval --json --file one-service.nix
 {
@@ -83,11 +91,14 @@ $ nix eval --json --file one-service.nix
 }
 ```
 
+</details>
 </div>
 </QuickStep>
 <QuickStep n="02" title="Ask it anything">
 
 Four hosts run in two environments, and one database is in maintenance. One rule says a web server reaches a database in its own environment, unless that database is in maintenance. Gen solves the rule and derives a `reaches` edge that no declaration states, and SQL finds it.
+
+<ReachFigure />
 
 <div class="qcode">
 
@@ -101,6 +112,9 @@ reach = web: db: env: {
 };
 ```
 
+<details class="qout">
+<summary>Command and output</summary>
+
 ```console
 $ nix eval --json --file platform-inspector.nix \
     --apply 'i: i.query "SELECT src, dst FROM edge WHERE label = '\''reaches'\''"'
@@ -111,13 +125,18 @@ $ nix eval --json --file platform-inspector.nix \
 }]
 ```
 
+</details>
 </div>
 </QuickStep>
 <QuickStep n="03" title="Ask why">
 
 Every derived edge carries its explanation. `why` names the rule and the verdict of each condition: both hosts run in prod, and the database is not in maintenance. `web-2` never reaches `db-2`, because `db-2` is.
 
+<WhyFigure />
+
 <div class="qcode">
+<details class="qout">
+<summary>Command and output</summary>
 
 ```console
 $ nix eval --json --file platform-inspector.nix \
@@ -139,6 +158,7 @@ $ nix eval --json --file platform-inspector.nix \
 }
 ```
 
+</details>
 </div>
 </QuickStep>
 </ol>
