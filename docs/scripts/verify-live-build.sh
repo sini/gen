@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# verify-live-build.sh URL EXPECTED — read URL/build.json and compare the commit it records with EXPECTED.
+# verify-live-build.sh [--retry N --wait S] URL EXPECTED — read URL/build.json and compare the commit it
+# records with EXPECTED.
 #
 # URL is the site root (https://gen.wtf, https://gen-framework.com, or file:///…/docs/dist for a local
 # build). EXPECTED is a full 40-hex commit, or any revision git resolves in the current repository
@@ -10,12 +11,41 @@
 # Exit 2: usage, or EXPECTED does not resolve to a commit.
 # Exit 3: could not measure — the fetch failed, the body is not a build.json, or curl/jq/git is missing.
 #         Never read as a match: a site without build.json predates it or is not this site.
+#
+# --retry N --wait S: on exit 1 or 3, read again up to N more times, S seconds apart, and exit with the
+# last reading. For a deploy, whose CDN can serve the previous build (or no build.json) for a short
+# while after the upload returns. Exit 2 is never retried.
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-  sed -n '2,12p' "$0" >&2
+usage() {
+  sed -n '2,17p' "$0" >&2
   exit 2
+}
+retry=0
+wait_s=30
+while [[ $# -gt 0 && $1 == --* ]]; do
+  case "$1" in
+    --retry) [[ ${2:-} =~ ^[0-9]+$ ]] || usage; retry=$2; shift 2 ;;
+    --wait) [[ ${2:-} =~ ^[0-9]+$ ]] || usage; wait_s=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ $# -eq 2 ]] || usage
+
+if [[ $retry -gt 0 ]]; then
+  for ((attempt = 0; attempt <= retry; attempt++)); do
+    rc=0
+    "$BASH" "$0" "$1" "$2" || rc=$?
+    if [[ $rc -eq 0 || $rc -eq 2 ]]; then exit "$rc"; fi
+    if [[ $attempt -lt $retry ]]; then
+      echo "verify-live-build: attempt $((attempt + 1)) of $((retry + 1)) read exit $rc; again in ${wait_s}s" >&2
+      sleep "$wait_s"
+    fi
+  done
+  echo "verify-live-build: exit $rc after $((retry + 1)) attempts" >&2
+  exit "$rc"
 fi
+
 url=${1%/}
 expected=$2
 

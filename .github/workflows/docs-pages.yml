@@ -63,3 +63,11 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      # Post-publish verification: the deploy is done when the live site's own build.json names
+      # the commit this run built. Ten reads 30 s apart, because Pages' CDN can serve the previous
+      # build for a short while after deploy-pages returns. The script is fetched at this commit
+      # rather than checked out: this job's `permissions` name no `contents`, so its token has none.
+      - name: verify the live site serves this commit
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/verify-live-build.sh" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/docs/scripts/verify-live-build.sh"
+          bash "$RUNNER_TEMP/verify-live-build.sh" --retry 9 --wait 30 "${{ steps.deployment.outputs.page_url }}" "$GITHUB_SHA"
