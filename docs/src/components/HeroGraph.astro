@@ -482,6 +482,10 @@ const decls: DeclSource[] = live
     ]
   : [];
 
+// A summary says hosts and regions are "in" their region and environment: one `in` edge each.
+if (live && (inFrom(regionIds) !== regionIds.length || Object.values(grid).some((cells) => inFrom(cells.map(([h]) => h)) !== cells.length)))
+  throw new Error('HeroGraph: a region or host is not in exactly one place');
+
 // Running totals after each declaration; the last must be the fixture's whole graph.
 let [nodeTotal, declTotal, derivedTotal] = [0, 0, 0];
 const build = decls.map((b, i) => {
@@ -815,20 +819,20 @@ const description = live
       {live && (
         <div class="answers" aria-hidden="true" style={slotStyle}>
           <div class="answer" data-answer="start">
-            <span class="muted">fleet.nix · <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> declared edges · <b>{derivedTotal}</b> derived</span>
+            <span class="muted"><span class="nb">fleet.nix</span> · <span class="nb"><b>{nodeTotal}</b> nodes</span> · <span class="nb"><b>{declTotal}</b> declared edges</span> · <span class="nb"><b>{derivedTotal}</b> derived</span></span>
           </div>
           {groups.map((b) => (
             <div class="answer" data-answer={b.answer}>
-              <span>{b.added.join(' ')}</span>
+              <span>{b.added.map((p, i) => <>{i > 0 && ' '}<span class="nb">{p}</span></>)}</span>
               <span class="muted">
-                <b>{b.totals.nodes}</b> nodes · <b>{b.totals.declared}</b> edges declared
-                {b.totals.derived > 0 && <> · <b>{b.totals.derived}</b> derived</>}
+                <span class="nb"><b>{b.totals.nodes}</b> nodes</span> · <span class="nb"><b>{b.totals.declared}</b> edges declared</span>
+                {b.totals.derived > 0 && <> · <span class="nb"><b>{b.totals.derived}</b> derived</span></>}
               </span>
             </div>
           ))}
           <div class="answer" data-answer="built">
             <span class="muted">
-              <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> edges declared · <b>{derivedTotal}</b> derived
+              <span class="nb"><b>{nodeTotal}</b> nodes</span> · <span class="nb"><b>{declTotal}</b> edges declared</span> · <span class="nb"><b>{derivedTotal}</b> derived</span>
             </span>
           </div>
           <div class="answer shown" data-answer="lb-1">
@@ -841,7 +845,7 @@ const description = live
           </div>
           {[{ name: 'why-after', w: whyA! }].map(({ name, w }) => (
             <div class="answer" data-answer={name}>
-              <span><span class="muted">kind</span> {w.kind}  <span class="muted">head</span> reaches:{w.a}:{w.b}</span>
+              <span><span class="nb"><span class="muted">kind</span> {w.kind}</span>  <span class="nb"><span class="muted">head</span> reaches:{w.a}:{w.b}</span></span>
               <span class="atoms">
                 {w.fired.map((f, i) => (
                   <>
@@ -854,12 +858,12 @@ const description = live
           ))}
           <div class="answer" data-answer="change">
             {vanish.map((k) => (
-              <span class="row minus" data-row="0">− {label(k)} {arrow(k)}</span>
+              <span class="row minus nb" data-row="0">− {label(k)} {arrow(k)}</span>
             ))}
             {appear.map((k) => (
-              <span class="row plus" data-row="1">+ {label(k)} {arrow(k)}</span>
+              <span class="row plus nb" data-row="1">+ {label(k)} {arrow(k)}</span>
             ))}
-            <span class="row muted" data-row="2"><b>{changed}</b> derived {changed === 1 ? 'edge' : 'edges'} changed · <b>{delta!.edges.unchanged}</b> relationships unchanged</span>
+            <span class="row muted" data-row="2"><span class="nb"><b>{changed}</b> derived {changed === 1 ? 'edge' : 'edges'} changed</span> · <span class="nb"><b>{delta!.edges.unchanged}</b> relationships unchanged</span></span>
           </div>
           <div class="answer" data-answer="lb-1-after">
             <span><b>{lb1After!.length} rows</b> <span class="muted">dst</span></span>
@@ -869,7 +873,7 @@ const description = live
               ))}
             </span>
             <span class="row muted" data-row="0">
-              <span class="minus">− {lbGone.join(' ')}</span>  <span class="plus">+ {lbNew.join(' ')}</span> · <b>{lbAfter.length - lbNew.length}</b> rows unchanged
+              <span class="minus nb">− {lbGone.join(' ')}</span>  <span class="plus nb">+ {lbNew.join(' ')}</span> · <span class="nb"><b>{lbAfter.length - lbNew.length}</b> rows unchanged</span>
             </span>
           </div>
         </div>
@@ -2123,10 +2127,10 @@ const description = live
     }
   }
 
-  /* A narrow slot: the longest atom and its verdict still share a line. */
+  /* A narrow slot: the longest atom and its verdict, or a counted phrase, still fit a line. */
   @container (min-width: 460px) and (max-width: 499px) {
     .answers {
-      padding-left: 0.5rem;
+      padding-left: 0.375rem;
       font-size: 10px;
       line-height: 13px;
     }
