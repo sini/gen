@@ -12,10 +12,14 @@ connects two nodes. Its **label** tells you what the connection means. In this
 fleet, `web-1` has a `user` edge to `deploy` and a `feature` edge to `webserver`.
 The `webserver` feature itself has an `includes` edge to `ssh`.
 
-Save the file as `fleet.nix`. Enable `nix-command` and run the command below
-the file. The first run fetches Gen from GitHub. For the flake route, enable
-`flakes` too and replace the value of `gen` with
-`(builtins.getFlake "github:sini/gen").lib.roster`.
+A **boundary mark** restricts the edge labels a query can follow from a node.
+These queries have no such restrictions, so `marks` returns an empty list.
+
+Save the code as `fleet.nix` and run the command that follows in the same
+directory. Enable `nix-command`. Use `--impure` because the fetch from GitHub
+doesn't pin a revision. To load Gen as a flake, also enable `flakes` and
+replace the value of `gen` with `(builtins.getFlake "github:sini/gen").lib.roster`.
+The JSON output is formatted for readability.
 
 ```nix title="fleet.nix"
 let
@@ -69,12 +73,18 @@ $ nix eval --impure --json --file fleet.nix
 
 ## How a question is asked
 
+`scope.mkRoots` creates the nodes. `scope.eval` defines how to read their
+attributes. This graph is flat, so `parseParent` returns `null` for every name,
+`children` selects no child nodes and `imports` supplies no import edges.
+
 To read `web1Features`, start at `web-1`, follow one `feature` edge, then follow any
 number of `includes` edges. The `wellFormed` expression is a regular expression over edge labels:
 a label matches itself, labels written in order match in order, and `*` matches zero or more
 repeats. `resolve` answers every node at the end of a matching path.
 
-The `dbaHosts` query walks edges backwards. `dependents` returns every node that can reach `dba`,
+The `dbaHosts` query walks edges backwards. It passes `nodes` to `dependents`
+so the query can examine the outgoing user edges of each possible source.
+`dependents` returns every node that can reach `dba`,
 which in the `user` relation means every host that has the account. Here only
 `db-1` has an edge to `dba`.
 
@@ -87,10 +97,10 @@ See [Graphs and Queries](/features/graphs/) for the full list.
 
 ## The theory
 
-A **scope graph** is a graph whose edges carry labels, used to resolve names in programming
-languages: to find what a name refers to, you follow edges whose labels match a regular
-expression. Gen applies the same model to configuration. A host, a feature and an environment are
-scopes, and a question about them is a path over labelled edges. See our reading of
+A **scope graph** is the graph names are resolved against. In a programming
+language, a lookup follows labelled paths through parents and imports.
+Gen applies the same model to configuration. A host, a feature and an environment are
+scopes, and a question about them is a path over labelled edges. See
 [Néron et al. (2015)](/reference/papers/neron-2015-scope-graphs/).
 
 Next: [Reusable Features](/understand/features/).
