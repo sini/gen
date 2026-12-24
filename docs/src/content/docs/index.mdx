@@ -49,14 +49,14 @@ gen gives you the primitives to build the tools you need. Each library has a pre
 
 <Section kicker="The architecture" title="Small libraries. One coherent system.">
 <Fragment slot="lede">
-Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each is its own flake.
+Twenty-three libraries, organized into five layers. Start with the foundations or reach directly for a higher-level primitive. Libraries build on their peers and the layers below, and each one works as a flake or as plain Nix.
 </Fragment>
 <Stack />
 </Section>
 
 <Section kicker="Make it yours" title="Take one library, or build with the whole set.">
 <Fragment slot="lede">
-Add `gen-schema` to a flake that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own.
+Add `gen-schema` to a project that needs typed records, `gen-graph` to a tool that needs graph queries, or the gen hub to work with the complete library roster. Each library stands on its own, with or without flakes.
 </Fragment>
 
 ```nix title="One library"
@@ -69,7 +69,7 @@ inputs.gen.url = "github:sini/gen";
 # then, in outputs: inputs.gen.lib.roster.schema, .graph, .merge, …
 ```
 
-The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
+Without flakes, `import (builtins.fetchGit "https://github.com/sini/gen") { }` gives you the same set, and the quick start below runs exactly that way. The hub wires the libraries together for you. Explore the [library catalog](/reference/libraries/) for examples, or [add gen to a flake](/guides/flake/) to get started.
 </Section>
 
 <Section kicker="In practice" title="Two machines. One graph.">
