@@ -21,11 +21,12 @@ use the repository's CI flake.
 [gen-harness](https://github.com/sini/gen-harness) supplies the test suite, formatter,
 development shell and pre-commit hooks. A library calls `gen-harness.lib.mkCi`
 from `ci/flake.nix`. For a complete example, see
-[how gen-schema wires its dependencies and tests](https://github.com/sini/gen-schema/blob/fb34993c99255585da3cae48c6f856b1355a05b6/ci/flake.nix#L33-L65).
+[how gen-schema wires its dependencies and tests](https://github.com/sini/gen-schema/blob/fb34993c99255585da3cae48c6f856b1355a05b6/ci/flake.nix#L25-L68).
 
 An ordinary test sets `flake.tests.<suite>.<name>` to a record with `expr` and
 `expected`. Put tests of failure messages in `ci/tests-error.nix` and tests that
-need a separate evaluator process in `ci/tests-process.nix`.
+need a separate evaluator process in `ci/tests-process.nix`. Wire those files into
+`mkCi` through `extraModules`, as gen-schema does.
 
 ### Test commands
 
@@ -62,8 +63,7 @@ that uses both.
 [gen-lsp](https://github.com/sini/gen-lsp) reads options, aspects and Gen functions.
 It produces an option tree for [nixd](https://github.com/nix-community/nixd) to use
 for hovers and completions, and a JSON listing for tools that speak MCP.
-Use the listing to look up option names and types. The library declarations supply
-the definitions of nested fields and their defaults. The tool imports neither
+Use the listing to look up option names and types. The tool imports neither
 the Gen libraries nor `nixpkgs.lib`.
 
 ## gen-differential
