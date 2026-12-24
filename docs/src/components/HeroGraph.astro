@@ -381,6 +381,14 @@ const reachWaves = (rows: Row[], src: string) => {
 };
 
 
+// A negated condition shows its atom's raw value, false, and under it, in words, that the
+// condition it stands for held.
+const negatedWords = (atom: string) => {
+  const [kind, x] = atom.split(':');
+  if (kind === 'maintenance') return `${x} not in maintenance`;
+  throw new Error(`HeroGraph: no words for the negated ${atom}`);
+};
+
 // A why lights the edge asked about, then what its rule fired on: hosts, and declared edges.
 const whyOf = (w: Why) => {
   const others = w.declarations.length + w.facts.length + w.promotions.length;
@@ -860,8 +868,9 @@ const description = live
               <span class="atoms">
                 {w.fired.map((f, i) => (
                   <>
-                    <span class="row" data-row={i}>{f.sign === 'neg' ? `not ${f.atom}` : f.atom}</span>
+                    <span class:list={['row', { pair2: i % 2 === 1 }]} data-row={i}>{f.atom}</span>
                     <span class="row value" data-row={i}>{f.verdict}</span>
+                    {f.sign === 'neg' && <span class="row negated" data-row={i}>✓ {negatedWords(f.atom)}</span>}
                   </>
                 ))}
               </span>
@@ -2262,7 +2271,7 @@ const description = live
     .atoms {
       grid-template-columns: max-content max-content max-content max-content;
     }
-    .atoms > :nth-child(4n + 3) {
+    .atoms > .pair2 {
       margin-left: 1.5rem;
     }
   }
@@ -2282,6 +2291,12 @@ const description = live
 
   .row.value {
     color: var(--sl-color-gray-1);
+  }
+
+  /* Under a negated atom, a line of its own across both columns: the condition held. */
+  .row.negated {
+    grid-column: 1 / -1;
+    color: var(--sl-color-accent-high);
   }
 
   .minus {
