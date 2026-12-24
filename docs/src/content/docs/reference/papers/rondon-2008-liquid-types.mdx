@@ -69,7 +69,7 @@ Rondon, Kawaguchi, and Jhala prove refinement types **statically** before a prog
 
 ### gen-types
 
-`gen-types` defines its own `refined base refinements` (`gen-types/lib/refined.nix`) over pure structural type checkers, without nixpkgs option types, together with the stock `refinements` (`tcpPort`, `nonEmpty`, `positive`) shared with `gen-schema`. It runs the base checker first so predicates only see well-typed values, checks every predicate eagerly in one pass, and reports the failing value and first failing message when a predicate fails.
+`gen-types` defines its own `refined base refinements` (`gen-types/lib/refined.nix`) over pure structural type checkers, without nixpkgs option types, together with the stock `refinements` (`tcpPort`, `nonEmpty`, `positive`) shared with `gen-schema`. Its `verify` runs the base checker first so predicates only see well-typed values; if the base passes, it checks the refinements and returns `null` when all pass or the first failing refinement's `message` when one fails. (Returning `{ field; message; value; lazy; }` records that carry the failing value is `gen-schema`'s `checkRefinements`.)
 
 ## Further directions
 
