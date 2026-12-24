@@ -10,6 +10,7 @@ import { codeImport } from 'remark-code-import';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { wholeTokenTextMarkers } from './src/ec-whole-token-markers.mjs';
+import buildInfo from './src/integrations/build-info.mjs';
 
 // The repository root, one level above docs/. Code fences cite library sources
 // relative to it, which live outside the Astro project.
@@ -213,5 +214,8 @@ export default defineConfig({
 				'./src/styles/custom.css'
 			],
 		}),
+		// /build.json: the source commit and build time, read back by
+		// docs/scripts/verify-live-build.sh after a deploy or a manual sync.
+		buildInfo(),
 	],
 });
