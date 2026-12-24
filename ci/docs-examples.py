@@ -16,7 +16,7 @@ CHECKED TRANSCRIPTS. A fence is checked when PILOT names it (slug -> the `title`
 a `nix` fence) and the next fence is a `console` transcript that starts with
 `$ nix eval --impure --json --file <name>`. The rest of the transcript is the
 expected output, compared as canonical JSON: values, types and keys count, key
-order and whitespace do not. The fence must reach the hub through exactly one input:
+order and whitespace do not, and a key printed twice is refused. The fence must reach the hub through exactly one input:
 `builtins.getFlake "github:sini/gen"` (the flake form) or
 `builtins.fetchGit "https://github.com/sini/gen"` (the non-flake form), and no other
 getFlake or fetchGit. The checker substitutes the hub at its committed HEAD for it (a
@@ -34,8 +34,11 @@ be in the store (`nix flake archive` fetches them).
 
 SELECTION. With no option every checked transcript is evaluated. With
 `--changed-since <rev>` they are all evaluated when a hub-source path (HUB_SOURCE)
-changed since that revision, or when any checked fence or its transcript did, and
-none are evaluated otherwise. A prose edit selects nothing. `--page` narrows either.
+changed since that revision, or when the content of any checked fence or its
+transcript did, and none are evaluated otherwise. A fence is compared by content, not
+position, so a prose edit selects nothing wherever it sits. Before selecting, the
+option refuses a hub source on disk that differs from HEAD, the revision evaluated.
+`--page` narrows either.
 
 INVENTORY. Every other fence has exactly one row in ci/docs-examples.pending:
 `<slug> <sha256 of info string, newline and body> <class>`, sorted. The body
@@ -253,7 +256,8 @@ def evaluator():
     return binary
 
 
-def hub():
+def clean_hub():
+    """Refuse a tree whose evaluated hub (HEAD) is not the hub on disk."""
     untracked = git("ls-files", "--others", "--exclude-standard", "--", "docs", "ci")
     if untracked:
         raise ValueError(f"untracked files in docs/ or ci/:\n{untracked}")
@@ -267,6 +271,10 @@ def hub():
         ":(exclude)ci",
     ):
         raise ValueError("commit library changes before checking the locked hub")
+
+
+def hub():
+    clean_hub()
     rev = git("rev-parse", "HEAD")
     print(
         "hub",
@@ -276,6 +284,14 @@ def hub():
     )
     # A shallow clone (a CI checkout) is fetched only when the reference says so.
     return rev, git("rev-parse", "--is-shallow-repository") == "true"
+
+
+def content(case):
+    """A checked case without its position: prose moved above a fence changes no content."""
+    if case is None:
+        return None
+    block, printed = case
+    return block.info, block.body, printed
 
 
 def changes(base, cases, others):
@@ -310,7 +326,9 @@ def changes(base, cases, others):
         )
         base_cases, base_others = split(slug, text)
         for name in PILOT.get(slug, ()):
-            if (slug, name) in cases and cases[slug, name] != base_cases.get(name):
+            if (slug, name) in cases and content(cases[slug, name]) != content(
+                base_cases.get(name)
+            ):
                 print(
                     f"{cases[slug, name][0]}: checked fence {name} changed since {base}"
                 )
@@ -326,8 +344,21 @@ def changes(base, cases, others):
     return triggered, changed_others
 
 
-def canonical(text):
-    return json.dumps(json.loads(text), sort_keys=True, indent=2).splitlines()
+def canonical(text, side):
+    """`text` as canonical JSON lines. A repeated key is refused: Nix never prints one, and
+    json.loads would keep the last, so a transcript printing a stale value above the right
+    one would otherwise match."""
+
+    def unique(pairs):
+        seen = set()
+        for key, _ in pairs:
+            if key in seen:
+                raise ValueError(f"duplicate key {key!r} in the {side} JSON")
+            seen.add(key)
+        return dict(pairs)
+
+    parsed = json.loads(text, object_pairs_hook=unique)
+    return json.dumps(parsed, sort_keys=True, indent=2).splitlines()
 
 
 def check(binary, hub, block, printed, timeout=60):
@@ -382,8 +413,8 @@ def check(binary, hub, block, printed, timeout=60):
         raise ValueError(f"{label} {result.returncode}\n{result.stderr}")
     diff = list(
         difflib.unified_diff(
-            canonical(printed),
-            canonical(result.stdout),
+            canonical(printed, "printed"),
+            canonical(result.stdout, "evaluated"),
             "printed",
             "evaluated",
             lineterm="",
@@ -428,6 +459,10 @@ def main():
             notice(f"{block}: held, NOT evaluated")
     triggered = True
     if args.changed_since:
+        # Selection diffs the base against the tree on disk while evaluation reads HEAD, so the
+        # two must agree before anything is selected: a committed library change reverted on
+        # disk would otherwise select nothing while HEAD's hub fails.
+        clean_hub()
         triggered, changed_others = changes(args.changed_since, cases, others)
         for block in changed_others:
             notice(f"{block}: changed, NOT evaluated ({kinds[block.key]})")

@@ -853,7 +853,8 @@ library source.
 
 - **What is checked.** A `nix` fence that `ci/docs-examples.py`'s `PILOT` table names, followed by
   a `console` transcript of `nix eval --impure --json --file <name>`. The printed output is
-  compared with the evaluated output as canonical JSON. Every other fence has one row in
+  compared with the evaluated output as canonical JSON, and a key printed twice is refused (Nix
+  never prints one, and a plain JSON parse keeps the last). Every other fence has one row in
   `ci/docs-examples.pending` (`pending`, `manual` or `held`); none of those is a pass, and held
   fences are listed as not evaluated on every run.
 - **Pinned inputs.** The fence's one hub input, `builtins.getFlake "github:sini/gen"` or
@@ -869,7 +870,9 @@ library source.
   `-- --changed-since <rev>` runs all of them when a checked fence, its transcript or any
   hub-source path (`HUB_SOURCE` in the script: the root flake, its lock, `default.nix`, `lib/`,
   `flakeModules/`, the checker, the ci lock and ci flake) changed since `<rev>`, and none of them
-  for a prose-only edit. `-- --page <slug>` narrows either.
+  for a prose-only edit, wherever the prose sits: fences are compared by content, not position. It
+  first refuses a hub source on disk that differs from HEAD, the revision the transcripts are
+  evaluated at. `-- --page <slug>` narrows either.
 - **Failure output.** Each failure names `slug:line`: a transcript mismatch prints a unified diff
   of printed against evaluated; an evaluation error prints the evaluator's exit and stderr (an
   unpinned fetch is labelled as refused by pure evaluation); a census disagreement names the
@@ -880,10 +883,12 @@ library source.
 
 Its planted failures are four `nix flake check ./ci` cells, `docs-examples-{transcript,hub-lib,unpinned,prose}`
 (`docs-examples-planted.nix`, arms in `docs-examples-planted.sh`). Each runs a control arm that
-must pass and a planted arm that must fail with its own message, in the build sandbox, from a copy
+must pass and one or more planted arms that must fail with its own message, in the build sandbox, from a copy
 of the tree, on a store where every root-lock source is already registered at its locked hash (so
-both hub input forms resolve offline): an edited transcript value; a
+both hub input forms resolve offline): an edited transcript value, and a
+transcript that prints a key twice; a
 `lib/compose.nix` edit that drops `override`'s appended modules (the incremental page prints
 `"warm": "30d"` and evaluates `"7d"`); an unpinned `fetchTarball` in a checked fence; and a
-prose-only page edit, which must select nothing while a comment-only fence edit selects all. A seed
+prose-only page edit, above a checked fence and at the page's end, which must select nothing while
+a comment-only fence edit selects all. A seed
 that changes nothing reds its cell.
