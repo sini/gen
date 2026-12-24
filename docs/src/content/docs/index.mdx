@@ -259,7 +259,7 @@ gen.inspect.mkInspector {
 
 <Section kicker="The architecture" id="architecture" title="Small libraries. One coherent system.">
 <Fragment slot="lede">
-Twenty-three libraries. Five layers. From foundational types and identity to module evaluation, logic and complete framework primitives, each library has a distinct role and composes with the others. The map is a dependency view: each library depends only on its own layer or the layers below, checked against the hub's lock. The roster's own strata group the same libraries by role, published as `lib.substrate`, `lib.modules`, `lib.aspects` and `lib.framework`. Use them as flakes or as plain Nix.
+Twenty-three libraries. Five layers. Each library builds on peers or the layers below. This dependency view is checked against the current Hub lock. The [library roster](/reference/libraries/#library-catalogue) groups the same libraries by role.
 </Fragment>
 <StackMap />
 
