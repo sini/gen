@@ -838,9 +838,9 @@ const description = live
           </div>
           <div class="answer shown" data-answer="lb-1">
             <span><b>{lb1!.length} rows</b> <span class="muted">dst</span></span>
-            <span class="detail">
-              {lbBefore.map((d, i) => (
-                <>{i > 0 && '  '}<span class:list={['nb', { focus: focus.includes(d) }]}>{d}</span></>
+            <span class="chips">
+              {lbBefore.map((d) => (
+                <span class:list={['chip', { focus: focus.includes(d) }]}>{d}</span>
               ))}
             </span>
           </div>
@@ -868,9 +868,9 @@ const description = live
           </div>
           <div class="answer" data-answer="lb-1-after">
             <span><b>{lb1After!.length} rows</b> <span class="muted">dst</span></span>
-            <span class="detail">
-              {lbAfter.map((d, i) => (
-                <>{i > 0 && '  '}<span class:list={['nb', { plus: lbNew.includes(d) }]}>{d}</span></>
+            <span class="chips">
+              {lbAfter.map((d) => (
+                <span class:list={['chip', { plus: lbNew.includes(d) }]}>{d}</span>
               ))}
             </span>
             <span class="row muted" data-row="0">
@@ -1138,7 +1138,7 @@ const description = live
     // Each beat starts from the last one's end: what it lit steps back, its result goes.
     const leave = () => {
       root.classList.remove('dimming');
-      pick('.lit').forEach((el) => el.classList.remove('lit'));
+      pick('.lit, .fresh').forEach((el) => el.classList.remove('lit', 'fresh'));
       show('built');
     };
 
@@ -1239,13 +1239,9 @@ const description = live
         add([id], 'gone');
         await wait(700);
       }
-      // The edge it adds stands out from the rest for a moment, then settles.
+      // The edge it adds stands out from the rest until the story moves on, beside its diff row.
       for (const id of b.appear) {
-        drawIn(id, () => {
-          if (instant) return;
-          add([id], 'fresh');
-          later(1800, () => drop([id], 'fresh'));
-        });
+        drawIn(id, () => add([id], 'fresh'));
         rowsOf(b.answer, 1).forEach((el) => el.classList.add('shown'));
         await wait(800);
       }
@@ -1260,7 +1256,7 @@ const description = live
     // question in the bar. Run under `no-tx` it jumps there; otherwise it fades there.
     const toStart = (kind: Story['end']) => {
       root.classList.remove('dimming');
-      pick('.lit, .block, .removing, .pop').forEach((el) => el.classList.remove('lit', 'block', 'removing', 'pop'));
+      pick('.lit, .block, .removing, .pop, .fresh').forEach((el) => el.classList.remove('lit', 'block', 'removing', 'pop', 'fresh'));
       clearRows();
       add(plan.appear, 'gone');
       drop(plan.vanish, 'gone');
@@ -1803,7 +1799,7 @@ const description = live
     marker-end: url(#hgf-removing);
   }
 
-  /* The edge a change adds, for a moment: the page's strongest ink, heavier. */
+  /* The edge a change adds, while its diff shows: the page's strongest ink, heavier. */
   .hero-graph .edge.fresh {
     stroke: var(--sl-color-white);
     stroke-width: 2.6;
@@ -2165,9 +2161,27 @@ const description = live
     color: var(--sl-color-gray-3);
   }
 
-  .detail {
-    color: var(--sl-color-gray-1);
-    white-space: pre-wrap;
+  /* A query's rows, one token each, inked like the hosts the query lit in the graph. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 4px;
+    margin-block: 2px 3px;
+  }
+
+  .chip {
+    padding: 0 0.5em;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    white-space: nowrap;
+  }
+
+  .chip.plus {
+    border-color: var(--sl-color-white);
+    color: var(--sl-color-white);
+    font-weight: 600;
   }
 
   .atoms {
@@ -2206,8 +2220,10 @@ const description = live
     color: var(--sl-color-red);
   }
 
+  /* What a change adds, inked like the edge it draws. */
   .plus {
-    color: var(--sl-color-accent-high);
+    color: var(--sl-color-white);
+    font-weight: 600;
   }
 
   .focus {
