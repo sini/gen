@@ -881,7 +881,8 @@ library source.
 Its planted failures are four `nix flake check ./ci` cells, `docs-examples-{transcript,hub-lib,unpinned,prose}`
 (`docs-examples-planted.nix`, arms in `docs-examples-planted.sh`). Each runs a control arm that
 must pass and a planted arm that must fail with its own message, in the build sandbox, from a copy
-of the tree whose root lock is re-pinned to local paths: an edited transcript value; a
+of the tree, on a store where every root-lock source is already registered at its locked hash (so
+both hub input forms resolve offline): an edited transcript value; a
 `lib/compose.nix` edit that drops `override`'s appended modules (the incremental page prints
 `"warm": "30d"` and evaluates `"7d"`); an unpinned `fetchTarball` in a checked fence; and a
 prose-only page edit, which must select nothing while a comment-only fence edit selects all. A seed
