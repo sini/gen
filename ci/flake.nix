@@ -1208,6 +1208,42 @@
 
           soleEvaluatorReport = mkSoleEvaluatorReport "sole-evaluator" soleEvaluator;
 
+          # ── docs-examples — the docs transcripts, evaluated ──
+          # `nix run ./ci#docs-examples [-- --page <slug> | --changed-since <rev>]` — evaluates every
+          # checked docs transcript (`ci/docs-examples.py`'s PILOT) against the hub at HEAD under pure
+          # evaluation, and inventories every other article fence against ci/docs-examples.pending.
+          # ONE evaluator, pinned: the upstream Nix this lock pins as gen-harness's `nix-upstream`,
+          # the release the harness's `nix` column installs. The transcripts print upstream
+          # `nix eval` output, and the script refuses an evaluator whose version line is not the
+          # lock's `nix-upstream` ref. The script is the CHECKOUT's own (the git toplevel of the
+          # working directory), because it reads the article drafts from disk.
+          docsNix = inputs.gen-harness.inputs.nix-upstream.packages.${system}.nix-cli;
+          docsExamples = pkgs.writeShellApplication {
+            name = "gen-docs-examples";
+            runtimeInputs = [
+              pkgs.python3
+              pkgs.git
+            ];
+            text = ''
+              export DOCS_NIX=${docsNix}/bin/nix
+              export DOCS_NIX_VERSION=${lib.escapeShellArg "nix (Nix) ${docsNix.version}"}
+              root=$(git rev-parse --show-toplevel)
+              [ -f "$root/ci/docs-examples.py" ] || {
+                echo "docs-examples: $root is not a gen hub checkout (no ci/docs-examples.py)" >&2
+                exit 2
+              }
+              exec python3 "$root/ci/docs-examples.py" "$@"
+            '';
+          };
+          # The lane's planted failures, each a control and a planted arm in one build, run in the
+          # sandbox by the same pinned evaluator (`ci/docs-examples-planted.nix`).
+          docsExamplesPlanted = lib.mapAttrs' (n: lib.nameValuePair "docs-examples-${n}") (
+            import ./docs-examples-planted.nix {
+              inherit pkgs lib docsNix;
+              src = self.sourceInfo.outPath;
+            }
+          );
+
           # ── THE TWO-ACT LOCK BUMP, REACHED À LA CARTE LIKE EVERY OTHER HARNESS GATE HERE ──
           # The hub is not an mkCi consumer — it publishes flake `checks` and perf `app`s rather
           # than a nix-unit `tests` output, so it cannot take the flake module every member takes,
@@ -1289,6 +1325,12 @@
           };
 
           checks = pinsCompose // {
+            inherit (docsExamplesPlanted)
+              docs-examples-transcript
+              docs-examples-hub-lib
+              docs-examples-unpinned
+              docs-examples-prose
+              ;
             rehost-den-parity = mkParityCheck "rehost-den-parity" denParity denParityKeys;
             mkgenlibs-eval = mkGenLibsCheck "mkgenlibs-eval" mkGenLibsEval;
             agents-md-hub-inputs = mkHubInputSheetCheck "agents-md-hub-inputs" hubInputSheet;
@@ -1556,6 +1598,13 @@
           apps.fleet-consistency = {
             type = "app";
             program = "${fleetConsistency}/bin/gen-fleet-consistency";
+          };
+
+          # `nix run ./ci#docs-examples` — the docs-examples lane's acceptance command (see
+          # `docsExamples` above and ci/README.md).
+          apps.docs-examples = {
+            type = "app";
+            program = "${docsExamples}/bin/gen-docs-examples";
           };
 
           # `nix run ./ci#sole-evaluator-report` — the ADR-0006 / T2(a) scan, REPORTED and gated by
