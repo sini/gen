@@ -167,18 +167,18 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 		margin-top: 0;
 		color: var(--sl-color-gray-3);
 	}
-	/* How it started closes the ideas band, on the same two columns as the
-	   quote and the thesis. */
+	/* How it started closes the ideas band as a full-width inset: the heading
+	   above, the text in two balanced columns where the line length allows. */
 	.split > :global(.story) {
-		display: grid;
-		gap: 0.75rem;
-		margin-top: clamp(2rem, 4vw, 2.75rem);
-		padding-top: clamp(1.5rem, 3vw, 2rem);
-		border-top: 1px solid var(--sl-color-gray-5);
+		margin-top: clamp(1.75rem, 4vw, 2.5rem);
+		padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.25rem, 3vw, 2rem);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--sl-color-black);
 	}
 	.split > :global(.story h3) {
-		margin: 0;
-		font-size: clamp(1.125rem, 2vw, 1.25rem);
+		margin: 0 0 0.75rem;
+		font-size: clamp(1.0625rem, 2vw, 1.1875rem);
 		font-weight: 600;
 		letter-spacing: -0.01em;
 		color: var(--sl-color-white);
@@ -191,10 +191,10 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 	.split > :global(.story p + p) {
 		margin-top: 0.875rem;
 	}
-	@media (min-width: 50rem) {
-		.split > :global(.story) {
-			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-			column-gap: clamp(2rem, 5vw, 4rem);
+	@media (min-width: 64rem) {
+		.split > :global(.story > div) {
+			columns: 2;
+			column-gap: clamp(2rem, 5vw, 3.5rem);
 		}
 	}
 </style>
