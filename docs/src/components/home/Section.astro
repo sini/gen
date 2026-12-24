@@ -6,15 +6,20 @@ interface Props {
 	title: string;
 	id?: string;
 	first?: boolean;
+	// Heading and quote on the left, a long lede on the right.
+	split?: boolean;
 }
-const { kicker, title, id, first = false } = Astro.props;
+const { kicker, title, id, first = false, split = false } = Astro.props;
 ---
 
-<section class:list={['gen-sec', { first }]} id={id}>
-	<slot name="quote" />
+<section class:list={['gen-sec', { first, split }]} id={id}>
+	{!split && <slot name="quote" />}
 	<header class="not-content sechead">
-		{kicker && <span class="kicker">{kicker}</span>}
-		<h2 set:html={title} />
+		<div class="title">
+			{kicker && <span class="kicker">{kicker}</span>}
+			<h2 set:html={title} />
+			{split && <slot name="quote" />}
+		</div>
 		{Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
 	</header>
 	<slot />
@@ -33,6 +38,25 @@ const { kicker, title, id, first = false } = Astro.props;
 		display: grid;
 		gap: 0.5rem;
 		margin-bottom: 1.75rem;
+	}
+	.title {
+		display: grid;
+		gap: 0.5rem;
+		align-content: start;
+	}
+	.split .title :global(.pull) {
+		margin: 1.25rem 0 0;
+	}
+	@media (min-width: 50rem) {
+		.split .sechead,
+		.split :global(.story) {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			column-gap: clamp(2rem, 5vw, 4rem);
+		}
+		.split .lede {
+			max-width: none;
+			padding-top: 1.6rem;
+		}
 	}
 	.kicker {
 		display: block;
@@ -91,8 +115,9 @@ const { kicker, title, id, first = false } = Astro.props;
 		}
 	}
 	.gen-sec :global(.story) {
+		display: grid;
+		row-gap: 0.5rem;
 		margin-top: clamp(1.75rem, 4vw, 2.5rem);
-		max-width: 62ch;
 		color: var(--sl-color-gray-3);
 		font-size: 0.95rem;
 		line-height: 1.65;
@@ -102,6 +127,10 @@ const { kicker, title, id, first = false } = Astro.props;
 	}
 	.gen-sec :global(.story p + p) {
 		margin-top: 0.75rem;
+	}
+	.gen-sec :global(.story-label) {
+		color: var(--sl-color-white);
+		font-weight: 600;
 	}
 	.gen-sec :global(.story strong) {
 		color: var(--sl-color-white);
