@@ -8,7 +8,7 @@ import { Aside } from '@astrojs/starlight/components';
 <Aside type="note" title="The paper">
 G. Hedin, "Reference Attributed Grammars," 2000.
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,7 +51,7 @@ Section 5 demonstrates the full power with PicoJava, a subset of Java with class
 
 - **Circularity Guard (S5.5):** The `isCircular` attribute detects cyclic class hierarchies (an illegal but syntactically possible structure). Used to terminate recursive lookup functions by redirecting `superE` to SEMEmptyEnv when a cycle is detected, preventing non-termination.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -81,7 +81,7 @@ gen-select's `adapters.scope.mkContext` connects a gen-scope graph to selector m
 
 ### References in place of aggregate environments
 
-Hedin argues against threading aggregate environments through a tree (S2.2): they replicate information, make aggregates complex, resist extension and hurt incrementality. A gen scope graph holds references instead. Each scope node holds import edges to the scopes it depends on, and properties are read by dereferencing. Nothing is copied, the graph is the structure, adding an attribute to a node makes it available to every node that references it, and changing an attribute affects only the nodes that dereference it.
+Hedin argues against threading aggregate environments through a tree (S2.2): they replicate information, make aggregates complex, resist extension and hurt incrementality. A Gen scope graph holds references instead. Each scope node holds import edges to the scopes it depends on, and properties are read by dereferencing. Nothing is copied, the graph is the structure, adding an attribute to a node makes it available to every node that references it, and changing an attribute affects only the nodes that dereference it.
 
 When an aspect is included in a scope, the scope gains an import edge to the aspect's node. The scope's output then depends on the aspect's content through that reference, a non-local dependency discovered during evaluation. A gather over the graph that collects values from matching scopes is a generalised PicoJava lookup, collecting every match along reference paths instead of one name, with D \< I \< P deciding which contributions shadow which.
 

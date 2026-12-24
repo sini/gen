@@ -1,6 +1,6 @@
 ---
 title: Inspection
-description: Load a graph and its rules into one set of facts, query it with SQL or selectors, ask why an edge exists, render it, and read gen's common errors.
+description: Load a graph and its rules into one set of facts, query it with SQL or selectors, ask why an edge exists, render it, and read Gen's common errors.
 ---
 
 Four hosts run in two environments, and one database is in maintenance. An access rule lets a web
@@ -158,7 +158,7 @@ gen-inspect: unknown label 'reach'; known: maintenance, runsIn, reaches
 
 ## Common errors
 
-gen fails early and names what it expected. Each message below comes from the current code.
+Gen fails early and names what it expected. Each message below comes from the current code.
 
 | Error text | Cause | Fix |
 |---|---|---|
@@ -177,7 +177,7 @@ gen fails early and names what it expected. Each message below comes from the cu
 ### Reading a trace
 
 Nix prints the frames that led to an error above the message, and truncates them by default. The
-last line starting with `error:` is gen's message. Pass `--show-trace` to see every frame. The
+last line starting with `error:` is Gen's message. Pass `--show-trace` to see every frame. The
 first frame naming your own file is usually the line to change.
 
 ---

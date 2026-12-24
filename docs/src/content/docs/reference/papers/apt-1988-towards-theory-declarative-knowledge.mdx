@@ -10,7 +10,7 @@ K. R. Apt, H. A. Blair, and A. Walker, "Towards a Theory of Declarative Knowledg
 
 [doi:10.1016/b978-0-934613-40-8.50006-3](https://doi.org/10.1016/b978-0-934613-40-8.50006-3) · [read the paper](https://ir.cwi.nl/pub/10404/10404D.pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -55,11 +55,11 @@ A terminology caution for anyone citing this chapter, because two terms routinel
 
 - **Consistency of Clark's completion for stratified programs.** THEOREMS 15-16 (p. 139). Stratification buys a standard soundness precondition. The completion and `M_P` differ: `comp(P)` may leave undetermined what `M_P` decides.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope: `stratify`
 
-gen-scope's `stratify` is gen's one stratification driver. An instance supplies a schedule of strata, a way to place each item in a stratum and a function that runs one stratum. The driver returns every stratum's settled output in schedule order. It cites ABW's construction `M_i = T_{P_i}^w(M_{i-1})` (p. 108) for the one guarantee it gives: when a stratum runs, every earlier stratum has reached its fixed point and its output is closed. This is why aggregation needs stratification. A fold over a set that is still growing answers about a prefix.
+gen-scope's `stratify` is Gen's one stratification driver. An instance supplies a schedule of strata, a way to place each item in a stratum and a function that runs one stratum. The driver returns every stratum's settled output in schedule order. It cites ABW's construction `M_i = T_{P_i}^w(M_{i-1})` (p. 108) for the one guarantee it gives: when a stratum runs, every earlier stratum has reached its fixed point and its output is closed. This is why aggregation needs stratification. A fold over a set that is still growing answers about a prefix.
 
 `stratify` imposes no visibility rule. DEFINITION 3 forces only negative occurrences strictly downward, and lets a positive occurrence resolve within the same stratum. Strictly-below indexing is a sufficient condition for a negated read to be sound, and a driver that enforced it on every read would reject programs the definition admits.
 

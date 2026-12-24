@@ -6,15 +6,15 @@ description: A web server and a database built into NixOS systems from shared fe
 import { Aside, FileTree, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 <Aside type="caution">
-gen is pre-release and its API is still changing. This example is simplified for the docs.
-Full integration demos will be linked here once the framework interfaces built on gen are
+Gen is pre-release and its API is still changing. This example is simplified for the docs.
+Full integration demos will be linked here once the framework interfaces built on Gen are
 final.
 </Aside>
 
 A small deployment runs two NixOS hosts: `web`, a web server, and `db`, a database. Both need
 SSH and monitoring. Two operator accounts exist: `deploy` has admin rights on both hosts, and
 `dba` has an account on the database host only. Each feature is written once as an aspect, a
-named and reusable piece of configuration, and gen builds one NixOS system per host.
+named and reusable piece of configuration, and Gen builds one NixOS system per host.
 
 | host | aspects it asks for | aspects it gets | users |
 |---|---|---|---|
@@ -75,7 +75,7 @@ named and reusable piece of configuration, and gen builds one NixOS system per h
 }
 ```
 
-The hub options are listed in [Add gen to a Flake](/guides/flake/).
+The hub options are listed in [Add Gen to a Flake](/guides/flake/).
 
 ## The tree
 
@@ -172,7 +172,7 @@ which they reach through `includes`. `dba` has an account on `db` only.
 | `hosts`, `users`, `aspects` in one tree | nodes in one graph, related by `aspects`, `hosts` and `includes` | [Your Configuration as a Graph](/understand/graph/) |
 | `aspects.webserver`, `includes = [ "ssh" "monitoring" ]` | reusable features that include each other | [Reusable Features](/understand/features/) |
 | `mkInstanceRegistry`, `node.name` | instances of a kind, each with a stable identity | [Stable Identity for Everything](/understand/identity/) |
-| `mkOption`, `types.listOf`, `evalSchema` | gen's own typed module system | [An Enhanced Module Type System](/understand/module-types/) |
+| `mkOption`, `types.listOf`, `evalSchema` | Gen's own typed module system | [An Enhanced Module Type System](/understand/module-types/) |
 | `{ node, ... }:` in `aspects.base.nixos` | the host bound into the module by name | [Automatic Argument Injection](/understand/argument-injection/) |
 | `aspect-cnf.nix`, `nodeRegistryPath`, `nixosConfigurations` | projection and realization through a terminal | [Delivery](/features/delivery/) |
 

@@ -10,7 +10,7 @@ U. A. Acar, G. E. Blelloch, and R. Harper, "Adaptive functional programming," *P
 
 [doi:10.1145/503272.503296](https://doi.org/10.1145/503272.503296)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -65,11 +65,11 @@ Finally the paper re-presents change propagation as a *formal algorithm over tra
 
 - **Purity = persistence of reader closures (S8, p43).** The real requirement is not "no side effects" but that each edge's stored reader closure (code + environment) cannot be mutated. Benign side effects (print, counters, lazy memoization) are harmless; the technique is expected to extend to lazy languages and to imperative settings with persistent data.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-memo
 
-gen-memo is gen's incremental plane: given the last evaluation, it decides which keys must be recomputed and reuses the rest. Acar's AFL is the formal model for that decision. Change propagation is the rebuild step expressed as an algorithm with a proof.
+gen-memo is Gen's incremental plane: given the last evaluation, it decides which keys must be recomputed and reuses the rest. Acar's AFL is the formal model for that decision. Change propagation is the rebuild step expressed as an algorithm with a proof.
 
 - **The adg is gen-memo's dependency record.** Acar's node (a modifiable) is a key and its value in gen-memo's store. Acar's edge (a read) is a recorded dependency from a producer key to a consumer key, read through the caller's accessor (S4.4, p8).
 - **`applyDelta` and `propagate` are Acar's `change` and `propagate` (S4.3, p7).** gen-memo keeps the two apart the way the paper does. `applyDelta` records an input change and marks it dirty. `propagate` drains the dirty set to quiescence over the dependency cone. Several `applyDelta` calls before one `propagate` is Acar's batched change. `override` is the fused convenience, `propagate ∘ applyDelta`. `force` demands a value after a change.

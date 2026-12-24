@@ -1,6 +1,6 @@
 ---
 title: References
-description: The published work gen is built on — the traditions it draws from, in IEEE style, with links to read each paper.
+description: The published work Gen is built on — the traditions it draws from, in IEEE style, with links to read each paper.
 source:
   - den-ag-design:used/INDEX.md
   - den-ag-design:reference-catalog/
@@ -8,19 +8,19 @@ source:
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Almost every hard problem in gen was solved by somebody else first, and usually
+Almost every hard problem in Gen was solved by somebody else first, and usually
 decades ago. Configuration resolution is name resolution. Incremental rebuild is
 self-adjusting computation. Policies producing edges is Datalog with negation,
 with the termination question that comes with it.
 
 Treating those as solved problems is a design decision, and it is the one this
 page documents. Each library below points at the result it implements, so a
-question about gen's behaviour has somewhere to go beyond the source: a paper
+question about Gen's behaviour has somewhere to go beyond the source: a paper
 with a proof in it, and our reading of what that proof commits us to.
 
 <Aside type="tip" title="New here?">
 The [reading list](/reference/reading-list/) is the guided path — which papers
-matter for which part of gen, and the order to take them in. This page is the
+matter for which part of Gen, and the order to take them in. This page is the
 full bibliography.
 </Aside>
 
@@ -30,11 +30,11 @@ full bibliography.
 <LinkCard title="Attribute grammars" href="/reference/reading-list/#attribute-grammars"
   description="Values computed over a tree by local rules, demanded rather than scheduled. Knuth 1968 onward; the reference and higher-order extensions are what make it fit a configuration graph." />
 <LinkCard title="Scope graphs" href="/reference/reading-list/#scope-graphs"
-  description="Name resolution as a graph query, separated from the syntax tree. This is what gen's resolution actually is." />
+  description="Name resolution as a graph query, separated from the syntax tree. This is what Gen's resolution actually is." />
 <LinkCard title="Logic programming" href="/reference/reading-list/#rule-systems-and-logic-programming"
-  description="Policies are rules producing edges. Negation is where the semantics get delicate, and the well-founded and stable-model results are why gen refuses rather than guesses." />
+  description="Policies are rules producing edges. Negation is where the semantics get delicate, and the well-founded and stable-model results are why Gen refuses rather than guesses." />
 <LinkCard title="Incremental computation" href="/reference/reading-list/#incremental-computation-and-build-systems"
-  description="Demand-driven recomputation with early cutoff. Adapton's demanded-computation graph is the shape gen's memo plane takes." />
+  description="Demand-driven recomputation with early cutoff. Adapton's demanded-computation graph is the shape Gen's memo plane takes." />
 <LinkCard title="Algebraic graphs" href="/reference/reading-list/#algebraic-graphs"
   description="Graphs as an algebra with total constructors, so a malformed graph is unrepresentable rather than merely rejected." />
 <LinkCard title="Feature orientation" href="/reference/reading-list/#feature-oriented-and-aspect-oriented"
@@ -45,7 +45,7 @@ full bibliography.
 
 Each entry gives the citation, a link to read the paper where one is publicly
 available, and a link to our reading of it where we have written one. The
-readings say what the paper argues and which part of gen it shaped; they are
+readings say what the paper argues and which part of Gen it shaped; they are
 working notes, not peer review, and they are no substitute for the paper.
 
 <Aside type="caution" title="On copies">
@@ -57,7 +57,7 @@ recorded no source for a scan, no link is given rather than a guessed one.
 
 ## Cited by the libraries
 
-Papers a gen library implements or is directly shaped by.
+Papers a Gen library implements or is directly shaped by.
 
 1. U. A. Acar, G. E. Blelloch, and R. Harper, "Adaptive functional programming," *POPL02: The 29th Annual ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages 2002*, pp. 247–259, 2002.  
    [doi:10.1145/503272.503296](https://doi.org/10.1145/503272.503296) · [our reading](/reference/papers/acar-2002-adaptive-functional-programming/)

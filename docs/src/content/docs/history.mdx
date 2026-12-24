@@ -1,18 +1,18 @@
 ---
 title: History
-description: How gen came to be, with dates, told by the people who built it.
+description: How Gen came to be, with dates, told by the people who built it.
 ---
 
 {/* OWNER: this page is a skeleton. The dated spine below is checked against each repository's
 first commit. The first-person stories and vision are yours and the team's to write; the
 placeholders mark where they go. Nothing here is written on anyone's behalf. */}
 
-## Where gen comes from
+## Where Gen comes from
 
-gen grew out of [den](https://github.com/denful/den), a framework for NixOS, nix-darwin and
+Gen grew out of [den](https://github.com/denful/den), a framework for NixOS, nix-darwin and
 home-manager configuration. In den, a *quirk* is a piece of data a scope emits, and a *pipe* moves
 quirk data between scopes: from a user up to its host, across the hosts of one environment, or
-across every machine in a deployment. gen's graph model and its parametric aspects grew from quirks and pipes: the
+across every machine in a deployment. Gen's graph model and its parametric aspects grew from quirks and pipes: the
 scopes became nodes, the movements of data became edges, and a feature that needs its host takes
 the host as an argument.
 
@@ -28,8 +28,8 @@ microVMs), values passed between entities, and typed schemas for them. den's cor
 kernel was [Ned](https://github.com/denful/ned), a stream library built on nix-effects. While
 designing that migration, den's problem turned out to map onto attribute-grammar evaluation over a
 scope graph, which became gen-scope. The step after that described the whole problem as logic
-programs over a graph of facts, and gen is the set of libraries for that model. den is being
-rebuilt on gen with the same public API and domain language.
+programs over a graph of facts, and Gen is the set of libraries for that model. den is being
+rebuilt on Gen with the same public API and domain language.
 
 {/* PLACEHOLDER (sini): what the limits of quirks and pipes were, and the moment the graph model
 became the design. */}
@@ -39,11 +39,11 @@ became the design. */}
 | Date | Event |
 |---|---|
 | October 2025 | den's first commit. |
-| 2026-05-10 | First commit of the schema library, the first piece of gen. |
+| 2026-05-10 | First commit of the schema library, the first piece of Gen. |
 | 2026-05-20 | First commit of the scope library, the graph's evaluator. |
-| 2026-05-26 | The gen hub is created, gathering the libraries under one flake. |
-| 2026-06-15 | den adopts gen's schema library for its entities (den pull request #563). |
-| 2026-07-02 | First commit of gen's module system, which merges modules without nixpkgs. |
+| 2026-05-26 | The Gen hub is created, gathering the libraries under one flake. |
+| 2026-06-15 | den adopts Gen's schema library for its entities (den pull request #563). |
+| 2026-07-02 | First commit of Gen's module system, which merges modules without nixpkgs. |
 
 {/* PLACEHOLDER (owner): further dated events, such as the libraries added since, the first
 framework built on the full toolkit, and releases. */}
@@ -59,4 +59,4 @@ framework built on the full toolkit, and releases. */}
 {/* PLACEHOLDER (sini and team): the vision in your own words. The Roadmap page carries the
 planned work by theme. */}
 
-The [Roadmap](/roadmap/) lists what gen ships now and what is planned.
+The [Roadmap](/roadmap/) lists what Gen ships now and what is planned.

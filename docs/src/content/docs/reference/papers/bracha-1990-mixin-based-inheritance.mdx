@@ -10,7 +10,7 @@ G. Bracha and W. R. Cook, "Mixin-based inheritance," *OOPSLA/ECOOP '90: Object-o
 
 [doi:10.1145/97945.97982](https://doi.org/10.1145/97945.97982)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -53,7 +53,7 @@ The paper does not prove its theorems in formal detail — associativity of the 
 
 - **Static typing for mixins** — Subtyping via composition: `T1 = T2 * T3` implies `T1 <: T2` and `T1 <: T3`. Associativity reflected in the type system. `super` clause declares expected interface.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-algebra (`lib/rec.nix`)
 
@@ -85,7 +85,7 @@ gen-schema lifts Bracha's algebra to kind definitions.
 
 ### Schema extension in a framework
 
-In a framework built on gen, independent modules contribute fragments to one kind's schema, such as a host kind. Each fragment is a Bracha delta, and the module system's deferred-module merge is the composition operator. Because that composition is associative, the order in which fragments arrive does not change the merged kind, apart from explicit priorities such as `mkForce` and `mkDefault`.
+In a framework built on Gen, independent modules contribute fragments to one kind's schema, such as a host kind. Each fragment is a Bracha delta, and the module system's deferred-module merge is the composition operator. Because that composition is associative, the order in which fragments arrive does not change the merged kind, apart from explicit priorities such as `mkForce` and `mkDefault`.
 
 ## Appendix: Follow-up Work
 

@@ -1,9 +1,9 @@
 ---
 title: Core Concepts
-description: The ideas gen is built from, each grounded in published research (scope graphs, feature-oriented programming, logic programs, attribute grammars, incremental computation), in reading order.
+description: The ideas Gen is built from, each grounded in published research (scope graphs, feature-oriented programming, logic programs, attribute grammars, incremental computation), in reading order.
 ---
 
-gen is a set of Nix libraries for building configuration frameworks. It stores a configuration as a
+Gen is a set of Nix libraries for building configuration frameworks. It stores a configuration as a
 graph, groups settings into reusable features, gives every part a stable identity, and computes
 only what a reader asks for. This section explains each idea on its own page. Every page sets up
 its own small example, so you can start on any of them.
@@ -15,11 +15,11 @@ its own small example, so you can start on any of them.
 | [Your Configuration as a Graph](/understand/graph/) | Hosts, users and features are nodes. Their relations are labelled edges, and you ask questions by following labels. |
 | [Reusable Features](/understand/features/) | A feature is a named bundle of configuration that any host can use, and features can include each other. |
 | [Stable Identity for Everything](/understand/identity/) | Every node gets an identity computed from its definition, so equal things are recognised as equal. |
-| [An Enhanced Module Type System](/understand/module-types/) | Options have types, definitions merge by priority, and gen records which file set every value. |
-| [Automatic Argument Injection](/understand/argument-injection/) | A module asks for the values it needs, such as the host it configures, and gen passes them in. |
+| [An Enhanced Module Type System](/understand/module-types/) | Options have types, definitions merge by priority, and Gen records which file set every value. |
+| [Automatic Argument Injection](/understand/argument-injection/) | A module asks for the values it needs, such as the host it configures, and Gen passes them in. |
 | [Rules That Add Relationships](/understand/rules/) | Rules decide which relations hold, and each relation that holds becomes an edge. |
 | [Values Computed on Demand](/understand/on-demand/) | A node's values are computed when something reads them, from the node and its neighbours. |
-| [Rebuilding Only What Changed](/understand/incremental/) | After an edit, gen reuses results where it can; the page lists the current limits. |
+| [Rebuilding Only What Changed](/understand/incremental/) | After an edit, Gen reuses results where it can; the page lists the current limits. |
 | [Which Tool for Which Job](/understand/choosing/) | A goal-by-goal guide to the mechanisms above. |
 
 ```mermaid
@@ -39,13 +39,13 @@ flowchart LR
 - An **edge** connects two nodes and carries a **label**, such as `user` or `feature`.
 - A **kind** declares the shape of a node: its options and their types. A **registry** holds the
   nodes of one kind.
-- An **aspect** is gen's name for a feature: a named bundle of configuration.
+- An **aspect** is Gen's name for a feature: a named bundle of configuration.
 - A **class** is the target a piece of configuration is written for, such as `nixos`. A framework
   can declare any class it needs.
 - A **rule** states that a relation holds when some facts hold and others do not.
 
-gen declares none of these words for your domain. A framework built on gen brings its own kinds,
-such as `host` or `service`, and gen supplies the machinery around them. The
+Gen declares none of these words for your domain. A framework built on Gen brings its own kinds,
+such as `host` or `service`, and Gen supplies the machinery around them. The
 [terminology](/reference/terminology/) page defines every other term.
 
 ## Taking the libraries

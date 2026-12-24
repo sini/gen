@@ -1,6 +1,6 @@
 ---
 title: "Van Antwerpen et al. (2016) — A Constraint Language for Static Semantic Analysis Based on Scope Graphs"
-description: "A summary of A constraint language for static semantic analysis based on scope graphs and how gen uses it."
+description: "A summary of A constraint language for static semantic analysis based on scope graphs and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ H. van Antwerpen, P. Néron, A. Tolmach, E. Visser, and G. Wachsmuth, "A constra
 
 [doi:10.1145/2847538.2847543](https://doi.org/10.1145/2847538.2847543) · [read the paper](http://dl.acm.org/ft_gateway.cfm?id=2847543&type=pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,7 +51,7 @@ The model language LMR (Language with Modules and Records) demonstrates the fram
 
 - **Non-deterministic constraint solver**: The solver (Fig. 12) branches when a reference resolves to multiple declarations, exploring all possibilities. Each branch maintains its own substitution state.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope
 
@@ -83,4 +83,4 @@ gen-scope's resolution is traversal-based (Neron 2015), not constraint-solving, 
 
 **Constraint-based configuration validation**: The paper's constraint framework could inform a declarative validation language for configurations. Rather than imperative assertions ("throw if X"), users would declare constraints ("!D(S) for scope S" meaning "no duplicate declarations"), and the framework would check satisfiability and produce targeted error messages. This aligns with the paper's vision of constraint-based analysis producing partial solutions with residual unsolvable constraints translatable to error messages (Section 5, "Prototype Implementation").
 
-**Completeness guarantees for scope graph resolution**: The paper proves soundness but not completeness of the constraint solver. For gen, the analogous question is: does gen-scope's traversal-based resolution find all resolutions that a constraint-based approach would? Since gen-scope implements the Neron 2015 calculus directly, and this paper proves the calculus sound and complete on ground graphs (Lemma 1), the answer is yes for fully-evaluated graphs. The open question is whether Nix's lazy evaluation introduces incompleteness by not forcing all edges — a formal treatment would require characterizing which evaluations are "sufficiently forced" for resolution completeness.
+**Completeness guarantees for scope graph resolution**: The paper proves soundness but not completeness of the constraint solver. For Gen, the analogous question is: does gen-scope's traversal-based resolution find all resolutions that a constraint-based approach would? Since gen-scope implements the Neron 2015 calculus directly, and this paper proves the calculus sound and complete on ground graphs (Lemma 1), the answer is yes for fully-evaluated graphs. The open question is whether Nix's lazy evaluation introduces incompleteness by not forcing all edges — a formal treatment would require characterizing which evaluations are "sufficiently forced" for resolution completeness.

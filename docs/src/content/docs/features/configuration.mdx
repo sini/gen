@@ -3,7 +3,7 @@ title: Typed Configuration
 description: Types with readable errors, module merging without nixpkgs, per-value provenance, argument injection and layered settings.
 ---
 
-Three modules set a host's SSH port. gen merges them and records which file set the value, at
+Three modules set a host's SSH port. Gen merges them and records which file set the value, at
 which priority, and which definitions lost.
 
 ```nix title="ssh-port.nix"
@@ -65,7 +65,7 @@ The module language is the one NixOS uses: `options`, `config`, `mkDefault`, `mk
 
 ### Types
 
-Every gen type is a record with a `name`, a `check` predicate and a `verify` function. `verify`
+Every Gen type is a record with a `name`, a `check` predicate and a `verify` function. `verify`
 returns `null` when the value fits and a message when it does not. Nested types name the position
 that failed:
 
@@ -105,7 +105,7 @@ sibling option names, ``Did you mean `ssh.port'?``, as nixpkgs does. With
 `check = false` the evaluation continues, and `undeclared` lists
 `{ file = "/modules/web-1.nix"; path = [ "ssh" "prot" ]; }`.
 
-gen's merge engine is tested against nixpkgs' `lib.evalModules` for the module grammar the two share.
+Gen's merge engine is tested against nixpkgs' `lib.evalModules` for the module grammar the two share.
 `lint` flags a module that uses a construct outside that shared subset.
 
 ### Modules written for nixpkgs
@@ -140,7 +140,7 @@ $ nix eval --impure --json --file nixpkgs-types.nix
 
 This lets you port a module tree one option at a time. Leaf types such as `port` and `str` add no
 cost. A nixpkgs `submodule` hands its merge back to `lib.evalModules` for every instance, so it
-loses gen's speed advantage for that subtree. Replace those with `merge.types.submodule` when
+loses Gen's speed advantage for that subtree. Replace those with `merge.types.submodule` when
 speed matters.
 
 ### Argument injection
@@ -206,7 +206,7 @@ $ nix eval --impure --json --file firewall-settings.nix
 { "logLevelFrom": ["default", "web-1"], "value": { "allowedTCP": [22, 443, 80], "logLevel": "info" } }
 ```
 
-For how gen's types relate to the NixOS module system, see
+For how Gen's types relate to the NixOS module system, see
 [An Enhanced Module Type System](/understand/module-types/).
 
 ---

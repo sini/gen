@@ -1,6 +1,6 @@
 ---
 title: "Söderberg & Hedin (2013) -- Circular Higher-Order Reference Attribute Grammars"
-description: "A summary of Circular Higher-Order Reference Attribute Grammars and how gen uses it."
+description: "A summary of Circular Higher-Order Reference Attribute Grammars and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ E. Söderberg and G. Hedin, "Circular Higher-Order Reference Attribute Grammars,
 
 [doi:10.1007/978-3-319-02654-1_17](https://doi.org/10.1007/978-3-319-02654-1_17)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 **SLE 2013, LNCS 8225, pp. 302-321. Springer. DOI 10.1007/978-3-319-02654-1_17.**
@@ -24,7 +24,7 @@ The fix is to co-evaluate both in ONE fixed-point cycle so each sees the other's
 
 Well-definedness (§4.1) rests on the classical circular-AG conditions applied to AST values: values drawn from a **lattice of bounded height**, a **monotonic** semantic function, and a **bottom value** seeding the iteration (Def. 1 gives AST-value equality: same type, tokens, and recursively-equal children; the parent reference is a computed value, not part of the value). Nested/mutually-dependent circular NTAs converge to a common fixed point regardless of iteration order. In §7, Söderberg and Hedin point to Krishnan and Van Wyk's conservative analysis of multi-level tree creation. That analysis allows equal-order creation: its result also requires completeness, non-circularity, and termination of the generated rewrite rules, and it excludes reference attribute grammars (see the [Krishnan & Van Wyk summary](/reference/papers/krishnan-2012-termination-analysis-hoag/), or the primary's §5, Lemmas 4–6 and Theorem 3, and its §6 exclusion). §6 evaluates on Java name-reclassification rewrites (DemoJavaNames): the unified CIRCULAR-NTA algorithm matches or beats the specialized rewrite evaluators, with substantially better scaling on complex programs because more attributes can be cached during evaluation.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope: circular attributes
 
@@ -36,7 +36,7 @@ gen-scope synthesizes child nodes from attributes (a node's spawned and NTA chil
 
 ### gen-memo: never cache a non-final value
 
-gen-memo, gen's incremental rebuilder, keeps §4.2's obligation that a value computed during an unfinished fixed-point iteration is never served as final. A rebuild whose dependency cone reaches a cycle fails with a catchable error instead of caching anything, and cyclic components are solved separately to their fixed point by `runScc`.
+gen-memo, Gen's incremental rebuilder, keeps §4.2's obligation that a value computed during an unfinished fixed-point iteration is never served as final. A rebuild whose dependency cone reaches a cycle fails with a catchable error instead of caching anything, and cyclic components are solved separately to their fixed point by `runScc`.
 
 ### gen-bind: values resolved at their producer
 

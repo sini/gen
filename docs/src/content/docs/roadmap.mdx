@@ -1,14 +1,14 @@
 ---
 title: Roadmap
-description: What gen ships now, what comes next, and what is planned later.
+description: What Gen ships now, what comes next, and what is planned later.
 ---
 
-This page groups gen's work by theme. It carries no dates. Everything under Next and Later is
+This page groups Gen's work by theme. It carries no dates. Everything under Next and Later is
 planned, not shipped.
 
 ## Now
 
-gen is pre-release. Everything below ships today and is tested on every push under upstream
+Gen is pre-release. Everything below ships today and is tested on every push under upstream
 Nix, Determinate Nix and Lix, and the APIs are still changing. The first framework built on the
 full toolkit is in progress, under Next.
 
@@ -40,17 +40,17 @@ full toolkit is in progress, under Next.
 - **Errors that name their cause.** Failures reported against the node and feature that caused
   them, built on stable identity.
 - **Ready-made terminals for the cloud and for Kubernetes.** Today you supply the terminal that
-  carries a class to its builder. Two will ship with gen. One is for terranix, which writes
+  carries a class to its builder. Two will ship with Gen. One is for terranix, which writes
   Terraform in Nix, so firewall rules and cloud resources flow straight from the graph. The other is
   for nixidy, which turns Nix into Kubernetes deployments for Argo CD, so a service's manifests come
   from the same graph that places it on its machines.
-- **The first framework on the full toolkit.** A configuration framework built on all of gen's
+- **The first framework on the full toolkit.** A configuration framework built on all of Gen's
   libraries from the start, exposing them to its power users.
 
 ## Later (planned, not shipped)
 
-- **A second framework.** A second configuration framework built on gen's libraries.
-- **gen's extensions for every module system.** Identity, argument injection, provenance and
+- **A second framework.** A second configuration framework built on Gen's libraries.
+- **Gen's extensions for every module system.** Identity, argument injection, provenance and
   rules offered to modules written for any framework.
 - **Interactive graph tools.** Rendering and exploring a configuration's graph as you work on it.
 - **Layered settings.** Settings resolved against ordered override layers, with the full chain of

@@ -1,6 +1,6 @@
 ---
 title: Tooling
-description: The repositories that build, test and support the gen libraries.
+description: The repositories that build, test and support the Gen libraries.
 source:
   - gen-harness:README.md
   - gen-demo:README.md
@@ -8,12 +8,12 @@ source:
   - gen-differential:README.md
 ---
 
-Four repositories support the gen libraries. They are not libraries themselves, and the hub does
+Four repositories support the Gen libraries. They are not libraries themselves, and the hub does
 not include them.
 
 ## gen-harness
 
-The test harness every gen library's CI is built from. A library's `ci/flake.nix` calls
+The test harness every Gen library's CI is built from. A library's `ci/flake.nix` calls
 `gen-harness.lib.mkCi` and gets a nix-unit test suite, treefmt, a dev shell and pre-commit hooks:
 
 ```nix
@@ -60,10 +60,10 @@ stop working together.
 
 ## gen-lsp
 
-Editor and agent support. gen-lsp reads a configuration's options, aspects and gen library
+Editor and agent support. gen-lsp reads a configuration's options, aspects and Gen library
 functions, and produces the option tree a [nixd](https://github.com/nix-community/nixd) worker uses
 for hovers and completions, plus a JSON listing an MCP server can give to coding agents. It depends
-on no gen library and no `nixpkgs.lib`.
+on no Gen library and no `nixpkgs.lib`.
 
 ## gen-differential
 

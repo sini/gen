@@ -10,7 +10,7 @@ L. Cardelli, "Program fragments, linking, and modularization," *the 24th ACM SIG
 
 [doi:10.1145/263699.263735](https://doi.org/10.1145/263699.263735)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -53,7 +53,7 @@ The paper explicitly excludes recursive/mutually-recursive modules (cyclic depen
 - **Compilation function** (`[[_]]`): translates module-level binding judgments into linksets, preserving typing properties. Compilation compatibility (Lemma 7-5) ensures compatible modules compile to compatible linksets.
 - **Inference system for build processes**: Section 8's five rules (Compilation, Compilation compatibility, Linking, Linking compatibility, Merge) form a reasoning framework for validating complex build sequences.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-bind
 
@@ -81,7 +81,7 @@ gen-bind is the main implementation site.
 
 ### Acyclicity
 
-Cardelli excludes cyclic dependencies: his Link algorithm fails on a cycle without diverging. gen's staged minting has the same property for crossings. A crossing relates only nodes minted in strictly earlier passes, so a cycle among them cannot be written, and a crossing whose binding is itself the output of another crossing takes two passes. gen-scope evaluates circular *attributes* by fixpoint iteration (Sloane 2010), a separate mechanism from linking.
+Cardelli excludes cyclic dependencies: his Link algorithm fails on a cycle without diverging. Gen's staged minting has the same property for crossings. A crossing relates only nodes minted in strictly earlier passes, so a cycle among them cannot be written, and a crossing whose binding is itself the output of another crossing takes two passes. gen-scope evaluates circular *attributes* by fixpoint iteration (Sloane 2010), a separate mechanism from linking.
 
 ## Appendix: Follow-up Work
 
@@ -93,7 +93,7 @@ Cardelli excludes cyclic dependencies: his Link algorithm fails on a cycle witho
 
 **Dynamic linking (Section 9).** Late-bound values, known only when a particular scope is evaluated, correspond to dynamic linking. gen-bind's `mkThunk` (deferred, config-dependent values) is a step in this direction. A full model would link modules at different evaluation stages and preserve type safety across stages.
 
-**The inference system for build processes (Section 8).** The five rules for validating compilation and linking sequences are not implemented in gen. They could verify that a sequence of operations (wrap aspects, merge binding layers, link into `evalModules`) preserves type safety at each step.
+**The inference system for build processes (Section 8).** The five rules for validating compilation and linking sequences are not implemented in Gen. They could verify that a sequence of operations (wrap aspects, merge binding layers, link into `evalModules`) preserves type safety at each step.
 
 ### Potential New Libraries or Features
 

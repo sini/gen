@@ -1,6 +1,6 @@
 ---
 title: "Van Gelder (1993) -- The Alternating Fixpoint of Logic Programs with Negation"
-description: "A summary of The alternating fixpoint of logic programs with negation and how gen uses it."
+description: "A summary of The alternating fixpoint of logic programs with negation and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ A. Van Gelder, "The alternating fixpoint of logic programs with negation," *Jour
 
 [doi:10.1016/0022-0000(93)90024-q](https://doi.org/10.1016/0022-0000(93)90024-q) · [read the paper](https://www.sciencedirect.com/science/article/pii/002200009390024Q/pdf)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 **Journal of Computer and System Sciences 47(1), pp. 185-221, 1993. DOI 10.1016/0022-0000(93)90024-Q.**
@@ -80,7 +80,7 @@ structures. Section 8.5 discusses the complement of transitive closure as the ha
 (printed 218) names the open problem: identify classes of *unstratified* programs for which alternating
 fixpoint semantics is computationally tractable.
 
-## How gen uses this
+## How Gen uses this
 
 ### gen-scope: the well-founded model
 
@@ -96,7 +96,7 @@ gen-scope accepts the verdicts of an earlier pass as a partial interpretation, a
 
 ### gen-program: stable models
 
-Stable models are fixpoints of `Ŝ_P` (printed 200), and this paper gives no decision procedure for their existence. It gives the relation: every stable model is a fixpoint of `A_P`, but not conversely (printed 201). The well-founded model is the value gen computes for every program. gen-program (`lib/stable-model.nix`) separately checks, under a bounded search, whether a program whose well-founded model is partial has a stable model, and uses that as the test of whether the program is admissible.
+Stable models are fixpoints of `Ŝ_P` (printed 200), and this paper gives no decision procedure for their existence. It gives the relation: every stable model is a fixpoint of `A_P`, but not conversely (printed 201). The well-founded model is the value Gen computes for every program. gen-program (`lib/stable-model.nix`) separately checks, under a bounded search, whether a program whose well-founded model is partial has a stable model, and uses that as the test of whether the program is admissible.
 
 ## Key Concepts
 

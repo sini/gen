@@ -1,37 +1,37 @@
 ---
-title: den, a Framework Built on gen
-description: How den's entities, aspects, policies and quirks sit on gen's constructs.
+title: den, a Framework Built on Gen
+description: How den's entities, aspects, policies and quirks sit on Gen's constructs.
 ---
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
+<Aside type="caution">Gen is pre-release and its API is still changing.</Aside>
 
 [den](https://github.com/denful/den) is a configuration framework for NixOS, nix-darwin and
-home-manager. It is the first framework built on gen's libraries. This page shows where each
-den concept sits on a gen construct, as an example of how a framework is layered on gen. gen
+home-manager. It is the first framework built on Gen's libraries. This page shows where each
+den concept sits on a Gen construct, as an example of how a framework is layered on Gen. Gen
 itself has no hosts, users or homes. Those are den's names for kinds it declares.
 
 ## What den uses today
 
-den today runs on its own nix-effects kernel and uses four of gen's libraries. It reaches them
+den today runs on its own nix-effects kernel and uses four of Gen's libraries. It reaches them
 through the hub: your `gen` input if you declare one, otherwise the revision den pins. Either way,
-every gen library it uses comes from one revision.
+every Gen library it uses comes from one revision.
 
 - **gen-schema** declares den's entity kinds and instances. `den.schema` is a gen-schema option, so
-  `den.schema.host` and `den.schema.user` are gen kinds, and each host, home and user is an instance
+  `den.schema.host` and `den.schema.user` are Gen kinds, and each host, home and user is an instance
   of its kind, built with `mkInstanceType`, with a content-derived identity.
-- **gen-merge** folds the values of `den.attributes` declared with gen types. Values declared with
+- **gen-merge** folds the values of `den.attributes` declared with Gen types. Values declared with
   nixpkgs types keep nixpkgs' fold.
 - **gen-algebra** and **gen-identity** supply the terms behind `den.lib.cond`, the conditions that
   `den.users.<name>.hosts` uses.
 
-The rows marked planned in the table below describe how den on gen's full toolkit will
+The rows marked planned in the table below describe how den on Gen's full toolkit will
 sit, and they are not shipped.
 
-## den's concepts on gen's constructs
+## den's concepts on Gen's constructs
 
-| den concept | the gen construct it sits on | status | read more |
+| den concept | the Gen construct it sits on | status | read more |
 |---|---|---|---|
 | `den.schema.<kind>` | a kind, declared with gen-schema's `evalSchema` or `mkSchemaOption` | today | [Kinds, Registries and Identity](/features/registries/) |
 | `den.hosts`, `den.homes` | instances of a kind (`mkInstanceType`), each with a content-derived identity | today | [Stable Identity for Everything](/understand/identity/) |
@@ -58,8 +58,8 @@ den.aspects.web-1 = {
 };
 ```
 
-In den on gen's full toolkit, which is planned, the gen layer underneath holds the same facts in
-gen's terms. The host is an instance of a `host` kind, and the aspect's `nixos` module takes the
+In den on Gen's full toolkit, which is planned, the Gen layer underneath holds the same facts in
+Gen's terms. The host is an instance of a `host` kind, and the aspect's `nixos` module takes the
 host as `node`:
 
 ```nix
@@ -70,13 +70,13 @@ aspects.ssh.includes = [ "base" ];
 ```
 
 In that design, den supplies the kinds, the registry names, the context argument names and the
-pipeline, and gen supplies the merge, the identity, the graph and delivery. Today den uses the four
+pipeline, and Gen supplies the merge, the identity, the graph and delivery. Today den uses the four
 libraries listed above. [From an Aspect to a NixOS
-System](/guides/aspects-to-nixos/) builds the gen layer in full.
+System](/guides/aspects-to-nixos/) builds the Gen layer in full.
 
-## Calling gen from a den configuration
+## Calling Gen from a den configuration
 
-A den configuration can call any gen library directly. The hub's `roster` is the
+A den configuration can call any Gen library directly. The hub's `roster` is the
 whole set:
 
 ```nix
@@ -89,7 +89,7 @@ gen.graph.reachableFrom { edges = id: deps.${id} or [ ]; } "web"   # [ "api" "db
 
 <CardGrid>
   <LinkCard title="Core Concepts" href="/understand/core-concepts/"
-    description="gen's concepts in its own terms." />
+    description="Gen's concepts in its own terms." />
   <LinkCard title="Which Tool for Which Job" href="/understand/choosing/"
-    description="From a goal to the gen construct that does it." />
+    description="From a goal to the Gen construct that does it." />
 </CardGrid>

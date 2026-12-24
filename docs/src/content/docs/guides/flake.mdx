@@ -1,5 +1,5 @@
 ---
-title: Add gen to a Flake
+title: Add Gen to a Flake
 description: Use one library directly, or wire the hub to build NixOS systems.
 source:
   - README.md
@@ -7,10 +7,10 @@ source:
 
 import { Aside, Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
+<Aside type="caution">Gen is pre-release and its API is still changing.</Aside>
 
-You can bring gen into a flake in two ways. Take one library's `.lib` when you need one
-feature. Import the hub's flake-parts module when you want a gen module tree built into
+You can bring Gen into a flake in two ways. Take one library's `.lib` when you need one
+feature. Import the hub's flake-parts module when you want a Gen module tree built into
 `nixosConfigurations`.
 
 <Tabs>
@@ -62,7 +62,7 @@ from its own `flake.lock`. [Getting Started](/guides/getting-started/) is a comp
 ```
 
 1. The hub's flake-parts module. It composes the tree and sets `flake.nixosConfigurations`.
-2. A directory of gen modules. The `.nix` files in it are loaded as gen modules.
+2. A directory of Gen modules. The `.nix` files in it are loaded as Gen modules.
 3. The declaration of which aspect keys are classes. The tree reads the same file.
 4. Required. The attribute path of the registry whose members become systems.
 5. NixOS modules added to one system, such as its hardware configuration.
@@ -79,9 +79,9 @@ builds the systems.
 
 | option | default | what it sets |
 |---|---|---|
-| `tree` | `null` | A directory of gen modules. They are merged by gen's own module system, gen-merge, and never by nixpkgs. |
-| `modules` | `[ ]` | More gen modules, added to the tree. |
-| `specialArgs` | `{ }` | Extra module arguments for the tree, merged over the gen libraries the hub passes in. |
+| `tree` | `null` | A directory of Gen modules. They are merged by Gen's own module system, gen-merge, and never by nixpkgs. |
+| `modules` | `[ ]` | More Gen modules, added to the tree. |
+| `specialArgs` | `{ }` | Extra module arguments for the tree, merged over the Gen libraries the hub passes in. |
 | `aspectCnf` | none | The `mkAspectSchema` argument: which aspect keys are classes, such as `nixos`, and which are channels. Required. Without it the build fails with an error. |
 | `nodeRegistryPath` | none | The attribute path, in the composed values, of the registry holding the systems to build, for example `[ "hosts" ]` or `[ "fleet" "hosts" ]`. Required. A missing path fails with an error listing the top-level keys. A wrong path fails with an error naming the segment it could not find and the keys present beside it. |
 | `extraModules.<node>` | `{ }` | NixOS modules added to one node's system. A node with no `nixos` content fails with an error. Key this from your own node list, never from `nixosConfigurations`. |
@@ -99,7 +99,7 @@ an option in your tree that merges them with `mkMerge`, and name that option's p
 
 ## Module arguments
 
-Modules in `gen.tree` receive the gen libraries they build with: `genMerge`, `genSchema`,
+Modules in `gen.tree` receive the Gen libraries they build with: `genMerge`, `genSchema`,
 `genAspects`, `genTypes` and `genPrelude`. Add others through `gen.specialArgs`.
 
 Your ordinary flake-parts modules receive the composed values as `genValues`:
@@ -117,7 +117,7 @@ To get library arguments in your flake-parts modules too, import
 
 ## The whole library set
 
-`inputs.gen.lib.roster` holds every gen library under a short name:
+`inputs.gen.lib.roster` holds every Gen library under a short name:
 `graph`, `merge`, `schema`, `aspects`, `program` and the rest. Each value is the same as
 `inputs.gen-<name>.lib`.
 

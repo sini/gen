@@ -10,12 +10,12 @@ D. E. Knuth, "The genesis of attribute grammars," *Lecture notes in computer sci
 
 [doi:10.1007/3-540-53101-7_1](https://doi.org/10.1007/3-540-53101-7_1)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
 
-The document read is "The Genesis of Attribute Grammars" (1990), Knuth's retrospective on the creation of attribute grammars, presented at the First International Conference on Attribute Grammars and their Applications. It narrates the intellectual history behind his foundational 1968 paper "Semantics of Context-Free Languages" (Mathematical Systems Theory 2, pp. 127-145), which introduced the formal framework that the entire gen ecosystem rests upon.
+The document read is "The Genesis of Attribute Grammars" (1990), Knuth's retrospective on the creation of attribute grammars, presented at the First International Conference on Attribute Grammars and their Applications. It narrates the intellectual history behind his foundational 1968 paper "Semantics of Context-Free Languages" (Mathematical Systems Theory 2, pp. 127-145), which introduced the formal framework that the entire Gen ecosystem rests upon.
 
 **The problem.** By the mid-1960s, Chomsky's context-free grammars had elegantly solved the syntax problem for programming languages, but semantics remained intractable. Every known method for defining program meaning had "roughly the same degree of complexity as compilers, or worse." Ned Irons (1961) had shown that meanings of compound expressions could be *synthesized* bottom-up from sub-expression meanings — `meaning(a + b) = meaning(a) + meaning(b)` — but context-dependent semantics (type declarations, scoping, identifier resolution) required ad hoc global data structures. There was no declarative counterpart to BNF for meaning.
 
@@ -46,11 +46,11 @@ The document read is "The Genesis of Attribute Grammars" (1990), Knuth's retrosp
 - **Parse tree as evaluation substrate**: attributes live on nodes of the derivation tree. The tree provides both the structure for dependency flow and the memoization boundary for attribute values.
 - **Top-down and bottom-up unified**: the framework allows both directions of semantic analysis at once, governed by dependency order.
 
-## How gen uses this
+## How Gen uses this
 
 ### Foundational Influence
 
-Knuth's split between inherited and synthesised attributes underlies gen. Each library either implements attribute grammar concepts or operates on structures whose nodes carry attributes.
+Knuth's split between inherited and synthesised attributes underlies Gen. Each library either implements attribute grammar concepts or operates on structures whose nodes carry attributes.
 
 **gen-scope** is the direct descendant, a higher-order attribute grammar evaluator. Its `inherit'` combinator is Knuth's inherited attribute: walk the parent chain until a value resolves. Synthesised attributes are computed from a node's children. Each node's lazy `_eval` attrset is the memoisation Knuth's framework needs, one value per attribute per node, computed at most once. Nix's lazy evaluation supplies the demand-driven scheduling, so gen-scope needs no explicit topological sort of attribute dependencies.
 
@@ -60,7 +60,7 @@ Knuth's split between inherited and synthesised attributes underlies gen. Each l
 
 **gen-bind** addresses a problem Knuth touches only in passing, delivering context to functions that cannot reach the tree. In attribute grammar terms, its bindings are inherited attributes delivered to leaf-level modules.
 
-A framework built on gen expresses its configuration as a demand-driven attribute grammar evaluated by gen-scope, replacing an operational pipeline that threads state through handlers with equations on a graph that the evaluator schedules. This is the move Knuth argued for: declarative semantics in place of operational semantics.
+A framework built on Gen expresses its configuration as a demand-driven attribute grammar evaluated by gen-scope, replacing an operational pipeline that threads state through handlers with equations on a graph that the evaluator schedules. This is the move Knuth argued for: declarative semantics in place of operational semantics.
 
 ### Descendants
 
@@ -80,9 +80,9 @@ A framework built on gen expresses its configuration as a demand-driven attribut
 
 **McCarthy's parameterised nonterminals.** Knuth recalls a 1970 debate with John McCarthy, who proposed nonterminals with explicit parameters, `E(s)` with `s` a symbol table, in place of inherited attributes. Neither side won. In gen-scope a parameterised attribute is written as a function of its parameter, which is closer to McCarthy's proposal, while `inherit'` follows Knuth. When each is preferable in Nix's evaluation model, and whether McCarthy's idea of eliminating inherited attributes has practical merit there, is unexplored.
 
-**Strongly non-circular subclasses.** Knuth's flawed first circularity test defines a strict subclass of non-circular grammars that can be checked efficiently. gen does no static circularity analysis for attributes and relies on Nix to report a cycle at evaluation time as infinite recursion. A definition-time check, even for a restricted subclass such as strongly non-circular grammars, would catch cycles before evaluation with a clearer error.
+**Strongly non-circular subclasses.** Knuth's flawed first circularity test defines a strict subclass of non-circular grammars that can be checked efficiently. Gen does no static circularity analysis for attributes and relies on Nix to report a cycle at evaluation time as infinite recursion. A definition-time check, even for a restricted subclass such as strongly non-circular grammars, would catch cycles before evaluation with a clearer error.
 
-**Natural language semantics.** Knuth notes that inherited attributes correspond to context-dependent meaning in natural language and synthesised attributes to compositional meaning. gen works in the configuration domain. Whether the same machinery could drive structured language-processing pipelines is uncharted.
+**Natural language semantics.** Knuth notes that inherited attributes correspond to context-dependent meaning in natural language and synthesised attributes to compositional meaning. Gen works in the configuration domain. Whether the same machinery could drive structured language-processing pipelines is uncharted.
 
 ### Research Directions
 

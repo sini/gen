@@ -61,7 +61,7 @@ $ nix eval --impure --json --file platform-graph.nix
 }
 ```
 
-The graph is your data. gen reads it through an **accessor record**: a set of functions such as
+The graph is your data. Gen reads it through an **accessor record**: a set of functions such as
 `edges = id: [ ... ]`, plus the node list where a query needs one. Nothing is copied into a
 gen-specific structure first.
 

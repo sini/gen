@@ -7,9 +7,9 @@ source:
 
 import { Steps, Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
+<Aside type="caution">Gen is pre-release and its API is still changing.</Aside>
 
-gen is a set of small Nix libraries, and you can use any one of them on its own. This guide
+Gen is a set of small Nix libraries, and you can use any one of them on its own. This guide
 takes `gen-graph`, gives it four nodes, and asks two questions about them. You need a flake
 and ten lines of data. No nixpkgs input is required.
 
@@ -17,7 +17,7 @@ and ten lines of data. No nixpkgs input is required.
 
 1. ##### Add one library
 
-   Every gen library is a flake that exports a `.lib`. `gen-graph` answers graph queries:
+   Every Gen library is a flake that exports a `.lib`. `gen-graph` answers graph queries:
 
    ```nix
    # flake.nix
@@ -49,7 +49,7 @@ and ten lines of data. No nixpkgs input is required.
    }
    ```
 
-   1. `myData` is your own data. None of its field names mean anything to gen.
+   1. `myData` is your own data. None of its field names mean anything to Gen.
    2. `g` is an accessor record: four functions that tell gen-graph how to read your data.
       `edges` returns the nodes a node points to, `parent` returns its container, `nodes`
       lists every node and `nodeData` returns a node's attributes.
@@ -76,10 +76,10 @@ and ten lines of data. No nixpkgs input is required.
 gen-graph how to read both from data you already had. `reachableFrom` and `roots` are
 queries over that relation. gen-graph keeps no copy of the graph.
 
-The rest of gen builds on the same model. Hosts, users and features are nodes, the
+The rest of Gen builds on the same model. Hosts, users and features are nodes, the
 relations between them are edges, and you get results by querying the graph.
 
-Every gen library runs its test suite on every push under three evaluators: upstream Nix,
+Every Gen library runs its test suite on every push under three evaluators: upstream Nix,
 Determinate Nix and Lix, each pinned to its latest release. See [Trust](/trust/).
 
 ## Where to go next
@@ -87,7 +87,7 @@ Determinate Nix and Lix, each pinned to its latest release. See [Trust](/trust/)
 <CardGrid>
   <LinkCard title="Your First Graph" href="/guides/first-graph/"
     description="More queries, a second relation, and reading attributes back out." />
-  <LinkCard title="Add gen to a Flake" href="/guides/flake/"
+  <LinkCard title="Add Gen to a Flake" href="/guides/flake/"
     description="Use one library, or wire the hub to build NixOS systems." />
   <LinkCard title="Libraries" href="/reference/libraries/"
     description="Every library and the features it provides." />

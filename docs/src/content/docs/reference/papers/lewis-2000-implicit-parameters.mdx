@@ -1,6 +1,6 @@
 ---
 title: "Lewis, Shields, Meijer & Launchbury (2000) — Implicit Parameters: Dynamic Scoping with Static Types"
-description: "A summary of Implicit parameters: dynamic scoping with static types and how gen uses it."
+description: "A summary of Implicit parameters: dynamic scoping with static types and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ J. R. Lewis, M. B. Shields, E. Meijer, and J. Launchbury, "Implicit parameters: 
 
 [doi:10.1145/325694.325708](https://doi.org/10.1145/325694.325708) · [read the paper](https://dl.acm.org/doi/pdf/10.1145/325694.325708)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 *POPL 2000: 27th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages,
@@ -245,11 +245,11 @@ language of the base category".
 - **Comonads (§7).** Conjectured structure: monads for outputs/effects, comonads for
   inputs/environments. Stated as a programme, not a result.
 
-## How gen uses this
+## How Gen uses this
 
-gen-bind supplies module functions with the arguments they name in their formal parameters. `wrap` reads the formals with `builtins.functionArgs` and partially applies the matching bindings, so a module asks for `host` and receives it without anyone threading it through. That is ambient context resolved by name, the problem this paper types. No gen library cites the paper in its source. The points below are where it bears on that design.
+gen-bind supplies module functions with the arguments they name in their formal parameters. `wrap` reads the formals with `builtins.functionArgs` and partially applies the matching bindings, so a module asks for `host` and receives it without anyone threading it through. That is ambient context resolved by name, the problem this paper types. No Gen library cites the paper in its source. The points below are where it bears on that design.
 
-### Points that bear on gen
+### Points that bear on Gen
 
 - **A dynamically-scoped parameter can be tracked in a type without being declared.** That is
   the paper's central claim, and §6.1 asserts it was the first type system to record the use of

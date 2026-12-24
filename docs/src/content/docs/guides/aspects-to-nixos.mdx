@@ -1,11 +1,11 @@
 ---
 title: From an Aspect to a NixOS System
-description: Declare hosts and aspects in a gen tree, resolve their includes and build a NixOS system.
+description: Declare hosts and aspects in a Gen tree, resolve their includes and build a NixOS system.
 ---
 
 import { Steps, Aside, FileTree, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
+<Aside type="caution">Gen is pre-release and its API is still changing.</Aside>
 
 This guide builds two NixOS hosts from nothing: `web`, a web server, and `db`, a database.
 Both need SSH and monitoring. You declare two kinds, `host` and `user`, a few aspects that
@@ -69,7 +69,7 @@ The finished project has five files:
    }
    ```
 
-   [Add gen to a Flake](/guides/flake/) lists every hub option.
+   [Add Gen to a Flake](/guides/flake/) lists every hub option.
 
 2. ##### Declare the class
 
@@ -106,7 +106,7 @@ The finished project has five files:
        } ];
    ```
 
-   1. The hub passes these gen libraries to every module in the tree.
+   1. The hub passes these Gen libraries to every module in the tree.
    2. The hub delivers the aspects named in each host's `aspects` list.
 
 4. ##### Declare the registries and instances
@@ -162,7 +162,7 @@ The finished project has five files:
    }
    ```
 
-   1. `node` is the host instance being built. gen passes it in by name, so the same aspect
+   1. `node` is the host instance being built. Gen passes it in by name, so the same aspect
       serves every host. See [Automatic Argument Injection](/understand/argument-injection/).
    2. A query over the `users` registry: the users that list this host.
    3. `ssh` includes `base`, so any host with `ssh` also gets `base`.
@@ -201,7 +201,7 @@ The finished project has five files:
 
 ## What happened
 
-1. The hub merged `gen-modules/` with gen's own module system and produced the composed
+1. The hub merged `gen-modules/` with Gen's own module system and produced the composed
    values: `hosts`, `users` and `aspects`.
 2. For each member of `hosts`, it collected the `nixos` content of every aspect in that
    host's `aspects` list. The class declaration in `aspect-cnf.nix` decided which keys

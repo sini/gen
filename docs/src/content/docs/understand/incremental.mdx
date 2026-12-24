@@ -1,13 +1,13 @@
 ---
 title: Rebuilding Only What Changed
-description: After an edit, gen reuses earlier results where it can, aiming for exactly what a full run returns (incremental computation, as in build systems and self-adjusting computation).
+description: After an edit, Gen reuses earlier results where it can, aiming for exactly what a full run returns (incremental computation, as in build systems and self-adjusting computation).
 ---
 
 A configuration sets the ssh port of a web server and the retention period of a database's
 backups. You change one line: the web server's ssh port moves from 22 to 2222. The database
 setting has nothing to do with that edit, and evaluating it again would be wasted work.
 
-gen's `compose` returns a handle for exactly this case. `override` applies an edit to a previous
+Gen's `compose` returns a handle for exactly this case. `override` applies an edit to a previous
 result, reuses what the edit leaves alone, and reports what it did.
 
 ```nix
@@ -58,7 +58,7 @@ lists the options carried over, and `remerged` lists the options merged again wi
 each. When a warm run has nothing to reuse, `inert` is `true`, so a warm run that saved no work is
 visible in the trace.
 
-gen's incremental library applies the same approach to any graph of computed values. It tracks
+Gen's incremental library applies the same approach to any graph of computed values. It tracks
 which values depend on which, marks the values an edit could affect, and recomputes those. When a
 recomputed value comes out the same as before, the values that depend on it are kept as they are.
 The [Benchmarks](/benchmarks/) page measures the savings.
@@ -67,7 +67,7 @@ The [Benchmarks](/benchmarks/) page measures the savings.
 
 **Incremental computation** reuses earlier results after a change to the input. Mokhov, Mitchell
 and Peyton Jones describe a build system as two parts: a scheduler that decides the order of work,
-and a rebuilder that decides whether a stored result is still valid. In gen, Nix's lazy evaluation
+and a rebuilder that decides whether a stored result is still valid. In Gen, Nix's lazy evaluation
 is the scheduler and the incremental library is the rebuilder, including the step that stops when a
 recomputed value is unchanged. Acar, Blelloch and Harper's self-adjusting computation is the same
 idea for general programs: record what each result depended on, and after a change redo only the

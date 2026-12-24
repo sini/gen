@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: What gen costs to evaluate, measured against nixpkgs and other flake frameworks.
+description: What Gen costs to evaluate, measured against nixpkgs and other flake frameworks.
 source:
   - BENCHMARKS.md
 ---
@@ -13,13 +13,13 @@ between 0.73× and 1.87× across repeated runs of identical inputs on one machin
 Each benchmark first checks that both sides produce byte-identical output. A change that is faster
 but gives a different result fails before its cost is compared.
 
-## gen's module system against nixpkgs
+## Gen's module system against nixpkgs
 
-These rows evaluate the same configuration shapes through gen's module system and through the
+These rows evaluate the same configuration shapes through Gen's module system and through the
 nixpkgs module system, measured with Nix 2.34.8 at the largest size of each workload. A ratio below
-1.00 means gen does less work.
+1.00 means Gen does less work.
 
-| workload | what it models | n | thunks, gen ÷ nixpkgs | allocation, gen ÷ nixpkgs |
+| workload | what it models | n | thunks, Gen ÷ nixpkgs | allocation, Gen ÷ nixpkgs |
 |---|---|---:|---:|---:|
 | deepSubmodule | nested submodules | 1600 | 0.52 | 0.41 |
 | registry | `attrsOf (submodule …)` registries | 2000 | 0.70 | 0.56 |
@@ -50,25 +50,25 @@ drops below 60%.
 
 One small flake, with three packages, a dev shell and a formatter for three systems, written three
 ways: with [flake-parts](https://flake.parts), with
-[adios-flake](https://github.com/Mic92/adios-flake), and with gen's `gen.lib`. All three use the same
+[adios-flake](https://github.com/Mic92/adios-flake), and with Gen's `gen.lib`. All three use the same
 pinned nixpkgs, 5 runs per cell.
 
-| output | flake-parts | adios-flake | gen |
+| output | flake-parts | adios-flake | Gen |
 |---|---:|---:|---:|
 | `packages.x86_64-linux`, function calls | 90,979 | 84,009 | 81,708 |
 | `packages.x86_64-linux`, primitive calls | 61,934 | 61,910 | 57,207 |
 
-gen makes the fewest function calls, primitive calls and thunks of the three on every output
+Gen makes the fewest function calls, primitive calls and thunks of the three on every output
 measured. All 15 outputs (five outputs × three systems) have identical derivation paths under all
 three frameworks, so each builds exactly the same result.
 
 Most of this flake's cost is importing nixpkgs, which all three pay equally, so the differences are
-small. CPU time at this size is within noise, and gen is the slowest of the three on the dev shell
+small. CPU time at this size is within noise, and Gen is the slowest of the three on the dev shell
 output.
 
 ## Running the benchmarks
 
-From the root of the [gen repository](https://github.com/sini/gen):
+From the root of the [Gen repository](https://github.com/sini/gen):
 
 ```bash
 nix run ./ci#perf-bench      # module system against nixpkgs, and the reuse workloads
