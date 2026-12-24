@@ -44,6 +44,11 @@ seed() {
 }
 commit() { git commit -q -a -m "$1"; }
 
+# The number of checked transcripts, read from the checker's own PILOT table, so a new
+# checked transcript needs no edit here.
+n=$(python3 -c 'import runpy; print(sum(map(len, runpy.run_path("ci/docs-examples.py")["PILOT"].values())))')
+[ "$n" -gt 1 ] || fail "PILOT names $n checked transcripts"
+
 git init -q -b main .
 git add -A
 commit "the tree under test"
@@ -53,7 +58,7 @@ case "$case" in
     label=control
     run control
     expect_rc 0
-    expect "checked: 11 selected, 11 matched, 0 failed"
+    expect "checked: $n selected, $n matched, 0 failed"
 
     label=planted
     seed "$page" 's/^  "warm": "30d"$/  "warm": "31d"/'
@@ -62,7 +67,7 @@ case "$case" in
     expect "transcript mismatch"
     expect '-  "warm": "31d"'
     expect '+  "warm": "30d"'
-    expect "checked: 11 selected, 10 matched, 1 failed"
+    expect "checked: $n selected, $((n - 1)) matched, 1 failed"
     ;;
 
   hub-lib)
@@ -74,7 +79,7 @@ case "$case" in
     run control --changed-since HEAD~1
     expect_rc 0
     expect "lib/compose.nix: hub source changed since HEAD~1"
-    expect "checked: 11 selected, 11 matched, 0 failed"
+    expect "checked: $n selected, $n matched, 0 failed"
 
     label=planted
     git reset -q --hard HEAD~1
@@ -87,7 +92,7 @@ case "$case" in
     expect "transcript mismatch"
     expect '-  "warm": "30d"'
     expect '+  "warm": "7d"'
-    expect "checked: 11 selected, 10 matched, 1 failed"
+    expect "checked: $n selected, $((n - 1)) matched, 1 failed"
     ;;
 
   unpinned)
@@ -113,7 +118,7 @@ case "$case" in
     run control --changed-since HEAD
     expect_rc 0
     expect "checked fence warm-edit.nix changed since HEAD"
-    expect "checked: 11 selected, 11 matched, 0 failed"
+    expect "checked: $n selected, $n matched, 0 failed"
     git checkout -q -- "$page"
 
     label=planted

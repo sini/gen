@@ -856,9 +856,11 @@ library source.
   compared with the evaluated output as canonical JSON. Every other fence has one row in
   `ci/docs-examples.pending` (`pending`, `manual` or `held`); none of those is a pass, and held
   fences are listed as not evaluated on every run.
-- **Pinned inputs.** The fence's one `builtins.getFlake "github:sini/gen"` is replaced by the hub
-  at its committed HEAD, and the source is evaluated with `--option pure-eval true`, so the only
-  inputs a fence can reach are the hub's locked ones. An unpinned fetch is refused by the evaluator
+- **Pinned inputs.** The fence's one hub input, `builtins.getFlake "github:sini/gen"` or
+  `builtins.fetchGit "https://github.com/sini/gen"`, is replaced by the hub at its committed HEAD
+  (a `git+file` flake reference, or a fetchGit of the checkout with that `rev`), and the source is
+  passed by `--expr` and evaluated with `--option pure-eval true`, so the only inputs a fence can
+  reach are the hub's pinned ones. An unpinned fetch is refused by the evaluator
   (`'fetchTarball' requires a 'sha256' argument`).
 - **One pinned evaluator.** The app runs the upstream Nix that `ci/flake.lock` pins as
   gen-harness's `nix-upstream` input, the release the harness's `nix` column installs, and the
