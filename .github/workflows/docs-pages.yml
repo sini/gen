@@ -6,10 +6,10 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs-pages.yml"]
+    paths: ["docs/**", "ci/flake.lock", ".github/workflows/docs-pages.yml"]
   pull_request:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs-pages.yml"]
+    paths: ["docs/**", "ci/flake.lock", ".github/workflows/docs-pages.yml"]
   workflow_dispatch:
 
 permissions:
