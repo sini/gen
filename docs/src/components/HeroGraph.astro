@@ -2221,6 +2221,31 @@ const description = live
     }
   }
 
+  /* Wider than the 516px figure it was set at (stacked on a tablet), the figure's text grows
+     with it, as the graph's labels do, so the result and the code keep their proportions. */
+  @container (min-width: 520px) {
+    .narrator {
+      font-size: calc(100cqi * 18 / 516);
+    }
+    .bar {
+      font-size: calc(100cqi * 13 / 516);
+      line-height: calc(100cqi * 18 / 516);
+    }
+    .body {
+      line-height: calc(100cqi * 16 / 516);
+    }
+    .reserve {
+      min-height: calc(100cqi * 32 / 516);
+    }
+    .head {
+      min-height: calc(100cqi * 19 / 516);
+    }
+    .answers {
+      font-size: calc(100cqi * 10.5 / 516);
+      line-height: calc(100cqi * 14 / 516);
+    }
+  }
+
   .answer {
     grid-area: 1 / 1;
     display: flex;
