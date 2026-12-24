@@ -6,6 +6,10 @@ description: Declare kinds with typed options, keep registries of instances with
 A deployment has hosts, and an `admin` kind that inherits from `user`. Each user names the host that
 holds their home directory, and reading that field returns the host.
 
+Save this as `hosts-and-admins.nix`. With plain Nix (no flakes), replace
+`(builtins.getFlake "github:sini/gen").lib.roster` with
+`import (builtins.fetchGit "https://github.com/sini/gen") { }`.
+
 ```nix title="hosts-and-admins.nix"
 let
   gen = (builtins.getFlake "github:sini/gen").lib.roster;
@@ -61,9 +65,7 @@ $ nix eval --impure --json --file hosts-and-admins.nix
 
 A **kind** is a named set of typed options, like a NixOS submodule type with a name. A **registry**
 is an option holding the instances of one kind, keyed by name. Each instance gets its kind's
-defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`. Without flakes,
-`import (builtins.fetchGit "https://github.com/sini/gen") { }` returns the same roster as
-`(builtins.getFlake "github:sini/gen").lib.roster`.
+defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`.
 
 ## What you can do
 
@@ -78,7 +80,7 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`. Without flakes,
 | Refine an option | `schema.refined type [ schema.refinements.tcpPort ]`, `checkRefinements` | Narrow an option's type with named runtime predicates such as `positive`, `nonEmpty` and `tcpPort` |
 | Reference | `declarationOf "<kind>"`, `mkFieldDeclaration`, `isFieldDeclaration` | An option whose value is another instance, given by name or by value |
 | Document | `renderDocs` | Render a kind's options as documentation |
-| Mint identities | `identity.hashIdentity kind labels valueOf` | A stable `kind:digest` string for any labelled value |
+| Mint identities | `identity.hashIdentity kind labels valueOf` | A stable `kind:digest` string for labelled inert data |
 | Compare kinds | `kindEq` | Whether two kind values are the same declaration |
 | Kind lineage | `ancestorsForKind` | A kind's transitive ancestors, each once, every kind before its own ancestors |
 | Comparable functions | `algebra.mkIntensional`, `conservativeEq`, `identityOf` | Give a function an identity so it can be compared |
@@ -90,15 +92,17 @@ defaults (`web-1.system`, `deploy.sudo`) and an `id_hash`. Without flakes,
 `id_hash` is the kind's name, a colon, and a SHA-256 digest of the kind's identity together with the
 instance's top-level options of type string, integer, boolean or float, its `name` included. Options
 inside a nested group, and options of other types such as `port` or `enum`, are not part of it.
-(Aspects are identified by their declared path.) Within that scope, identity follows from content:
+Aspects are identified by their declared path (see [Aspects](/features/aspects/)). Within that
+scope, identity follows from content:
 
 - Evaluating the same instance twice gives the same `id_hash`.
 - A `host` and a `user` with identical values have different hashes, because the kind is part of the
   digest.
 - Key order does not matter.
 
-Compare instances by `id_hash`. Nix's `==` on module values can recurse forever or fail, and a
-string comparison always terminates. An option marked `identity = false` is left out of the digest.
+Compare instances by `id_hash` to check whether two entries share the same kind and top-level
+scalar identity fields. Nix's `==` on module values can recurse forever or fail, while a string
+comparison always terminates. An option marked `identity = false` is left out of the digest.
 
 `hashIdentity` mints the same kind of identity for data outside a registry (partial expression, with
 `gen` bound to the roster):
@@ -110,7 +114,7 @@ gen.identity.hashIdentity "host" [ "name" ] (label: { name = "db-1"; }.${label})
 
 Only inert data gets an identity: strings, booleans, integers, floats below 2^53 in magnitude,
 `null`, and lists and attribute sets of them. A function, a path or a derivation has no total
-encoding, so it gets no identity and the call fails, naming the kind and the label:
+encoding, so it gets no identity and the call fails, naming the kind and the label (error output):
 
 ```
 identity: a lambda in an identity position; kind "host", label "check"
@@ -119,8 +123,8 @@ identity: a lambda in an identity position; kind "host", label "check"
 The message never prints the rejected value. The encoder is private, so every library that mints an
 identity follows the same rules.
 
-See [Stable Identity for Everything](/understand/identity/) for why Gen gives every value an
-identity.
+See [Stable Identity for Everything](/understand/identity/) for how Gen identifies registry
+instances and nodes.
 
 ### References
 
@@ -128,7 +132,7 @@ identity.
 `refs.<option>` on `mkInstanceRegistry`. The value can be written as the host's name (`"web-1"`) or
 as the host itself (`config.hosts.web-1`). Either way, reading it returns the registry entry.
 
-A name with no entry fails with an error listing the names that exist:
+A name with no entry fails with an error listing the names that exist (error output):
 
 ```
 gen-schema: ref field 'home' on kind 'admin': reference 'web-3' not found in instance registry (available: db-1, web-1)
@@ -146,13 +150,13 @@ nixpkgs submodule does, is refused, because two declarations may not both state 
 `nameOption = "caller"` gen-schema declares no `name` option, so your declaration is the only one, and
 its type, `default` and `apply` are yours. The `name` module argument (the attribute key) is supplied in
 both modes. Both `mkInstanceRegistry` and `mkInstanceType` take the option, and any other value is
-refused by name:
+refused by name (error output):
 
 ```
 gen-schema.mkInstanceRegistry: unknown nameOption "callers" (one of ["schema","caller"])
 ```
 
-In a module (partial snippet):
+In a module with `gen`, `kinds.spool`, `mkOption` and `types` in scope (partial snippet):
 
 ```nix
 options.spools = gen.schema.mkInstanceRegistry {
