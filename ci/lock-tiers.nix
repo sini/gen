@@ -10,10 +10,12 @@
 # the output between the markers.
 #
 # A MISSING OR DOUBLED MARKER IS RED, never an empty block equal to an empty render. The in-cell arming
-# runs on every build, each seed a delta against the live render: a document with its tier rows moved
-# between layers, a lock with one declared edge removed, and a document with its markers removed or
-# doubled each refuse, while a document carrying the live render is accepted. A seed that changed nothing is itself red,
-# so an arm cannot pass by not having been planted.
+# runs on every build, each seed a delta against the live render: a document with its layers flattened
+# into one, a lock with one declared edge removed, and a document with its markers removed or its end
+# marker doubled each refuse, while a document carrying the live render is accepted. A fixture lock
+# whose edges are a two-segment `follows` path and a string edge to an aliased node key is read
+# through the same resolver, so the `follows` limb the live lock never takes is exercised too. A seed
+# that changed nothing is itself red, so an arm cannot pass by not having been planted.
 {
   gen,
   lib,
@@ -22,12 +24,22 @@
 let
   roster = gen.lib.roster;
   members = map (k: "gen-" + k) (builtins.filter (k: k != "strata") (builtins.attrNames roster));
-  factsOf =
-    lock:
+
+  # The hub's own lock resolver, read through the standalone entry's `wire` seam exactly as
+  # `ci/hub-entry.nix` reads it: `dep = segs: segs` keeps every default a path, so nothing is fetched.
+  resolve =
+    (import "${gen}" {
+      dep = segs: segs;
+      wire = args: args;
+    }).fetch.resolve;
+
+  factsFor =
+    members: lock:
     import ./lock-facts.nix {
-      inherit lock members;
+      inherit lock members resolve;
       inherit (roster) graph;
     };
+  factsOf = factsFor members;
 
   lock = builtins.fromJSON (builtins.readFile ../flake.lock);
   facts = factsOf lock;
@@ -82,7 +94,7 @@ let
   wrap = block: "before\n" + begin + block + end + "\nafter\n";
   controlDoc = wrap rendered;
 
-  # Rows: the blank lines between layers removed, so every row reads as one layer.
+  # Layers: every blank line removed, so the rows read as one layer.
   seededRowsBlock = builtins.replaceStrings [ "\n\n" ] [ "\n" ] rendered;
   seededRowsDoc = wrap seededRowsBlock;
 
@@ -100,9 +112,33 @@ let
   };
   seededFacts = factsOf seededLock;
 
-  # Markers: both removed, and the begin marker doubled.
+  # Markers: both removed, and the end marker doubled in place, so a `blockOf` that tolerated a
+  # second marker would find a block here rather than refuse.
   unmarkedDoc = builtins.replaceStrings [ begin end ] [ "" "" ] controlDoc;
-  doubledDoc = begin + controlDoc;
+  doubledDoc = builtins.replaceStrings [ end ] [ (end + end) ] controlDoc;
+
+  # Follows: `gen-b`'s one input, declared as `gen-c`, follows the two-segment path
+  # `[ "gen-c" "gen-a" ]`, and `gen-c`'s input is a string edge to the aliased node key `gen-a_1`.
+  # Both resolve to `gen-a`. Resolving `gen-b`'s input by its declared name from the root, or reading
+  # the node key as the root input's name, gives a different graph.
+  followsLock = {
+    root = "root";
+    version = 7;
+    nodes = {
+      root.inputs = {
+        gen-a = "gen-a_1";
+        gen-b = "gen-b";
+        gen-c = "gen-c";
+      };
+      gen-a_1 = { };
+      gen-b.inputs.gen-c = [
+        "gen-c"
+        "gen-a"
+      ];
+      gen-c.inputs.gen-a = "gen-a_1";
+    };
+  };
+  followsFacts = factsFor [ "gen-a" "gen-b" "gen-c" ] followsLock;
 
   gate = {
     markers-present = committed != null;
@@ -122,6 +158,22 @@ let
     arming-markers-seed-applied = unmarkedDoc != controlDoc;
     arming-markers-refused = !(verdict unmarkedDoc facts);
     arming-doubled-marker-refused = !(verdict doubledDoc facts);
+    arming-follows-resolved =
+      followsFacts.libraries.gen-b.dependsOn == [ "gen-a" ]
+      && followsFacts.libraries.gen-c.dependsOn == [ "gen-a" ]
+      &&
+        followsFacts.libraries.gen-a.directDependents == [
+          "gen-b"
+          "gen-c"
+        ]
+      &&
+        followsFacts.layers == [
+          [ "gen-a" ]
+          [
+            "gen-b"
+            "gen-c"
+          ]
+        ];
   };
   gateKeys = builtins.attrNames gate;
   failed = builtins.filter (k: gate.${k} != true) gateKeys;
