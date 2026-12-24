@@ -32,12 +32,12 @@ import WhyFigure from '../../components/home/WhyFigure.astro';
 
 <Jump links={[["Example", "#in-practice"], ["Libraries", "#architecture"], ["Get started", "#get-started"]]} />
 
-<Section kicker="The ideas behind Gen" title="Composition, from an art to a science." split pace="band">
+<Section kicker="The ideas behind Gen" title="The science of composition. The art of expression." split pace="band">
 <PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
 Science is what we understand well enough to explain to a computer. Art is everything else we do.
 </PullQuote>
 <Fragment slot="lede">
-Knuth wrote that about a corner of mathematics that had gone from requiring brilliant insight to following a procedure. Nix composition has long been an art: merge order, override tricks, and relationships that live in someone's head. Gen makes it a science. Each problem underneath has a settled answer in the literature. Scope graphs formalize name resolution; well-founded logic gives recursive rules a meaning; demand-driven evaluation with early cutoff lets computation follow what changed. Gen brings those ideas together in pure Nix. [The reading list](/reference/reading-list/) traces the ideas back to their sources.
+The relationships are the design: which service depends on which, what runs where, which rule holds and why. None of it belongs in import order, override tricks or someone's memory. In Gen you write it down as identities, relationships, rules and types, and a formal graph and query model in pure Nix works out the rest. Scope graphs resolve names, well-founded logic gives recursive rules a meaning, and demand-driven evaluation with early cutoff recomputes only what changed. Explained well enough for a computer, the design is plain to the next reader too. The machinery takes the arcane, so you can say what you mean, from the smallest detail to the whole fleet. [The reading list](/reference/reading-list/) traces each idea to its source.
 </Fragment>
 
 <div class="not-content story">
