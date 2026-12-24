@@ -1,6 +1,6 @@
 ---
 title: "Kahn (1974) -- The Semantics of a Simple Language for Parallel Programming"
-description: "Our reading of The Semantics of a Simple Language for Parallel Programming.."
+description: "A summary of The Semantics of a Simple Language for Parallel Programming and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -8,7 +8,7 @@ import { Aside } from '@astrojs/starlight/components';
 <Aside type="note" title="The paper">
 G. Kahn, "The Semantics of a Simple Language for Parallel Programming.," *IFIP Congress*, 1974.
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -51,40 +51,40 @@ Section 5 establishes results on parallel program schemata (uninterpreted networ
 
 - **Deadlock analysis via the length function.** The continuous `length` mapping from D-omega to the completed naturals enables deadlock proofs: if length(X) satisfies an equation whose only solution is infinity, all processes run forever.
 
-## How gen uses this
+## How Gen uses this
 
-gen takes Kahn's demand discipline, with monotone data produced incrementally as it is requested, and does not take KPN determinism. Kahn's determinism comes from each channel having exactly one writer. gen's channels are cells that several views can write, so their determinism comes from a canonical ordering of each cell's contents instead.
+Gen takes Kahn's demand discipline — monotone data produced incrementally as it is requested — and does not take KPN determinism. Kahn's determinism comes from each channel having exactly one writer. Gen's channels can have multiple writers, so KPN single-writer semantics do not apply.
 
 ### gen-graph
 
-gen-graph queries take accessor functions (`edges`, `parent`, `nodes`, `nodeData`) instead of materialised data. Wired to gen-scope's memoised `result.get`, each `edges id` call evaluates only the node it visits. Traversals such as `reachableFrom` and `canReach` (breadth-first through `builtins.genericClosure`) force only the nodes they reach. This matches Kahn's model of a station producing output incrementally as input arrives: gen-graph requests edges on demand and gen-scope produces them lazily.
+`gen-graph` queries take accessor functions (`edges`, `parent`, `nodes`, `nodeData`) instead of materialised data. Wired to `gen-scope`'s memoised `result.get`, each `edges id` call evaluates only the node it visits. Traversals such as `reachableFrom` and `canReach` (breadth-first through `builtins.genericClosure`) force only the nodes they reach. This matches Kahn's model of a station producing output incrementally as input arrives: `gen-graph` requests edges on demand and `gen-scope` produces them lazily.
 
-gen-graph's pre-order traversals (`foldPreorder`, `expandPreorder`, `foldReach`) cite Kahn 1974 for the same property. A frame is forced only when the traversal reaches it, so its successors can be generated on demand, and a key already marked visited prunes its whole subtree without forcing it.
+`gen-graph`'s pre-order traversals (`foldPreorder`, `expandPreorder`, `foldReach`) cite Kahn 1974 for the same property. A frame is forced only when the traversal reaches it, so its successors can be generated on demand, and a key already marked visited prunes its whole subtree without forcing it.
 
 - Accessor functions play the part of Kahn channels: data flows through function calls, with no shared state.
 - A `builtins.genericClosure` traversal is a station consuming channel data as it arrives.
-- Nix's lazy evaluation is Kahn's delay rule: "start unfolding a recursive call when output is requested, not when input is presented" (S4).
-- gen-scope's memoisation on each node's `_eval` plays the part of channel history: once produced, a value persists.
+- Nix's lazy evaluation is Kahn's delay rule: "start unfolding a recursive call when output is requested, not when input is presented" (§4).
+- `gen-scope`'s memoisation on each node's `_eval` plays the part of channel history: once produced, a value persists.
 
 ### gen-product
 
-gen-product builds graph products (cartesian, tensor, strong, lexicographic) as accessor-graphs, lazy in and lazy out, and cites Kahn 1974 for demand-driven accessors. Its containment chains and adjacency never force a factor's nodes or a slice's structure, with one documented exception in membership testing.
+`gen-product` builds graph products (cartesian, tensor, strong, lexicographic) as accessor-graphs, lazy in and lazy out, and cites Kahn 1974 for demand-driven accessors. Its containment chains and adjacency never force a factor's nodes or a slice's structure, with one documented exception in membership testing.
 
 ### gen-view: channels with several writers
 
-gen-view materialises views into cells keyed by scope and channel. Two views may write the same cell, which is the ordinary case. Kahn's single-writer condition therefore does not hold, and gen does not rely on KPN semantics for determinism. A cell's contents are ordered by each producing definition's fixed sort key, never by arrival, so every valid schedule gives the same result.
+`gen-view` materialises views into cells keyed by scope and channel. Two views may write the same cell, which is the ordinary case. Kahn's single-writer condition therefore does not hold, and `gen-view` does not rely on KPN semantics for determinism. When two views write one cell, `gen-view` returns both results in an order determined by the names given to the units; it does not merge them.
 
 ### Monotonicity and the delay rule
 
-Kahn's central observation is that monotone processes can run on partial input and produce partial output (S2.2.4a). gen-scope's demand-driven evaluation relies on the same property: a node's attributes can begin producing output before every contributing node has been evaluated. Nix is single-threaded, and Kahn's corollary to Property 2, that a parallel program can be simulated sequentially under fair scheduling, says a sequential lazy evaluation gives the same result, provided every demanded thunk is eventually forced.
+Kahn's central observation is that monotone processes can run on partial input and produce partial output (§2.2.4a). `gen-scope`'s demand-driven evaluation relies on the same property: a node's attributes can begin producing output before every contributing node has been evaluated. Nix is single-threaded, and Kahn's corollary to Property 2, that a parallel program can be simulated sequentially under fair scheduling, says a sequential lazy evaluation gives the same result, provided every demanded thunk is eventually forced.
 
-Property 1, the minimal solution as the limit of a Kleene ascending chain, is the model for circular attributes. gen-scope's `circular` iterates from a declared bottom element until the value is stable, and monotonicity of the step guarantees convergence.
+Property 1, the minimal solution as the limit of a Kleene ascending chain, is the fixed-point shape behind circular attributes. `gen-scope`'s `circular` iterates from a declared `bottom` over a finite-height partial order (`carrier = { bottom, leq, height, quotient }`) until the value stops changing. Convergence requires both finite height and a monotone step; Gen checks that each observed step ascends under `leq` and refuses ascents past `height`, while monotonicity over all comparable inputs is the author's unchecked obligation.
 
 ## Appendix: Follow-up Work
 
 ### Unexploited Ideas
 
-- **Deadlock analysis through the length function (S3, Example 2).** Kahn proves deadlock freedom by showing that channel lengths satisfy equations whose only solution is infinity. gen has no static liveness analysis for data flowing between scopes. A circular dependency that cannot converge shows up as Nix's infinite-recursion error or an iteration cap. The length-function technique could classify flows statically as guaranteed to produce output or guaranteed to deadlock.
+- **Deadlock analysis through the length function (S3, Example 2).** Kahn proves deadlock freedom by showing that channel lengths satisfy equations whose only solution is infinity. Gen has no static liveness analysis for data flowing between scopes. A circular dependency that cannot converge shows up as Nix's infinite-recursion error or an iteration cap. The length-function technique could classify flows statically as guaranteed to produce output or guaranteed to deadlock.
 
 - **Schema equivalence (S5, Theorems 1-4).** Kahn proves that uninterpreted schemata have decidable equivalence and unique minimal forms. Applied to aspect composition graphs, Theorem 2 could identify two arrangements of include edges that produce the same data flow, and find redundant edges.
 
@@ -102,8 +102,8 @@ Property 1, the minimal solution as the limit of a Kleene ascending chain, is th
 
 ### Research Directions
 
-- **Non-determinism.** Kahn notes (S6) that his model "can produce only determinate programs" and that extending it to non-deterministic programs is "far from obvious". gen's results do not depend on evaluation order. A future feature whose winner depended on evaluation order would introduce non-determinism, and Kahn's WARN primitive (S6, iv), which outputs on either of two input events, is a prototype of non-deterministic merge. Knowing the boundary of determinism would show which future features are safe.
+- **Non-determinism.** Kahn notes (S6) that his model "can produce only determinate programs" and that extending it to non-deterministic programs is "far from obvious". Gen's results do not depend on evaluation order. A future feature whose winner depended on evaluation order would introduce non-determinism, and Kahn's WARN primitive (S6, iv), which outputs on either of two input events, is a prototype of non-deterministic merge. Knowing the boundary of determinism would show which future features are safe.
 
 - **Quantitative flow analysis.** Kahn's length function is qualitative (finite or infinite). Tracking the volume of data flowing between scopes would point to flows worth caching or batching.
 
-- **A categorical formulation.** Kahn's framework is implicitly categorical: continuous functions form a category and parallel composition is a tensor. Stating gen's data-flow operations as morphisms in a category of scope-indexed channels would support algebraic reasoning about network transformations, connecting to Mokhov 2017's algebraic graphs.
+- **A categorical formulation.** Kahn's framework is implicitly categorical: continuous functions form a category and parallel composition is a tensor. Stating Gen's data-flow operations as morphisms in a category of scope-indexed channels would support algebraic reasoning about network transformations, connecting to [Mokhov (2017)](/reference/papers/mokhov-2017-algebraic-graphs/)'s algebraic graphs.
