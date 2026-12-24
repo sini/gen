@@ -11,19 +11,24 @@ Model six services and the services each one depends on, ask six graph questions
 and run the whole file in plain Nix without leaving this page. Then add a second relation,
 containment, over a set of hosts.
 
+Start in a fresh empty directory (so you do not overwrite `services.nix` from
+[Getting Started](/guides/getting-started/)). Enable `nix-command` in Nix; the first run fetches
+Gen from GitHub (pin a `rev` in `builtins.fetchGit` for reproducibility). If you switch to the
+commented `builtins.getFlake` line, also enable `flakes` and pass `--impure` to `nix eval`.
+
 <Steps>
 
 1. ##### Load `gen-graph` and declare the nodes
 
-   Start a file named `services.nix`. Load Gen with `builtins.fetchGit` (or, with flakes,
-   `(builtins.getFlake "github:sini/gen").lib.roster`), and declare your nodes as an ordinary Nix
-   attribute set. `type` is a field you chose; `gen-graph` gives it no meaning (partial excerpt of
-   `services.nix`):
+   Steps 1, 2 and 3 concatenate in order into one file named `services.nix` (the complete file is
+   also collapsed after step 3). Load the Gen hub roster with `builtins.fetchGit` and declare your
+   nodes as an ordinary Nix attribute set. `type` is a field you chose; `gen-graph` gives it no
+   meaning (partial excerpt 1 of 3 for `services.nix`):
 
    ```nix
    let
      gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
-     # With flakes: gen = (builtins.getFlake "github:sini/gen").lib.roster;
+     # With flakes (run with --impure): gen = (builtins.getFlake "github:sini/gen").lib.roster;
      graph = gen.graph;
 
      services = {
@@ -38,8 +43,10 @@ containment, over a set of hosts.
 
 2. ##### Relate them with an accessor record
 
-   The accessor record tells `gen-graph` where the edges are. `edges` is all a traversal needs.
-   `nodeData` lets a query read the other attributes (partial excerpt of `services.nix`):
+   The **accessor record** tells `gen-graph` how to read your data. `edges` is all `reachableFrom`
+   needs; whole-graph queries such as `roots`, `leaves` and `cycles` also read `nodes`, `select`
+   reads `nodeData`, and containment walks such as `ancestorsOf` read `parent` (partial excerpt 2
+   of 3 for `services.nix`):
 
    ```nix
      g = {
@@ -52,7 +59,8 @@ containment, over a set of hosts.
 
 3. ##### Read the result back and evaluate
 
-   Close `services.nix` with the queries you want to run (partial excerpt of `services.nix`):
+   Close `services.nix` with the queries you want to run (partial excerpt 3 of 3 for
+   `services.nix`):
 
    ```nix
    in
@@ -62,18 +70,57 @@ containment, over a set of hosts.
      webDeps      = graph.reachableFrom g "web";                # (3)
      dbImpact     = graph.dependents { } g "db";                # (4)
      backendNodes = graph.select g (d: d.type == "backend");    # (5)
-     hasCycles    = graph.cycles g != [ ];
+     hasCycles    = graph.cycles g != [ ];                      # (6)
    }
    ```
 
-   1. Nodes that nothing depends on.
-   2. Nodes that depend on nothing.
+   1. Nodes with no incoming edges — here, entry points that no other service lists in `deps`.
+   2. Nodes with no outgoing edges — here, datastores that depend on nothing.
    3. Everything `web` needs, transitively.
    4. Everything that needs `db`. `dependents` takes an options set first, and `{ }`
       selects the defaults.
    5. A query over `nodeData`. It reads each node's `type` field.
+   6. Returns `true` if any cycle exists in the service dependency graph.
 
-   Evaluate `services.nix`:
+   <details>
+   <summary>Complete `services.nix`</summary>
+
+   ```nix title="services.nix"
+   let
+     gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
+     # With flakes (run with --impure): gen = (builtins.getFlake "github:sini/gen").lib.roster;
+     graph = gen.graph;
+
+     services = {
+       web    = { deps = [ "api" ];         type = "frontend";  };
+       api    = { deps = [ "db" "cache" ];  type = "backend";   };
+       worker = { deps = [ "db" "queue" ];  type = "backend";   };
+       db     = { deps = [ ];               type = "datastore"; };
+       cache  = { deps = [ ];               type = "datastore"; };
+       queue  = { deps = [ ];               type = "datastore"; };
+     };
+
+     g = {
+       edges    = id: services.${id}.deps or [ ];
+       parent   = _: null;
+       nodes    = builtins.attrNames services;
+       nodeData = id: services.${id};
+     };
+   in
+   {
+     entryPoints  = graph.roots g;
+     datastores   = graph.leaves g;
+     webDeps      = graph.reachableFrom g "web";
+     dbImpact     = graph.dependents { } g "db";
+     backendNodes = graph.select g (d: d.type == "backend");
+     hasCycles    = graph.cycles g != [ ];
+   }
+   ```
+
+   </details>
+
+   Evaluate `services.nix` (`nix eval --file` runs in impure mode by default so `builtins.fetchGit`
+   can fetch the repository):
 
    ```console
    $ nix eval --json --file services.nix
@@ -95,12 +142,12 @@ containment, over a set of hosts.
 ## A second relation
 
 `g` declares `parent = _: null`, so no node has a container. Give the nodes a real
-containment relation and `ancestorsOf` answers questions about it:
+containment relation and `ancestorsOf` walks `parent` upwards:
 
 ```nix title="hosts-parent.nix"
 let
   gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
-  # With flakes: gen = (builtins.getFlake "github:sini/gen").lib.roster;
+  # With flakes (run with --impure): gen = (builtins.getFlake "github:sini/gen").lib.roster;
   graph = gen.graph;
 
   hosts = {
