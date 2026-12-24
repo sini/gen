@@ -1,94 +1,129 @@
 ---
 title: Getting Started
-description: The shortest path from an empty flake to a resolved graph.
+description: Find every service a web server depends on with one Gen library and four Nix records.
 source:
   - README.md
 ---
 
-import { Steps, Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<Aside type="caution">gen is pre-release and its API is still changing.</Aside>
+Your web server calls one API. The API uses a cache and a database. If you change the
+database, does that affect the web server? Ask `gen-graph` to follow the dependencies.
 
-gen is a set of small Nix libraries, and you can use any one of them on its own. This guide
-takes `gen-graph`, gives it four nodes, and asks two questions about them. You need a flake
-and ten lines of data. No nixpkgs input is required.
+Start in an empty directory. The first run fetches the library from GitHub over HTTPS.
+Both routes use the same data. You don't need to load the nixpkgs package collection.
 
-<Steps>
+Enable the Nix command line by adding `extra-experimental-features = nix-command` to
+`~/.config/nix/nix.conf`. For a single run, put
+`--extra-experimental-features nix-command` between `nix` and `eval` instead.
 
-1. ##### Add one library
+## Describe the services
 
-   Every gen library is a flake that exports a `.lib`. `gen-graph` answers graph queries:
+Save this as `services.nix`. It takes the graph library as an argument so you can choose
+how to load it.
 
-   ```nix
-   # flake.nix
-   {
-     inputs.gen-graph.url = "github:sini/gen-graph";
+```nix title="services.nix"
+graph:
+let
+  services = {
+    web = { deps = [ "api" ]; };
+    api = { deps = [ "cache" "database" ]; };
+    cache = { deps = [ "database" ]; };
+    database = { deps = [ ]; };
+  };
 
-     outputs = { gen-graph, ... }:
-       let
-         graph = gen-graph.lib;
+  g = {
+    nodes = builtins.attrNames services;
+    edges = id: services.${id}.deps;
+  };
+in
+{
+  reachableFromWeb = graph.reachableFrom g "web";
+  roots = graph.roots g;
+}
+```
 
-         myData = {                                        # (1)
-           web = { deps = [ "api" ]; };
-           api = { deps = [ "cache" "database" ]; };
-           cache = { deps = [ "database" ]; };
-           database = { deps = [ ]; };
-         };
+## Choose how to run it
 
-         g = {                                             # (2)
-           edges = id: myData.${id}.deps or [ ];
-           parent = id: myData.${id}.parent or null;
-           nodes = builtins.attrNames myData;
-           nodeData = id: myData.${id};
-         };
-       in
-       {
-         reachableFromWeb = graph.reachableFrom g "web";   # (3)
-         roots = graph.roots g;
-       };
-   }
-   ```
+### Plain Nix
 
-   1. `myData` is your own data. None of its field names mean anything to gen.
-   2. `g` is an accessor record: four functions that tell gen-graph how to read your data.
-      `edges` returns the nodes a node points to, `parent` returns its container, `nodes`
-      lists every node and `nodeData` returns a node's attributes.
-   3. Each output is a query over `g`.
+Save this file beside `services.nix`. It fetches just the graph library and lets that
+library load its own dependencies.
 
-2. ##### Ask it a question
+```nix title="default.nix"
+let
+  graph = import (builtins.fetchGit "https://github.com/sini/gen-graph") { };
+in
+import ./services.nix graph
+```
 
-   ```sh
-   nix eval --json .#reachableFromWeb
-   # ["api","cache","database"]
+This fetch follows the repository's default branch. Use `--impure` because the URL
+doesn't pin a revision. Run this from the same directory:
 
-   nix eval --json .#roots
-   # ["web"]
-   ```
+```console
+$ nix eval --impure --json --file default.nix
+{"reachableFromWeb":["api","cache","database"],"roots":["web"]}
+```
 
-   `web` depends on the three listed nodes, directly or through other nodes. `web` is the
-   only node that no other node points to.
+For a reproducible input, replace the quoted URL in `builtins.fetchGit` with
+`{ url = "https://github.com/sini/gen-graph"; rev = "c2dd5b448296daff9719e842ee4654a026f0065d"; }`.
+The revision selects the exact source used for this example.
 
-</Steps>
+### With a flake
+
+Use this file instead of `default.nix`. Set the configuration line above to
+`extra-experimental-features = nix-command flakes` or pass
+`--extra-experimental-features "nix-command flakes"` for each run.
+If the directory is in a Git repository, run `git add flake.nix services.nix` before evaluating
+so Nix can see both files.
+
+```nix title="flake.nix"
+{
+  inputs.gen-graph.url = "github:sini/gen-graph";
+  outputs = { gen-graph, ... }: import ./services.nix gen-graph.lib;
+}
+```
+
+Ask for each answer by name. The first run records your inputs in `flake.lock`.
+
+```console
+$ nix eval --json .#reachableFromWeb
+["api","cache","database"]
+$ nix eval --json .#roots
+["web"]
+```
+
+The plain import of `sini/gen-graph` and the flake's `gen-graph.lib` both give
+you the graph library. To load the [whole hub](/reference/libraries/#plain-nix),
+use `gen = import (builtins.fetchGit "https://github.com/sini/gen") { };`.
+The same library is then available as `gen.graph`.
 
 ## What just happened
 
-`myData` held the nodes, and its `deps` fields held the edges between them. `g` told
-gen-graph how to read both from data you already had. `reachableFrom` and `roots` are
-queries over that relation. gen-graph keeps no copy of the graph.
+`web` lists only `api`, but `reachableFrom` followed the next edges too. It found the
+database through both the API and the cache and returned it once. So yes, the web server
+depends on the database. A **root** is a node that no other node points to. Here that is
+`web` alone.
 
-The rest of gen builds on the same model. Hosts, users and features are nodes, the
-relations between them are edges, and you get results by querying the graph.
+Gen reads your existing data through an *accessor record*. In `g`, `nodes` is a list
+and `edges` is a function that returns one service's direct dependencies. You choose
+the field names. To use your own records, change where `edges` looks. Queries that need
+containment or attributes can also take `parent` and `nodeData`.
+[Your First Graph](/guides/first-graph/) uses `parent` to find a host's environment
+and `nodeData` to select services by type.
 
-Every gen library runs its test suite on every push under three evaluators: upstream Nix,
-Determinate Nix and Lix, each pinned to its latest release. See [Trust](/trust/).
+Try removing `"database"` from the API's list and run the same command again. The
+database still appears because the cache needs it.
 
 ## Where to go next
 
 <CardGrid>
   <LinkCard title="Your First Graph" href="/guides/first-graph/"
-    description="More queries, a second relation, and reading attributes back out." />
-  <LinkCard title="Add gen to a Flake" href="/guides/flake/"
-    description="Use one library, or wire the hub to build NixOS systems." />
+    description="Find the dependents of a service and add a second relation." />
+  <LinkCard title="Add Gen to a Flake" href="/guides/flake/"
+    description="Use one library or build NixOS systems with the hub." />
   <LinkCard title="Libraries" href="/reference/libraries/"
-    description="Every library and the features it provides." />
+    description="Choose a library for your next question." />
 </CardGrid>
+
+See [Trust](/trust/) for the checks each library runs on upstream Nix, Determinate Nix and Lix.
