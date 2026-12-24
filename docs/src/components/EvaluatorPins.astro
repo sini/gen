@@ -1,0 +1,6 @@
+---
+// The three evaluator versions from ci/flake.lock (src/evaluator-pins.mjs), rendered at build time.
+import { evaluatorPins } from '../evaluator-pins.mjs';
+const pins = evaluatorPins();
+---
+upstream Nix {pins.upstream}, Determinate Nix {pins.determinate} and Lix {pins.lix}

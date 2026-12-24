@@ -6,10 +6,13 @@ source:
   - VALIDATION.md
 ---
 
+import EvaluatorPins from '../../components/EvaluatorPins.astro';
+
 Every Gen library's test suite runs on each push under upstream Nix, Determinate Nix and Lix, each
-pinned to an exact release, and gen-harness reports each pin against that evaluator's newest
-release. This page lists the other guarantees Gen makes and the check behind
-each one, so you can decide whether to build on it.
+pinned to an exact release. The gen-harness revision in gen's own CI lock pins <EvaluatorPins />,
+and gen-harness's [evaluator-freshness report](https://github.com/sini/gen-harness/actions/workflows/ci.yml?query=branch%3Amain)
+reads each pin against that evaluator's newest release. This page lists the other guarantees Gen
+makes and the check behind each one, so you can decide whether to build on it.
 
 ## What Gen guarantees
 
