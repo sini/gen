@@ -78,6 +78,7 @@ one derived edge exists:
 $ nix eval --impure --json --file platform-inspector.nix \
     --apply 'i: i.why (builtins.toJSON [ "reaches" "web-1" "db-1" ])'
 {
+  "declarations": [],
   "derivations": [{
     "fired": [
       {"atom": "runsIn:web-1:prod", "sign": "pos", "verdict": "true"},
@@ -90,15 +91,18 @@ $ nix eval --impure --json --file platform-inspector.nix \
       "pos": ["runsIn:web-1:prod", "runsIn:db-1:prod"]
     }
   }],
-  "kind": "rule"
+  "facts": [],
+  "promotions": []
 }
 ```
 
-Each entry in `fired` is a condition of the rule with its verdict. Both hosts
-run in `prod` and the maintenance
-condition is false. The result has `kind = "rule"`. A declaration has
-`kind = "declaration"` and names its source site. If a declaration and a rule
-both support an edge, both are reasons for that edge.
+Each entry in `fired` is a condition of the rule with its verdict. Both hosts run in `prod` and the
+maintenance condition is false. The record lists every support of the edge: `derivations` holds the
+rules that fired, `declarations` the sites that declare the edge directly, `facts` the labelled facts
+that annotate it, and `promotions` the promoted proofs, each beside its head and minted identity.
+Here only a rule supports the edge, so the other lists are empty. An edge with both a declaration
+and a rule lists both. In SQL, the `edge` table's `hasRule` and `hasDeclaration` columns select
+edges by their kind of support, and the `why` column carries the same record.
 
 ## What you can do
 
@@ -146,11 +150,11 @@ flowchart LR
   n4["web-1<br/>host"]
   n5["web-2<br/>host"]
   n3 -->|"maintenance"| n0
+  n4 -.->|"reaches"| n2
   n2 -->|"runsIn"| n1
   n3 -->|"runsIn"| n0
   n4 -->|"runsIn"| n1
   n5 -->|"runsIn"| n0
-  n4 -.->|"reaches"| n2
 ```
 
 ### Reachability
