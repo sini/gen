@@ -69,9 +69,10 @@ The module language is the one NixOS uses: `options`, `config`, `mkDefault`, `mk
 
 ### Types
 
-Every Gen type is a record with a `name`, a `check` predicate and a `verify` function. `verify`
-returns `null` when the value fits and a message when it does not. Nested types name the position
-that failed (partial expressions, with `gen` bound to the roster):
+Every Gen type is a record with a `name`, a `verify` function and a `check` function. `verify`
+returns `null` when a value fits and a message when it does not; `check value result` returns
+`result` when `value` passes `verify` and throws that message otherwise. Nested types name the
+position that failed (partial expressions, with `gen` bound to the roster):
 
 ```nix
 gen.types.int.verify 22                              # null
