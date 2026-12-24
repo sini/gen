@@ -63,7 +63,7 @@ The module language is the one NixOS uses: `options`, `config`, `mkDefault`, `mk
 | Find mistakes | `.undeclared`, `.deprecations`, `lint` | Definitions with no option, deprecated options, and constructs outside the subset shared with nixpkgs |
 | Fold layers | `algebra.record.foldLayers`, `foldNestedLayers` | Merge ordered records field by field, with `replace`, `append` or `recursive` per field |
 | Inject arguments | `bind.wrap`, `bind.wrapAll`, `mkThunk`, `resolveThunks` | Give module functions extra arguments such as `host` |
-| Layered settings | `settings.mkSchema`, `resolveOne`, `resolveAll`, `assertAcyclic` | Resolve per-field values through ordered scopes, keeping each field's chain of sources |
+| Layered settings | `settings.mkSchema`, `resolveOne`, `resolveAll`, `assertAcyclic` (experimental) | Resolve per-field values through ordered scopes, keeping each field's chain of sources |
 
 ## Details
 
@@ -185,8 +185,14 @@ it is a required argument. See [Automatic Argument Injection](/understand/argume
 
 ### Layered settings
 
-A settings schema names its fields and how each merges. `resolveOne` folds ordered layers, least
-specific first, and keeps where each field's value came from:
+Layered settings resolve each field of a settings schema through ordered layers, least specific
+first, and keep where every value came from: the default, the environment, the host. It is a
+framework feature: a framework built on Gen gives each aspect its settings, and the fold, the
+provenance, the schema checks and the cycle refusal are Gen's general pieces, from gen-algebra,
+gen-types and gen-graph.
+
+The experimental gen-settings library runs the same fold today. A settings schema names its fields
+and how each merges, and `resolveOne` folds the layers:
 
 ```nix title="firewall-settings.nix"
 let
@@ -220,4 +226,4 @@ For how Gen's types relate to the NixOS module system, see
 ---
 
 **Provided by** gen-types (types), gen-merge (module merging and provenance), gen-algebra (layered
-records), gen-bind (argument injection) and gen-settings (layered settings).
+records), gen-bind (argument injection) and gen-settings (layered settings, experimental).

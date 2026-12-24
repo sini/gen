@@ -8,9 +8,8 @@ planned, not shipped.
 
 ## Now
 
-Gen is pre-release. Everything below ships today and is tested on every push under upstream
-Nix, Determinate Nix and Lix, and the APIs are still changing. The first framework built on the
-full toolkit is in progress, under Next.
+Everything below ships today and is tested on every push under upstream Nix, Determinate Nix and
+Lix. The first framework built on the full toolkit is under Next.
 
 - **Graphs and queries.** Reachability, ordering, cycles, path queries over edge labels, node
   selectors and product graphs. See [Graphs and Queries](/features/graphs/).
@@ -53,6 +52,7 @@ full toolkit is in progress, under Next.
 - **Gen's extensions for every module system.** Identity, argument injection, provenance and
   rules offered to modules written for any framework.
 - **Interactive graph tools.** Rendering and exploring a configuration's graph as you work on it.
-- **Layered settings.** Settings resolved against ordered override layers, with the full chain of
-  where each value came from, promoted from experimental.
+- **Layered settings as a framework feature.** Each aspect's settings resolved against ordered
+  override layers, with the full chain of where each value came from, built on Gen's layered fold,
+  type checks and cycle detection. It replaces the experimental gen-settings library.
 - **A first stable release.** A versioned API with a compatibility promise.
