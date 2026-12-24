@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the hero's data: run every query in queries.json against its fixture, and write
-each output, exactly as `nix eval --json` prints it, to out/<name>.json.
+each output, exactly as `nix eval --json` prints it, to out/<name>.json. Then write out/delta.json,
+the set difference between the two facts outputs.
 
 Each evaluation runs under a 12 GiB memory cap. Exit 137 is reported and stops the run.
 
@@ -36,3 +37,17 @@ for q in json.loads((here / "queries.json").read_text()):
     text = run(q["name"], ["nix", "eval", "--json", "--file", str(here / q["file"]), "--apply", q["apply"]])
     (out / f"{q['name']}.json").write_text(text)
     print(f"{q['name']}: {len(text)} bytes")
+
+# What the change did to the graph: the exact set difference between the two facts outputs.
+def facts(name):
+    f = json.loads((out / f"{name}.json").read_text())
+    return {n["id"] for n in f["nodes"]}, {(e["label"], e["src"], e["dst"], e["origin"]) for e in f["edges"]}
+(bn, be), (an, ae) = facts("before-facts"), facts("after-facts")
+edge = lambda e: {"label": e[0], "src": e[1], "dst": e[2], "origin": e[3]}
+delta = {
+    "nodes": {"before": len(bn), "after": len(an), "removed": sorted(bn - an), "added": sorted(an - bn)},
+    "edges": {"before": len(be), "after": len(ae), "unchanged": len(be & ae),
+              "removed": [edge(e) for e in sorted(be - ae)], "added": [edge(e) for e in sorted(ae - be)]},
+}
+(out / "delta.json").write_text(json.dumps(delta, indent=1) + "\n")
+print(f"delta: {len(be - ae)} removed, {len(ae - be)} added, {len(be & ae)} unchanged")
