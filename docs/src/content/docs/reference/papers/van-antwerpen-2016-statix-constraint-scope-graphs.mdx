@@ -78,10 +78,10 @@ the program, whereas Lemma 2 instantiates targets in a fixed graph.
 An undefined logic atom and a delayed name query are different answers.
 
 The later [Scopes as Types](/reference/papers/van-antwerpen-2018-scopes-as-types/)
-introduces Statix. Its record example (§2.3, figure 4, p. 114:9) gives
-the direction of Gen's `subtypeOf` test. A record of scope A is a subtype
-of one of scope B exactly when each visible field of B resolves in A
-to a field whose type is a subtype of the required type.
+introduces Statix. Its record example (§2.3, figure 4, p. 114:9) defines
+record subtyping over scopes: a record of scope A is a subtype of one of
+scope B exactly when each visible field of B resolves in A to a field
+whose type is a subtype of the required type.
 
 ## Further directions
 

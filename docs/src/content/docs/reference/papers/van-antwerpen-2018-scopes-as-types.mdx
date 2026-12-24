@@ -64,12 +64,6 @@ prevent some ordinary field lookups from helping construct the graph.
 
 ### gen-scope
 
-Gen's `subtypeOf` follows the record rule. A record represented by scope A
-is a subtype of the record represented by B exactly when every field
-visible in B resolves in A to a field whose type is a subtype of the
-required type. The direction runs from the requirements of B to the
-available fields of A.
-
 In `gen-scope/lib/calculus.nix`, `resolve` distinguishes three questions.
 The `witnesses` mode retains paths. The `visible` mode uses an order and a
 competition key to choose undominated answers. The `reachable` mode can
