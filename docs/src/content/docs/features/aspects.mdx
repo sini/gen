@@ -1,10 +1,15 @@
 ---
 title: Aspects
-description: Declare aspects, classify their keys, gate inclusion with guards, read the include graph and federate aspects from several flakes.
+description: Find the features a host inherits, choose which content to deliver and combine aspect graphs.
 ---
 
-A web server needs nginx, monitoring and SSH, and monitoring itself needs SSH. Each feature is an
-aspect, and each aspect carries content for one or more classes, here `nixos` and `terranix`.
+What does a host get when it selects only `webserver`? It gets nginx, monitoring and SSH.
+The web server includes monitoring, and monitoring includes SSH. Each feature is an
+**aspect**, a named bundle of configuration that can include other aspects.
+
+Save this as `webserver-aspects.nix`. The example uses the Gen flake. For plain Nix,
+replace the value of `gen` with `import (builtins.fetchGit "https://github.com/sini/gen") { }`.
+Run the command below the file with `nix-command` enabled. The flake route also needs `flakes`.
 
 ```nix title="webserver-aspects.nix"
 let
@@ -51,9 +56,9 @@ $ nix eval --impure --json --file webserver-aspects.nix
 }
 ```
 
-An **aspect** is a named bundle of configuration for one feature. It holds content per class, a
-list of other aspects it `includes`, and an identity. `graphFacts` turns a set of aspects into plain
-graph data, so every query on [Graphs and Queries](/features/graphs/) runs over it.
+Read `includesOf` for the direct edges. Only `monitoring` appears under `webserver`.
+The `webserverNeeds` query follows those edges all the way to `ssh`.
+Use `graphFacts` to supply the data for [other graph queries](/features/graphs/).
 
 ## What you can do
 
@@ -95,35 +100,41 @@ aspect with key `hardware/cpu/intel`. Two aspects share a key only when they sit
 | `unresolvedIncludesOf` | positions in `includes` holding inline content that is no node: content past the depth budget, a guard record, a module function, a deferred member |
 | `nodeData` | each aspect's value |
 
-A name in `includes` that matches no aspect fails with an error naming the aspect and the position:
+Change `"ssh"` to `"sshd"` in `aspects.monitoring.includes` and run the same command.
+The error names the aspect and the position of the missing reference:
 
 ```
-gen-aspects.includes (aspect 'webserver', include position 0): reference 'sshd' names no entry of the registry
+gen-aspects.includes (aspect 'monitoring', include position 0): reference 'sshd' names no entry of the registry (in prelude.identifierOf)
 ```
 
 ### Includes and delivery
 
-`includes` states edges between aspects, and delivery follows them: `project` gives a node the
-content of the aspects it lists and of everything they include. A consumer that
-needs the closure itself, to answer a question rather than to build, computes it as
-`webserverNeeds` does above. [Delivery](/features/delivery/) shows the full route from aspects to a
-built host.
+Use a name in `includes` to refer to a declared aspect. If you pass the aspect by value,
+Gen uses its key to find the declaration. A copy edited with `//` still carries the
+original key. Gen refuses the edited copy by name. To change the feature, declare
+a new aspect with its own key.
+
+`project` follows the include edges for you. It gives each node the content of the
+aspects it selects and those they include. The example asks for the dependencies
+themselves. [Delivery](/features/delivery/) shows how to build the host.
 
 ### Guards
 
-A guard includes content only in contexts that satisfy a predicate. It is written as a guard
-record, such as `guard (pred.has "host") { … }`, built from the `mkGuardVocab` vocabulary. A guard
-record is plain data: its condition and its body are terms of gen-algebra's first-order algebra,
-checked against the declared names, and `applyGuard` evaluates it. `guardKey` identifies the
-guard's condition and body, leaving out class content such as `nixos`. A guard declared in the
-aspect tree is identified by its path, like any aspect, so two guards at two paths are two aspects.
-Declare a guard as an aspect and include it by name. `project` delivers it through its instances,
-which you pass to `project`; without them it refuses by name.
+Use a guard when a feature applies only in certain contexts. Write its condition and
+body as data with `mkGuardVocab`. The vocabulary checks the names in those terms.
+`applyGuard` interprets them. Class content such as `nixos` stays an ordinary module.
 
-A context closure such as `{ host, ... }: { nixos = ...; }` is not a guard. gen-aspects tells it
-apart from a module function by its arguments and refuses it by name. A framework that accepts
-closures lowers them through [gen-rules](/reference/libraries/) before they reach gen-aspects;
-otherwise, write the aspect as a guard record.
+For a guard outside the aspect tree, `guardKey` uses the condition and body and excludes
+class content. A guard declared as an aspect gets its identity from its path. Two
+identical guards at different paths are distinct aspects.
+
+Declare the guard as an aspect, include it by name and pass its instances to `project`.
+Without those instances, `project` reports the missing guard by name.
+
+A plain function that takes a host and returns an aspect fails in an aspect position.
+Framework authors use [gen-rules](/reference/libraries/) to turn such functions into
+data before passing them to gen-aspects. This restriction leaves module functions
+inside a class free to take arguments such as `node`.
 
 ### Federation
 
@@ -132,9 +143,9 @@ origin label, so two flakes can both define `ssh` without a collision. `edges` f
 declared holes with nodes from another flake. The result includes a manifest of every resolution,
 which can be diffed like a lock file.
 
-For the idea behind aspects, see [Reusable Features](/understand/features/). Guard records follow
-[Definitional Interpreters](/reference/papers/reynolds-1972-definitional-interpreters/): each
-predicate is first-order data read by one interpreter, `applyGuard`.
+See [Reusable Features](/understand/features/) for the idea behind aspects.
+Guard records draw on Reynolds' [Definitional Interpreters](/reference/papers/reynolds-1972-definitional-interpreters/).
+You write the records yourself and one function, `applyGuard`, interprets them.
 
 ---
 
