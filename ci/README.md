@@ -871,8 +871,9 @@ library source.
   hub-source path (`HUB_SOURCE` in the script: the root flake, its lock, `default.nix`, `lib/`,
   `flakeModules/`, the checker, the ci lock and ci flake) changed since `<rev>`, and none of them
   for a prose-only edit, wherever the prose sits: fences are compared by content, not position. It
-  first refuses a hub source on disk that differs from HEAD, the revision the transcripts are
-  evaluated at. `-- --page <slug>` narrows either.
+  first refuses a hub source outside `docs/` and `ci/` that differs on disk from HEAD, the revision
+  the transcripts are evaluated at; the ci flake and the checker are read from disk, as the drafts
+  are. `-- --page <slug>` narrows either.
 - **Failure output.** Each failure names `slug:line`: a transcript mismatch prints a unified diff
   of printed against evaluated; an evaluation error prints the evaluator's exit and stderr (an
   unpinned fetch is labelled as refused by pure evaluation); a census disagreement names the
@@ -891,4 +892,7 @@ transcript that prints a key twice; a
 `"warm": "30d"` and evaluates `"7d"`); an unpinned `fetchTarball` in a checked fence; and a
 prose-only page edit, above a checked fence and at the page's end, which must select nothing while
 a comment-only fence edit selects all. A seed
-that changes nothing reds its cell.
+that changes nothing reds its cell. The four are declared only when the flake is evaluated by
+upstream Nix, so CI builds them once, in the `nix` column, whose evaluator is the pinned one; their
+builder evaluates with that evaluator in every column, so a Lix or Determinate build would repeat
+the same run. Under Lix or Determinate the names are absent.
