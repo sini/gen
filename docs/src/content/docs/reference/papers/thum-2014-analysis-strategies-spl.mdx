@@ -45,7 +45,7 @@ The research agenda identifies several gaps: feature-family-based strategies are
 
 ## How Gen uses this
 
-No Gen library implements an analysis strategy from this survey. It gives the vocabulary for a problem Gen configurations have: checking many hosts built from shared parts.
+Gen provides the structural pieces that product-line analyses operate on: per-aspect classification in `gen-aspects`, graph queries in `gen-graph`, selectors in `gen-select`, and conflict resolution in `gen-dispatch`. Thüm et al.'s taxonomy supplies the vocabulary for how those pieces relate to checking many hosts built from shared parts.
 
 ### Where the framework applies
 
@@ -53,7 +53,7 @@ No Gen library implements an analysis strategy from this survey. It gives the vo
 
 **Aspects as features, classes as composition targets.** Gen aspects correspond to SPL feature modules: they are the domain artifacts that implement cross-cutting concerns. `gen-aspects` classifies each aspect key (class, channel, facet, or nested aspect), and the class keys decide how aspect content composes into outputs such as NixOS, Darwin and Home Manager configurations, as feature modules compose into products in the AHEAD tool suite the survey uses as its running example.
 
-**Validation per product.** A configuration error in an aspect surfaces when a host that includes it is evaluated, which is the unoptimized product-based strategy. A family-based strategy would check all hosts at once by reasoning over the constraint graph (guards, includes, rules) without instantiating every configuration. `gen-graph`'s reachability queries and `gen-select`'s selectors over graph positions are the pieces such an analysis would be built from.
+**Per-host validation and graph primitives.** Evaluating a host checks the composed configuration for that product — the product-based strategy in Thüm et al.'s taxonomy. Alongside per-host evaluation, `gen-graph`'s reachability queries and `gen-select`'s selectors over graph positions expose the shared graph structure directly, without instantiating every host configuration.
 
 **Feature-family-based analysis.** Gen's structure fits the feature-family-based strategy the survey identifies as underrepresented. The feature-based phase corresponds to what `gen-aspects` checks per aspect (key classification, identity). The family-based phase corresponds to evaluation over the scope graph, checking interfaces across hosts. `gen-dispatch`'s override and priority handling between rules is a form of cross-feature interaction resolution.
 
