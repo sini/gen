@@ -1,198 +1,2390 @@
 ---
 /*
- * The landing hero: a graph that assembles itself, then gets traversed.
+ * The landing hero: a fleet built from its declarations, queried, then changed.
  *
- * Inline SVG animated in CSS. No canvas, no layout library, no JavaScript on the
- * first page a reader loads. Every colour resolves through `--sl-color-*`, so it
- * follows the active palette like the rest of the site.
+ * Everything shown comes from ./hero: the fixture (fleet.nix), its changed version
+ * (fleet-maintenance.nix), the queries run against them (queries.json) and their outputs
+ * (out/*.json, written by regen.py). Nodes, edges, query strings, line numbers, counts, answers
+ * and the narrator's sentences are read from those files, and the build refuses a typed
+ * declaration that is not in the fixture. Only where each node sits is placed by hand here, and
+ * the build refuses a placement where an edge runs through a node it does not join.
  *
- * The sequence is the argument: edges draw first because the relationships are
- * the thing, nodes settle onto them, then a pulse runs the graph — declare the
- * relationships, ask a question, get an answer.
+ * Containment (`in` edges: host in region, region in environment) is drawn as nesting, each
+ * box's name set in a notch in its border. Arrows are reserved for relations between peers:
+ * declared service dependencies, a single line; replicas, a double line; and the rules'
+ * derived `reaches` edges, dashed.
  *
- * Positions are hand-placed rather than generated into columns. A tiered layout
- * reads as a pipeline, and the claim here is the opposite: these concepts are
- * one graph, and the edges cross wherever the real relationships do.
+ * Two stories share their beats. `build` (the default) declares the fleet in three groups of
+ * lines, each line staying in the file card as the next comes in, then asks which hosts
+ * lb-1 can reach, changes one declaration, asks again, and asks why. `payoff` opens on the
+ * built fleet and plays the same questions, with the build as a replay. `?hero=build|payoff`
+ * overrides the prop.
+ *
+ * Each beat holds for as long as it takes to read: once its code is typed, its graph changed
+ * and its result listed, it waits for its sentence (0.3 s a word) and a look at the graph.
+ * The story's last frame holds 10 s before it starts again.
+ *
+ * The markup is the still frame: the built graph with the `reaches` query on lb-1 answered.
+ * Without JavaScript that is what shows; without the data files, the labelled fleet alone.
+ * With reduced motion, the steps are buttons that show each beat's end state. Otherwise an
+ * inline script sets the story's first frame before it paints, and the bundled script plays.
+ *
+ * The graph is SVG scaled to the column, laid out four times, so a label never renders under
+ * 12px and never much over 14. Beside the copy, in columns of 460px and up, it is 444 units
+ * wide: staging stands to the right of prod, and the result sits in the graph, so the figure
+ * is about as tall as the copy. Stacked, the result goes under the graph, which is 400 units
+ * wide for columns of 400px and up, 340 for 340px and up, both with the services strip, and
+ * 280 units wide, without it, below that.
  */
+import { rehypeShiki } from '@astrojs/markdown-remark';
+import { codeThemes } from '../code-themes.mjs';
 
-type Node = { x: number; y: number; label?: string; hue: string };
+interface Props {
+  hero?: boolean;
+  sequence?: 'build' | 'payoff';
+}
 
-const accent = 'var(--sl-color-accent)';
-const blue = 'var(--sl-color-blue)';
-const green = 'var(--sl-color-green)';
-const purple = 'var(--sl-color-purple)';
-const orange = 'var(--sl-color-orange)';
+const { hero = false, sequence = 'build' } = Astro.props;
 
-const nodes: Node[] = [
-  { x: 60, y: 168, label: 'package', hue: purple },
-  { x: 132, y: 74, hue: purple },
-  { x: 148, y: 246, hue: purple },
-  { x: 236, y: 132, label: 'module', hue: blue },
-  { x: 258, y: 226, hue: blue },
-  { x: 196, y: 170, hue: purple },
-  { x: 342, y: 62, label: 'host', hue: accent },
-  { x: 356, y: 178, hue: accent },
-  { x: 392, y: 262, label: 'user', hue: accent },
-  { x: 452, y: 120, label: 'service', hue: green },
-  { x: 486, y: 216, hue: green },
-  { x: 548, y: 58, label: 'network', hue: blue },
-  { x: 578, y: 158, hue: green },
-  { x: 622, y: 252, label: 'secret', hue: orange },
-  { x: 676, y: 118, label: 'fleet', hue: accent },
-  { x: 700, y: 208, hue: orange },
-];
+type Query = { name: string; file: string; apply: string };
+type Facts = { nodes: { id: string; kind: string }[]; edges: { src: string; dst: string; label: string; hasRule: boolean; hasDeclaration: boolean }[] };
+type Witness = ({ edge: string; from: string; to: string } | { id: string; kind: string })[][];
+type Row = Record<string, string> & { witness: Witness };
+type Atom = { atom: string; sign: string; verdict: string };
+type Why = { declarations: unknown[]; derivations: { fired: Atom[]; rule: { head: string } }[]; facts: unknown[]; promotions: unknown[] };
+type Change = { label: string; src: string; dst: string; hasRule: boolean; hasDeclaration: boolean };
+type Delta = { nodes: { removed: string[]; added: string[] }; edges: { before: number; after: number; unchanged: number; removed: Change[]; added: Change[] } };
 
-// Explicit pairs, so the web is a shape somebody chose rather than a product of
-// tier arithmetic.
-const links: [number, number][] = [
-  [0, 1], [0, 5], [0, 2], [1, 3], [5, 3], [2, 4], [5, 4],
-  [3, 6], [3, 7], [4, 7], [4, 8], [7, 8], [6, 7],
-  [6, 9], [7, 9], [7, 10], [8, 10], [9, 11], [9, 12],
-  [10, 12], [10, 13], [11, 14], [12, 14], [12, 15], [13, 15], [14, 15],
-  [3, 9], [6, 11], [1, 6], [4, 10],
-];
+const outputs = import.meta.glob<unknown>('./hero/out/*.json', { eager: true, import: 'default' });
+const manifests = import.meta.glob<Query[]>('./hero/queries.json', { eager: true, import: 'default' });
+const sources = import.meta.glob<string>('./hero/fleet*.nix', { eager: true, query: '?raw', import: 'default' });
 
-const edges = links.map(([i, j]) => ({ a: nodes[i], b: nodes[j] }));
+const out = <T,>(name: string) => outputs[`./hero/out/${name}.json`] as T | undefined;
+const manifest = manifests['./hero/queries.json'];
+const before = out<Facts>('before-facts');
+const after = out<Facts>('after-facts');
+const lb1 = out<Row[]>('before-lb-1');
+const lb1After = out<Row[]>('after-lb-1');
+const whyAfter = out<Why>('after-why');
+const delta = out<Delta>('delta');
+const live = Boolean(manifest && before && after && lb1 && lb1After && whyAfter && delta);
 
-// A gentle arc rather than a straight run: curvature perpendicular to the edge,
-// so the web reads as connections instead of a wire diagram.
-const path = ({ a, b }: { a: Node; b: Node }) => {
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const bow = Math.min(len * 0.12, 22);
-  return `M ${a.x} ${a.y} Q ${mx - (dy / len) * bow} ${my + (dx / len) * bow}, ${b.x} ${b.y}`;
+const shown = (name: string) => {
+  const q = manifest?.find((m) => m.name === name);
+  if (!q) throw new Error(`HeroGraph: queries.json has no query '${name}'`);
+  return q.apply.replace(/^i: /, '');
 };
+
+// A typed declaration must appear in the file it claims to come from. The formatter spreads a
+// declaration over several lines and the hero shows it on one, so whitespace is not compared.
+// Its line number is the line its `name =` starts on.
+const squash = (s: string) => s.replace(/\s+/g, ' ');
+const decl = (file: string, text: string) => {
+  const src = sources[`./hero/${file}`];
+  if (!src || !squash(src).includes(squash(text))) throw new Error(`HeroGraph: '${text}' is not in hero/${file}`);
+  const name = text.slice(0, text.indexOf(' = ') + 2);
+  const lines = src.split('\n').flatMap((l, i) => (l.trimStart().startsWith(name) ? [i + 1] : []));
+  if (lines.length !== 1) throw new Error(`HeroGraph: '${name}' starts ${lines.length} lines of hero/${file}`);
+  return { text, file, line: lines[0] };
+};
+
+// Typed code is coloured as Expressive Code colours a Nix fence, with the same theme, a token
+// at a time; the script fills each token's text in as it types.
+type Tok = { t: string; c: string };
+type Hast = { type: string; tagName?: string; value?: string; properties?: { style?: unknown; className?: string[] }; children?: Hast[] };
+const shiki = rehypeShiki as unknown as (config: object) => (tree: Hast) => Promise<void>;
+const tokenize = async (code: string): Promise<Tok[]> => {
+  const text: Hast = { type: 'text', value: code };
+  const tree: Hast = { type: 'root', children: [{ type: 'element', tagName: 'pre', properties: {}, children: [{ type: 'element', tagName: 'code', properties: { className: ['language-nix'] }, children: [text] }] }] };
+  await shiki({ theme: codeThemes[0] })(tree);
+  const toks: Tok[] = [];
+  const walk = (n: Hast, c: string) => {
+    if (n.type === 'text') {
+      const last = toks[toks.length - 1];
+      if (last && last.c === c) last.t += n.value;
+      else toks.push({ t: n.value ?? '', c });
+    }
+    const own = typeof n.properties?.style === 'string' ? (n.properties.style.match(/color:\s*(#[0-9a-fA-F]{3,8})/)?.[1] ?? c) : c;
+    (n.children ?? []).forEach((k) => walk(k, own));
+  };
+  walk(tree, '#d6dce8');
+  if (toks.map((k) => k.t).join('') !== code) throw new Error(`HeroGraph: highlighting changed '${code}'`);
+  // A line wraps only at its spaces, never after the hyphen in a host's name.
+  return toks.flatMap((k) => k.t.split(/(\s+)/).flatMap((t) => (t ? [{ t, c: k.c }] : [])));
+};
+
+/* ── Layout: where each node sits, by hand ─────────────────────────────────────────────── */
+
+// JetBrains Mono advances 0.6em, so 7.2 units at 12. Text is set on an explicit baseline 4.4
+// below the line it centres on, which centres the cap height on it.
+const CH = 7.2;
+const BASE = 4.4;
+const PAD = 9; // a pill's text to its ends
+const PH = 22; // pill height
+const R = PH / 2;
+const PITCH = 30; // pill rows
+const CAP = 14; // a caption's inset from its box's left edge
+const NOTCH = 4; // the gap either side of a caption
+const pillW = (s: string) => s.length * CH + 2 * PAD;
+
+type Pill = { id: string; x: number; y: number; w: number; service?: boolean };
+type Rect = { id: string; x: number; y: number; w: number; h: number; env?: boolean };
+
+// Region, then [host, column, row]. No host sits under one it has an edge to, so every edge
+// is long enough for its head.
+const grid: Record<string, [string, number, number][]> = {
+  'us-east': [['lb-1', 0, 0], ['api-1', 1, 0], ['cache-1', 2, 0], ['queue-1', 0, 1], ['worker-1', 1, 1], ['db-1', 2, 1]],
+  'eu-west': [['lb-2', 0, 0], ['api-2', 1, 0], ['db-2', 2, 0], ['cache-2', 0, 1]],
+  'us-west': [['api-3', 0, 0], ['db-3', 1, 0]],
+};
+const serviceOrder = ['lb', 'api', 'db', 'cache', 'queue', 'worker'];
+
+type Legend = { id: string; text: string; tone?: 'derived' | 'declared' | 'replica' }[];
+
+const layout = (name: string, W: number, strip: boolean, cols: number[], legend: Legend, top = strip ? 70 : 8, stripY = 46) => {
+  const ROW0 = 24; // a region's first row, below its caption
+  const h2 = ROW0 + PITCH + R + 9;
+  const h1 = ROW0 + R + 9;
+  const prod: Rect = { id: 'prod', env: true, x: 0, y: top, w: W, h: 20 + h2 + 14 + h2 + 9 };
+  const east: Rect = { id: 'us-east', x: 8, y: top + 20, w: W - 16, h: h2 };
+  const west: Rect = { id: 'eu-west', x: 8, y: east.y + h2 + 14, w: W - 16, h: h2 };
+  const staging: Rect = { id: 'staging', env: true, x: 0, y: prod.y + prod.h + 16, w: 160, h: 20 + h1 + 9 };
+  const usWest: Rect = { id: 'us-west', x: 8, y: staging.y + 20, w: 144, h: h1 };
+  const rects = [prod, east, west, staging, usWest];
+
+  // us-west's two hosts sit centred in their box.
+  const [a3, d3] = [pillW('api-3'), pillW('db-3')];
+  const m = (usWest.w - a3 - d3 - 32) / 2;
+  const westCols = [usWest.x + m + a3 / 2, usWest.x + m + a3 + 32 + d3 / 2];
+
+  const pills: Pill[] = [];
+  for (const [region, cells] of Object.entries(grid)) {
+    const r = rects.find((b) => b.id === region)!;
+    const xs = region === 'us-west' ? westCols : cols;
+    for (const [id, c, row] of cells) pills.push({ id, x: xs[c], y: r.y + ROW0 + row * PITCH, w: pillW(id) });
+  }
+  if (strip) {
+    const ws = serviceOrder.map(pillW);
+    const gap = (W - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
+    let x = 0;
+    serviceOrder.forEach((s, i) => {
+      pills.push({ id: s, x: x + ws[i] / 2, y: stripY, w: ws[i], service: true });
+      x += ws[i] + gap;
+    });
+  }
+  const lx = staging.x + staging.w + 16;
+  const key = legend.map((l, i) => ({ ...l, x: lx, y: staging.y + 18 + i * 18 }));
+  return { name, W, H: staging.y + staging.h + 1, rects, pills, strip, key, slot: undefined as Rect | undefined };
+};
+
+// Beside the copy: prod as the narrow layout has it, staging to its right at prod's foot, the
+// legend beside the services, and the slot left between them holds the result. The graph
+// is as tall as prod, so the figure is about as tall as the copy beside it.
+const side = (W: number) => {
+  const l = layout('side', W, true, [55, 142, 229], [], 62, 42);
+  const [prod, east, west, , usWest] = l.rects;
+  const PW = 280;
+  const col = PW + 12;
+  for (const r of [prod, east, west]) r.w = r === prod ? PW : PW - 16;
+  const staging: Rect = { id: 'staging', env: true, x: col, y: 0, w: W - col, h: 20 + usWest.h + 9 };
+  staging.y = prod.y + prod.h - staging.h;
+  Object.assign(usWest, { x: col + 8, y: staging.y + 20, w: staging.w - 16 });
+  const rects = [prod, east, west, staging, usWest];
+  const [a3, d3] = [pillW('api-3'), pillW('db-3')];
+  const gap = 24;
+  const m = (usWest.w - a3 - d3 - gap) / 2;
+  const westX: Record<string, number> = { 'api-3': usWest.x + m + a3 / 2, 'db-3': usWest.x + m + a3 + gap + d3 / 2 };
+  const strip = 320;
+  const ws = serviceOrder.map(pillW);
+  const sgap = (strip - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
+  let x = 0;
+  const sx: Record<string, number> = {};
+  serviceOrder.forEach((s, i) => {
+    sx[s] = x + ws[i] / 2;
+    x += ws[i] + sgap;
+  });
+  const pills = l.pills.map((p) =>
+    p.service ? { ...p, x: sx[p.id] } : p.id in westX ? { ...p, x: westX[p.id], y: usWest.y + 24 } : { ...p },
+  );
+  const lx = strip + 12;
+  const key: (Legend[number] & { x: number; y: number })[] = [
+    { id: 'dependsOn', text: 'dependsOn', tone: 'declared' as const },
+    { id: 'replicaOf', text: 'replicaOf', tone: 'replica' as const },
+    { id: 'reaches', text: 'reaches', tone: 'derived' as const },
+    { id: 'reaches', text: '(derived)' },
+  ].map((k, i) => ({ ...k, x: lx, y: 8 + i * 14 }));
+  const slot: Rect = { id: 'slot', x: col, y: prod.y, w: W - col, h: staging.y - 12 - prod.y };
+  return { ...l, H: prod.y + prod.h + 1, rects, pills, key, slot };
+};
+
+const fullKey: Legend = [
+  { id: 'reaches', text: 'reaches, derived', tone: 'derived' },
+  { id: 'dependsOn', text: 'dependsOn', tone: 'declared' },
+  { id: 'replicaOf', text: 'replicaOf', tone: 'replica' },
+];
+const layouts = [
+  layout('broad', 400, true, [72, 200, 328], fullKey),
+  layout('wide', 340, true, [64, 172, 280], fullKey),
+  layout('narrow', 280, false, [55, 142, 229], [
+    { id: 'reaches', text: 'reaches', tone: 'derived' },
+    { id: 'reaches', text: '(derived)' },
+    { id: 'replicaOf', text: 'replicaOf', tone: 'replica' },
+  ]),
+  side(444),
+];
+
+// A box's border, drawn with a gap on its top edge for its caption.
+const border = (r: Rect) => {
+  const rad = r.env ? 9 : 7;
+  const [x, y, w, h] = [r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1];
+  const g0 = r.x + CAP - NOTCH;
+  const g1 = r.x + CAP + r.id.length * CH + NOTCH;
+  return (
+    `M ${g1} ${y} H ${x + w - rad} A ${rad} ${rad} 0 0 1 ${x + w} ${y + rad} V ${y + h - rad} ` +
+    `A ${rad} ${rad} 0 0 1 ${x + w - rad} ${y + h} H ${x + rad} A ${rad} ${rad} 0 0 1 ${x} ${y + h - rad} ` +
+    `V ${y + rad} A ${rad} ${rad} 0 0 1 ${x + rad} ${y} H ${g0}`
+  );
+};
+
+/* ── Edges, from the fixture's outputs ─────────────────────────────────────────────────── */
+
+const key = (label: string, src: string, dst: string) => `${label}|${src}|${dst}`;
+const peer = (e: Facts['edges'][number]) => e.label !== 'in';
+const beforeKeys = new Set((before?.edges ?? []).filter(peer).map((e) => key(e.label, e.src, e.dst)));
+const afterKeys = new Set((after?.edges ?? []).filter(peer).map((e) => key(e.label, e.src, e.dst)));
+const allEdges = [...(before?.edges ?? []), ...(after?.edges ?? []).filter((e) => !beforeKeys.has(key(e.label, e.src, e.dst)))].filter(peer);
+
+// Every host and service the fixture declares has a place, and every place a node.
+if (live) {
+  const placed = layouts[0].pills.map((p) => p.id);
+  const declared = before!.nodes.filter((n) => n.kind === 'host' || n.kind === 'service').map((n) => n.id);
+  const missing = declared.filter((id) => !placed.includes(id));
+  const extra = placed.filter((id) => !declared.includes(id));
+  if (missing.length || extra.length) throw new Error(`HeroGraph: layout and fixture disagree: missing ${missing}, extra ${extra}`);
+}
+
+type P = { x: number; y: number };
+const GAP = 3; // between an edge's ends and the pills it joins
+
+// How far p is outside a pill's outline (a stadium), less g.
+const outside = (pill: Pill, p: P, g: number) =>
+  Math.hypot(Math.max(Math.abs(p.x - pill.x) - (pill.w / 2 - R), 0), p.y - pill.y) - R - g;
+
+// An edge bowed sideways by its bend, where a straight line would graze another node.
+const bends: Record<string, Record<string, number>> = {
+  broad: { [key('reaches', 'api-1', 'db-2')]: -20 },
+  wide: { [key('reaches', 'api-1', 'db-2')]: -20 },
+  narrow: { [key('reaches', 'api-1', 'db-2')]: -26 },
+  side: { [key('reaches', 'api-1', 'db-2')]: -26 },
+};
+
+const quad = (a: P, c: P, b: P, t: number): P => ({
+  x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+  y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+});
+// Where the curve leaves a pill, searching from the end inside it.
+const leave = (f: (t: number) => P, pill: Pill, g: number, from: 0 | 1) => {
+  let [lo, hi] = from === 0 ? [0, 1] : [1, 0];
+  for (let i = 0; i < 40; i++) {
+    const t = (lo + hi) / 2;
+    if (outside(pill, f(t), g) < 0) lo = t;
+    else hi = t;
+  }
+  return hi;
+};
+const f2 = (n: number) => Math.round(n * 100) / 100;
+const curve = (s: P, c: P, t: P) => `M ${f2(s.x)} ${f2(s.y)} Q ${f2(c.x)} ${f2(c.y)} ${f2(t.x)} ${f2(t.y)}`;
+
+// A replica is a double line: two rails either side of the edge, stopping short of its tip,
+// where an open head sits over them.
+const rails = (s: P, c: P, t: P) => {
+  const len = Math.hypot(t.x - s.x, t.y - s.y);
+  const [ux, uy] = [(t.x - s.x) / len, (t.y - s.y) / len];
+  const end = { x: t.x - ux * 3.5, y: t.y - uy * 3.5 };
+  return [1, -1].map((side) => {
+    const o = (p: P) => ({ x: p.x - uy * 1.5 * side, y: p.y + ux * 1.5 * side });
+    return curve(o(s), o(c), o(end));
+  });
+};
+
+const edgesFor = (l: (typeof layouts)[number]) =>
+  allEdges.flatMap((e) => {
+    const a = l.pills.find((p) => p.id === e.src);
+    const b = l.pills.find((p) => p.id === e.dst);
+    if (!a || !b) return [];
+    const k = key(e.label, e.src, e.dst);
+    const only = beforeKeys.has(k) && afterKeys.has(k) ? undefined : beforeKeys.has(k) ? 'before' : 'after';
+    let s: P, c: P, t: P;
+    if (a.service) {
+      // A dependency between services arcs above the strip, top to top, higher the further it
+      // reaches. An end leaves or arrives off centre, on the side it comes from.
+      const side = Math.sign(b.x - a.x);
+      const gap = Math.abs(serviceOrder.indexOf(e.src) - serviceOrder.indexOf(e.dst));
+      s = { x: a.x + 6 * side, y: a.y - R - 1 };
+      t = { x: b.x - 6 * side, y: b.y - R - GAP };
+      c = { x: (s.x + t.x) / 2, y: a.y - R - 2 * (9 + 7 * (gap - 1)) };
+    } else {
+      const bend = bends[l.name][k] ?? 0;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const ctl = { x: (a.x + b.x) / 2 - (bend * (b.y - a.y)) / len, y: (a.y + b.y) / 2 + (bend * (b.x - a.x)) / len };
+      const f = (u: number) => quad(a, ctl, b, u);
+      const t0 = leave(f, a, 2, 0);
+      const t1 = leave(f, b, GAP, 1);
+      // The part of the curve between t0 and t1, itself a quadratic.
+      s = f(t0);
+      t = f(t1);
+      c = {
+        x: (1 - t0) * (1 - t1) * a.x + ((1 - t0) * t1 + t0 * (1 - t1)) * ctl.x + t0 * t1 * b.x,
+        y: (1 - t0) * (1 - t1) * a.y + ((1 - t0) * t1 + t0 * (1 - t1)) * ctl.y + t0 * t1 * b.y,
+      };
+    }
+    // An edge must not run through, or graze, a node it does not join.
+    for (const p of l.pills) {
+      if (p === a || p === b) continue;
+      for (let i = 0; i <= 60; i++) {
+        if (outside(p, quad(s, c, t, i / 60), 2) < 0) throw new Error(`HeroGraph: ${l.name} edge ${k} runs through ${p.id}`);
+      }
+    }
+    return [{ id: `e:${k}`, d: curve(s, c, t), derived: e.hasRule, rails: e.label === 'replicaOf' ? rails(s, c, t) : undefined, only, top: !!a.service }];
+  });
+
+const drawn = layouts.map((l) => ({ ...l, edges: edgesFor(l) }));
+const keyRails = (x: number, y: number) => rails({ x, y }, { x: x + 11, y }, { x: x + 22, y });
+
+/* ── The beats the script plays, and the still frame ───────────────────────────────────── */
+
+const uniq = (ids: string[]) => [...new Set(ids)];
+const reachEdges = (w: Witness) => w.flat().flatMap((k) => ('edge' in k && k.edge === 'reaches' ? [[k.from, k.to] as const] : []));
+const list = (xs: string[]) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`);
+const arrow = (k: string) => k.split('|').slice(1).join(' → ');
+const label = (k: string) => k.split('|')[0];
+
+// A reachability answer lights outward from its source, a hop at a time: each wave draws the
+// edges into the next hop, then lights the hosts they reach.
+const reachWaves = (rows: Row[], src: string) => {
+  const edges = uniq(rows.flatMap((r) => reachEdges(r.witness).map(([f, t]) => `${f}>${t}`))).map((s) => s.split('>'));
+  const level = new Map([[src, 0]]);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [f, t] of edges) {
+      if (level.has(f) && !level.has(t)) {
+        level.set(t, level.get(f)! + 1);
+        changed = true;
+      }
+    }
+  }
+  const waves: string[][] = [[`n:${src}`]];
+  for (const [f, t] of edges) (waves[level.get(t)!] ??= []).push(`e:${key('reaches', f, t)}`, `n:${t}`);
+  const lit = waves.flat();
+  for (const r of rows) if (!lit.includes(`n:${r.dst}`)) throw new Error(`HeroGraph: answer row ${r.dst} is not lit`);
+  return waves.map(uniq);
+};
+
+
+// A negated condition shows its atom's raw value, false, and under it, in words, that the
+// condition it stands for held.
+const negatedWords = (atom: string) => {
+  const [kind, x] = atom.split(':');
+  if (kind === 'maintenance') return `${x} not in maintenance`;
+  throw new Error(`HeroGraph: no words for the negated ${atom}`);
+};
+
+// A why lights the edge asked about, then what its rule fired on: hosts, and declared edges.
+const whyOf = (w: Why) => {
+  const others = w.declarations.length + w.facts.length + w.promotions.length;
+  if (others || w.derivations.length !== 1) throw new Error(`HeroGraph: expected one rule derivation and nothing else, got ${w.derivations.length} and ${others} more`);
+  const [, a, b] = w.derivations[0].rule.head.split(':');
+  const fired = w.derivations[0].fired;
+  const edges: string[] = [];
+  const hosts: string[] = [];
+  for (const f of fired) {
+    if ((f.sign === 'pos') !== (f.verdict === 'true')) throw new Error(`HeroGraph: ${f.atom} did not hold`);
+    const [kind, x, y] = f.atom.split(':');
+    if (f.sign !== 'pos') continue;
+    if (kind === 'needs') hosts.push(`n:${x}`, `n:${y}`);
+    else if (kind === 'maintenance') hosts.push(`n:${x}`);
+    else if (kind === 'replicaOf') {
+      edges.push(`e:${key('replicaOf', x, y)}`);
+      hosts.push(`n:${y}`);
+    }
+  }
+  const lit = [`n:${a}`, `e:${key('reaches', a, b)}`, `n:${b}`];
+  const rest = uniq([...edges, ...hosts]).filter((id) => !lit.includes(id));
+  // In plain words, each atom it fired on, for the narrator. A replica that is not in
+  // maintenance, after a host that is, is said in one clause.
+  const said = new Set<string>();
+  const because = fired.flatMap((f) => {
+    const [kind, x, y] = f.atom.split(':');
+    const not = f.sign === 'neg' ? 'not ' : '';
+    if (said.has(f.atom)) return [];
+    if (kind === 'needs' && !not) return [`${x === a ? 'it' : x} needs ${y}`];
+    if (kind === 'maintenance') return [`${x} is ${not}in maintenance`];
+    if (kind === 'replicaOf' && !not) {
+      const up = fired.find((g) => g.sign === 'neg' && g.atom === `maintenance:${x}`);
+      const down = fired.some((g) => g.sign === 'pos' && g.atom === `maintenance:${y}`);
+      if (!up || !down) return [`${x} is a replica of ${y}`];
+      said.add(up.atom);
+      return [`${x}, a replica of ${y}, is not`];
+    }
+    throw new Error(`HeroGraph: no words for ${f.sign} ${f.atom}`);
+  });
+  return { derivations: w.derivations.length, a, b, fired, waves: [[lit[0]], lit.slice(1), ...(rest.length ? [rest] : [])], because };
+};
+
+const hostsOf = (region: string) => grid[region].map(([id]) => `n:${id}`);
+const ruleEdges = (f?: Facts) => (f?.edges ?? []).filter((e) => e.hasRule).map((e) => `e:${key(e.label, e.src, e.dst)}`);
+
+// What each declaration of the build adds, counted from the fixture's facts: its nodes, and
+// the edges they bring (containment included, though it is drawn as nesting).
+const kinds = new Map((before?.nodes ?? []).map((n) => [n.id, n.kind]));
+const factEdges = before?.edges ?? [];
+const nodesOfKind = (...ks: string[]) => [...kinds].filter(([, k]) => ks.includes(k)).map(([id]) => id);
+const inFrom = (ids: string[]) => factEdges.filter((e) => e.label === 'in' && ids.includes(e.src)).length;
+const declaredOf = (label: string) => factEdges.filter((e) => e.label === label && e.hasDeclaration).length;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const regionIds = nodesOfKind('region');
+const envIds = nodesOfKind('env');
+const serviceIds = nodesOfKind('service');
+const hostCount = Object.values(grid).flat().length;
+type DeclSource = ReturnType<typeof decl> & { reveal?: string[]; derive?: string[]; nodes?: number; declared?: number; derived?: number };
+const decls: DeclSource[] = live
+  ? [
+      {
+        ...decl('fleet.nix', 'dependsOn = { lb = [ "api" ]; api = [ "db" "cache" "queue" ]; worker = [ "queue" ]; };'),
+        reveal: [...serviceOrder.map((s) => `n:${s}`), ...allEdges.filter((e) => e.label === 'dependsOn').map((e) => `e:${key(e.label, e.src, e.dst)}`), 'k:dependsOn'],
+        nodes: serviceIds.length,
+        declared: declaredOf('dependsOn'),
+      },
+      {
+        ...decl('fleet.nix', 'regions = { us-east = "prod"; eu-west = "prod"; us-west = "staging"; };'),
+        reveal: ['b:prod', 'b:us-east', 'b:eu-west', 'b:staging', 'b:us-west'],
+        nodes: regionIds.length + envIds.length,
+        declared: inFrom(regionIds),
+      },
+      ...(
+        [
+          ['us-east', 'hosts.us-east = [ "lb-1" "api-1" "db-1" "cache-1" "queue-1" "worker-1" ];'],
+          ['eu-west', 'hosts.eu-west = [ "lb-2" "api-2" "db-2" "cache-2" ];'],
+          ['us-west', 'hosts.us-west = [ "api-3" "db-3" ];'],
+        ] as const
+      ).map(([r, text]) => ({
+        ...decl('fleet.nix', text),
+        reveal: hostsOf(r),
+        nodes: grid[r].length,
+        declared: inFrom(grid[r].map(([h]) => h)),
+      })),
+      {
+        ...decl('fleet.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'),
+        reveal: [`e:${key('replicaOf', 'db-2', 'db-1')}`, 'k:replicaOf'],
+        declared: declaredOf('replicaOf'),
+      },
+      {
+        ...decl('fleet.nix', 'needs = a: b: atom a b "needs:${a}:${b}" [ "dependsOn:${role a}:${role b}" "in:${a}:${region a}" "in:${b}:${region a}" ] [ ];'),
+      },
+      {
+        ...decl('fleet.nix', 'reaches = a: b: edge "reaches" a b [ "needs:${a}:${b}" ] [ "maintenance:${b}" ];'),
+        reveal: ['k:reaches'],
+        derive: ruleEdges(before),
+        derived: ruleEdges(before).length,
+      },
+    ]
+  : [];
+
+// A summary says hosts and regions are "in" their region and environment: one `in` edge each.
+if (live && (inFrom(regionIds) !== regionIds.length || Object.values(grid).some((cells) => inFrom(cells.map(([h]) => h)) !== cells.length)))
+  throw new Error('HeroGraph: a region or host is not in exactly one place');
+
+// Running totals after each declaration; the last must be the fixture's whole graph.
+let [nodeTotal, declTotal, derivedTotal] = [0, 0, 0];
+const build = decls.map((b, i) => {
+  nodeTotal += b.nodes ?? 0;
+  declTotal += b.declared ?? 0;
+  derivedTotal += b.derived ?? 0;
+  return { ...b, row: `b${i}`, reveal: b.reveal ?? [], derive: b.derive ?? [], totals: { nodes: nodeTotal, declared: declTotal, derived: derivedTotal } };
+});
+if (live) {
+  const want = { nodes: before!.nodes.length, declared: declaredOf('in') + declaredOf('dependsOn') + declaredOf('replicaOf'), derived: ruleEdges(before).length };
+  const got = build[build.length - 1].totals;
+  if (got.nodes !== want.nodes || got.declared + got.derived !== before!.edges.length || got.derived !== want.derived)
+    throw new Error(`HeroGraph: build totals ${JSON.stringify(got)} are not the fixture's ${JSON.stringify(want)}, ${before!.edges.length} edges`);
+}
+
+// The change: one declaration of fleet-maintenance.nix, shown under the one before it, and the
+// rule that acts on it, introduced here, where it first derives anything.
+const changeRows = live
+  ? [
+      { ...decl('fleet-maintenance.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'), row: 'c0' },
+      { ...decl('fleet-maintenance.nix', 'maintenance = [ "db-1" ];'), row: 'c1' },
+      { ...decl('fleet-maintenance.nix', 'failover = a: r: p: edge "reaches" a r [ "needs:${a}:${p}" "maintenance:${p}" "replicaOf:${r}:${p}" ] [ "maintenance:${r}" ];'), row: 'c2' },
+    ]
+  : [];
+const maintained = changeRows[1]?.text.match(/"([^"]+)"/g)?.map((s) => s.slice(1, -1)) ?? [];
+const vanish = [...beforeKeys].filter((k) => !afterKeys.has(k));
+const appear = [...afterKeys].filter((k) => !beforeKeys.has(k));
+
+// The delta regen.py counted from the two fact files must be the edges the graph swaps.
+const changed = delta?.edges.removed.length ?? 0;
+if (live) {
+  const ks = (cs: Change[]) => cs.map((c) => key(c.label, c.src, c.dst)).sort().join(' ');
+  const d = delta!;
+  if (ks(d.edges.removed) !== [...vanish].sort().join(' ') || ks(d.edges.added) !== [...appear].sort().join(' '))
+    throw new Error('HeroGraph: delta.json and the fact files disagree');
+  if (d.nodes.removed.length || d.nodes.added.length || d.edges.added.length !== changed || ![...d.edges.removed, ...d.edges.added].every((c) => c.hasRule && !c.hasDeclaration))
+    throw new Error('HeroGraph: the change is no longer one derived edge for another');
+  if (decl('fleet.nix', 'maintenance = [ ];').line !== changeRows[1].line) throw new Error('HeroGraph: maintenance moved');
+}
+
+const whyA = whyAfter ? whyOf(whyAfter) : undefined;
+const dsts = (rows: Row[]) => rows.map((r) => r.dst);
+const lbBefore = dsts(lb1 ?? []);
+const lbAfter = dsts(lb1After ?? []);
+const lbGone = lbBefore.filter((d) => !lbAfter.includes(d));
+const lbNew = lbAfter.filter((d) => !lbBefore.includes(d));
+const askText = { 'lb-1': shown('before-lb-1'), 'why-after': shown('after-why') };
+if (shown('after-lb-1') !== askText['lb-1']) throw new Error('HeroGraph: the re-run is not the same query');
+// The question the narrator asks in plain words is the one the query asks.
+// `reaches` is reflexive (every host reaches itself by the empty path), so the question asks
+// for the hosts other than the one it starts from.
+const asked = askText['lb-1'].match(/^i\.query "SELECT dst FROM reaches WHERE src = '([^']+)' AND via = 'reaches' AND dst != src"$/)?.[1];
+if (live && asked !== 'lb-1') throw new Error(`HeroGraph: the lb-1 question no longer asks what lb-1 reaches: ${askText['lb-1']}`);
+
+// The narrator: one sentence a beat, its claims read from the same outputs.
+const replicas = factEdges.filter((e) => e.label === 'replicaOf');
+const caps: Record<string, string> = live
+  ? {
+      services: `Declare ${plural(serviceIds.length, 'service')} and the ${plural(declaredOf('dependsOn'), 'dependency', 'dependencies')} between them.`,
+      places: `Put ${plural(regionIds.length, 'region')} in ${plural(envIds.length, 'environment')} and ${hostCount} hosts in them; ${list(replicas.map((e) => `${e.src} is a replica of ${e.dst}`))}.`,
+      rules: `Two rules derive ${plural(ruleEdges(before).length, 'edge')} nobody declared: a host reaches its dependencies, unless in maintenance.`,
+      failover: 'Another rule: a host reaches a replica of a primary it needs that is in maintenance.',
+      'ask-lb1': `Which hosts can ${asked} reach?`,
+      maintain: `Change one declaration: put ${list(maintained)} in maintenance.`,
+      derive: `Gen now derives ${list(appear.map(arrow))} instead of ${list(vanish.map(arrow))}; the other ${delta!.edges.unchanged} relationships are unchanged.`,
+      rerun: `Ask again: lb-1 now reaches ${list(lbNew)} instead of ${list(lbGone)}.`,
+      'why-after': `Ask why ${whyA!.a} reaches ${whyA!.b}: ${list(whyA!.because)}.`,
+    }
+  : {};
+
+// How long a beat holds once everything it shows is in (its code typed, its graph changed,
+// its result listed): 0.3 s a word to read its sentence and 2.5 s to find what it changed,
+// at least 5 s; 2 s more where an edge goes red or is new, or a diff is shown. A payoff (the
+// first answer, the change settled, the why) holds at least 8 s.
+const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+const dwell = (cap: string, o: { mark?: boolean; payoff?: boolean } = {}) =>
+  Math.max(o.payoff ? 8000 : 0, Math.max(5000, 300 * words(caps[cap]) + 2500) + (o.mark ? 2000 : 0));
+
+// The build in three beats, one sentence and one change to the graph each: the services, where
+// everything runs, and the rules. Literal lists arrive whole; the rule that derives is typed.
+const groups = live
+  ? [
+      { id: 'services', lines: [0], added: [`+ ${plural(serviceIds.length, 'service')},`, plural(declaredOf('dependsOn'), 'dependsOn edge')] },
+      {
+        id: 'places',
+        lines: [1, 2, 3, 4, 5],
+        added: [`+ ${plural(regionIds.length, 'region')}`, `in ${plural(envIds.length, 'environment')},`, `+ ${plural(hostCount, 'host')},`, `+ ${plural(replicas.length, 'replicaOf edge')}`],
+      },
+      { id: 'rules', lines: [6, 7], typed: [7], mark: true, added: [`+ ${ruleEdges(before).length} derived`, 'reaches edges'] },
+    ].map((g) => ({ ...g, answer: `build-${g.id}`, totals: build[g.lines[g.lines.length - 1]].totals }))
+  : [];
+if (live && groups.flatMap((g) => g.lines).join() !== build.map((_, i) => i).join()) throw new Error('HeroGraph: the build beats skip or repeat a declaration');
+type BeatSrc = { id: string; kind: string; step: string; cap: string; dwell: number; answer?: string } & {
+  lines?: { row: string; reveal: string[]; derive: string[]; whole: boolean }[];
+  q?: string;
+  waves?: string[][];
+  boxes?: string[];
+  context?: string;
+  row?: string;
+  block?: string[];
+  rule?: { row: string; cap: string; dwell: number };
+  vanish?: string[];
+  appear?: string[];
+};
+const beats: BeatSrc[] = live
+  ? [
+      ...groups.map((g) => ({
+        id: g.id,
+        kind: 'declare',
+        step: 'build',
+        cap: g.id,
+        answer: g.answer,
+        dwell: dwell(g.id, { mark: g.mark }),
+        lines: g.lines.map((i) => ({ row: build[i].row, reveal: build[i].reveal, derive: build[i].derive, whole: !g.typed?.includes(i) })),
+      })),
+      { id: 'ask-lb1', kind: 'ask', step: 'ask', cap: 'ask-lb1', q: 'lb-1', boxes: [], waves: reachWaves(lb1!, 'lb-1'), answer: 'lb-1', dwell: dwell('ask-lb1', { payoff: true }) },
+      {
+        id: 'maintain',
+        kind: 'maintain',
+        step: 'change',
+        cap: 'maintain',
+        context: 'c0',
+        row: 'c1',
+        dwell: dwell('maintain', { mark: true }),
+        block: maintained.map((h) => `n:${h}`),
+        rule: { row: 'c2', cap: 'failover', dwell: dwell('failover') },
+      },
+      { id: 'derive', kind: 'derive', step: 'change', cap: 'derive', vanish: vanish.map((k) => `e:${k}`), appear: appear.map((k) => `e:${k}`), answer: 'change', dwell: dwell('derive', { mark: true, payoff: true }) },
+      { id: 'rerun', kind: 'ask', step: 'change', cap: 'rerun', q: 'lb-1', boxes: [], waves: reachWaves(lb1After!, 'lb-1'), answer: 'lb-1-after', dwell: dwell('rerun', { mark: true }) },
+      { id: 'why-after', kind: 'ask', step: 'why', cap: 'why-after', q: 'why-after', boxes: [], waves: whyA!.waves, answer: 'why-after', dwell: dwell('why-after', { payoff: true }) },
+    ]
+  : [];
+
+// Every node and edge a beat names is drawn.
+const ids = new Set([...drawn[0].pills.map((p) => `n:${p.id}`), ...drawn[0].edges.map((e) => e.id), ...drawn[0].rects.map((r) => `b:${r.id}`), ...drawn[0].key.map((k) => `k:${k.id}`)]);
+for (const b of beats) {
+  const named = [...(b.waves ?? []).flat(), ...(b.boxes ?? []), ...(b.block ?? []), ...(b.lines ?? []).flatMap((l) => [...l.reveal, ...l.derive])];
+  for (const id of named) if (!ids.has(id)) throw new Error(`HeroGraph: beat ${b.id} names ${id}, which is not drawn`);
+}
+
+const buildIds = groups.map((g) => g.id);
+const answerIds = ['ask-lb1', 'maintain', 'derive', 'rerun', 'why-after'];
+const stories = {
+  build: { beats: [...buildIds, ...answerIds], loop: 0, start: 0, still: 3, end: 'ghost' },
+  payoff: { beats: [...buildIds, ...answerIds], loop: 3, start: 3, still: 3, end: 'settled' },
+};
+const steps = {
+  build: [
+    { id: 'build', text: 'Build' },
+    { id: 'ask', text: 'Ask' },
+    { id: 'change', text: 'Change' },
+    { id: 'why', text: 'Ask why' },
+  ],
+  payoff: [
+    { id: 'ask', text: 'Ask' },
+    { id: 'change', text: 'Change' },
+    { id: 'why', text: 'Ask why' },
+    { id: 'build', text: 'Build', replay: true },
+  ],
+};
+const plan = live ? { beats, stories, appear: appear.map((k) => `e:${k}`), vanish: vanish.map((k) => `e:${k}`), first: 'lb-1' } : null;
+
+// Tokens for every line typed into the card or at the prompt.
+const toks = new Map<string, Tok[]>();
+for (const t of [...build.map((b) => b.text), ...changeRows.map((c) => c.text), ...Object.values(askText)]) if (live && !toks.has(t)) toks.set(t, await tokenize(t));
+const longestFile = ['fleet.nix', 'fleet-maintenance.nix'].sort((a, b) => b.length - a.length)[0];
+// The result's slot in the layout beside the copy, as fractions of the graph.
+const sideLayout = layouts.find((l) => l.name === 'side')!;
+const slot = sideLayout.slot!;
+const pct = (n: number, of: number) => `${f2((100 * n) / of)}%`;
+const slotStyle = `--slot-x:${pct(slot.x, sideLayout.W)};--slot-y:${pct(slot.y, sideLayout.H)};--slot-w:${pct(slot.w, sideLayout.W)};--slot-h:${pct(slot.h, sideLayout.H)}`;
+
+const still = beats.find((b) => b.id === 'ask-lb1');
+const frame = new Set(still?.waves?.flat() ?? []);
+const focus = vanish.map((k) => k.split('|')[2]);
+
+const description = live
+  ? `A fleet declared in gen and built from its declarations: services ${serviceOrder.join(', ')}, where lb depends on api, ` +
+    `api on db, cache and queue, and worker on queue; environment prod holding regions us-east and eu-west, and staging ` +
+    `holding us-west; ${hostCount} hosts, with db-2 a replica of db-1. A rule derives ${ruleEdges(before).length} reaches edges ` +
+    `that nobody declared, from host to host within each region. Asked which hosts lb-1 can reach, it answers ` +
+    `${lbBefore.join(', ')}. Then one declaration changes, putting db-1 in maintenance, and a second rule applies: gen derives ` +
+    `${list(appear.map(arrow))} instead of ${list(vanish.map(arrow))}, ${delta!.edges.unchanged} relationships unchanged, ` +
+    `and lb-1 now reaches ${lbAfter.join(', ')}. Asked why api-1 reaches db-2: ${list(whyA!.because)}.`
+  : `A fleet of ${hostCount} hosts: regions us-east and eu-west in prod, us-west in staging, running the services ${serviceOrder.join(', ')}.`;
 ---
 
-<div class="hero-graph" aria-hidden="true">
-  <svg viewBox="0 0 760 310" role="presentation" preserveAspectRatio="xMidYMid meet">
-    {edges.map((e, i) => <path class="edge" d={path(e)} style={`--i:${i}`} />)}
-    {edges.map((e, i) => <path class="pulse" d={path(e)} style={`--i:${i}`} />)}
-    {
-      nodes.map((n, i) => (
-        <circle
-          class:list={['node', { keyed: n.label }]}
-          cx={n.x}
-          cy={n.y}
-          r={n.label ? 8 : 4.5}
-          style={`--i:${i}; --hue:${n.hue}`}
-        />
-      ))
-    }
-    {
-      nodes.map((n, i) =>
-        n.label ? (
-          <text class="label" x={n.x} y={n.y - 17} text-anchor="middle" style={`--i:${i}`}>
-            {n.label}
-          </text>
-        ) : null
-      )
-    }
-  </svg>
-</div>
+{hero && (
+<figure class:list={['hero-graph', { dimming: live }]} data-hero-fleet={live ? '' : undefined} data-story={sequence}>
+  <div class="frame">
+    <svg class="defs" width="0" height="0" aria-hidden="true">
+      {['quiet', 'lit', 'derived', 'removing', 'fresh'].map((tone) => (
+        <marker id={`hgf-${tone}`} class={`arrow arrow-${tone}`} viewBox="0 0 8 7" refX="8" refY="3.5" markerWidth="8" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 0 0 L 8 3.5 L 0 7 L 1.6 3.5 z" />
+        </marker>
+      ))}
+      {['quiet', 'lit'].map((tone) => (
+        <marker id={`hgf-rep-${tone}`} class={`arrow arrow-rep arrow-rep-${tone}`} viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 1.5 0.8 L 8 4.5 L 1.5 8.2" />
+        </marker>
+      ))}
+    </svg>
+
+    {live && (
+      <div class="narrator">
+        <p class="sr" aria-live="polite" data-live></p>
+        {Object.entries(caps).map(([id, text]) => (
+          <span class:list={['cap', { on: id === 'ask-lb1' }]} data-cap={id} aria-hidden="true">{text.split(/(\S+-\S+)/).map((t, i) => (i % 2 ? <span class="nb">{t}</span> : t))}</span>
+        ))}
+      </div>
+    )}
+
+    {live && (
+      <div class="bar" data-mode="ask">
+        <div class="tabs">
+          <span class="tab" data-file aria-hidden="true" style={`min-width:calc(${longestFile.length}ch + 1.25rem + 2px)`}>fleet.nix</span>
+          <div class="head">
+            {(['build', 'payoff'] as const).map((story) => (
+              <div class="steps" data-for={story} role="group" aria-label="Steps">
+                {steps[story].map((s) => (
+                  <button type="button" class:list={['step', { on: s.id === 'ask', replay: 'replay' in s }]} data-step={s.id}>{s.text}</button>
+                ))}
+              </div>
+            ))}
+            <div class="controls">
+              <button type="button" class="ctl" data-ctl="prev" aria-label="Previous step">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M 6.5 1.5 L 3 5 L 6.5 8.5" /></svg>
+              </button>
+              <button type="button" class="ctl" data-ctl="pause" aria-label="Pause">
+                <svg class="when-playing" viewBox="0 0 10 10" aria-hidden="true"><path d="M 3.2 2 V 8 M 6.8 2 V 8" /></svg>
+                <svg class="when-held" viewBox="0 0 10 10" aria-hidden="true"><path class="solid" d="M 3 1.8 L 8.2 5 L 3 8.2 z" /></svg>
+              </button>
+              <button type="button" class="ctl" data-ctl="next" aria-label="Next step">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M 3.5 1.5 L 7 5 L 3.5 8.5" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="body" aria-hidden="true">
+          <div class="reserve">
+            <span class="gut">›</span>
+            <span class="qs">
+              {Object.values(askText).map((text) => (
+                <span>{toks.get(text)!.map((k) => <span class:list={{ nb: /\S/.test(k.t) }}>{k.t}</span>)}</span>
+              ))}
+              {[...build, ...changeRows].map((r) => (
+                <span class="code"><span>{toks.get(r.text)!.map((k) => <span class:list={{ nb: /\S/.test(k.t) }}>{k.t}</span>)}</span></span>
+              ))}
+            </span>
+          </div>
+          <div class="ask">
+            <span class="gut prompt">›</span>
+            <span class="qs">
+              {Object.entries(askText).map(([q, text]) => (
+                <span class:list={['q', { on: q === 'lb-1' }]} data-q={q}>
+                  {toks.get(text)!.map((k) => <span class:list={['tk', { nb: /\S/.test(k.t) }]} style={`color:${k.c}`} data-t={k.t}>{k.t}</span>)}
+                </span>
+              ))}
+            </span>
+          </div>
+          <div class="card">
+            <div class="view">
+            {[
+              { sheet: 'build', file: 'fleet.nix', rows: build },
+              { sheet: 'change', file: 'fleet-maintenance.nix', rows: changeRows },
+            ].map((s) => (
+              <div class="sheet" data-sheet={s.sheet} data-file={s.file}>
+                {s.rows.map((r) => (
+                  <div class="dl" data-r={r.row}>
+                    <span class="ln">{r.line}</span>
+                    <span class="code">
+                      <span class="ghost-t">{toks.get(r.text)!.map((k) => <span class:list={{ nb: /\S/.test(k.t) }} style={`color:${k.c}`}>{k.t}</span>)}</span>
+                      <span class="typed-t">{toks.get(r.text)!.map((k) => <span class:list={['tk', { nb: /\S/.test(k.t) }]} style={`color:${k.c}`} data-t={k.t}></span>)}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    <div class="stage">
+      <div class="graph" role="img" aria-label={description}>
+        {drawn.map((l) => (
+          <div class={`sizer sizer-${l.name}`} style={`aspect-ratio:${l.W} / ${l.H}`}></div>
+        ))}
+        {drawn.map((l) => (
+          <svg class={`layout layout-${l.name}`} viewBox={`0 0 ${l.W} ${l.H}`} aria-hidden="true">
+            {/* Each .top group sits where the file card opens over the graph, and fades while the
+                open card would cut it. */}
+            {l.strip && <g class="top"><text class="caption" x="0" y="13">services</text></g>}
+            {l.rects.map((r) => (
+              <g class:list={['box', { env: r.env }]} data-id={`b:${r.id}`}>
+                {!r.env && <rect class="fill" x={r.x + 0.5} y={r.y + 0.5} width={r.w - 1} height={r.h - 1} rx="7" />}
+                <path class="border" d={border(r)} />
+                <text x={r.x + CAP} y={r.y + 0.5 + BASE}>{r.id}</text>
+              </g>
+            ))}
+            {l.edges.map((e) => (
+              <g class:list={{ top: e.top }}>
+                {e.rails ? (
+                  <g class:list={['edge', 'replica', { gone: e.only === 'after', lit: frame.has(e.id) }]} data-id={e.id}>
+                    {e.rails.map((d) => <path class="rail" d={d} />)}
+                    <path class="head" d={e.d} />
+                  </g>
+                ) : (
+                  <path class:list={['edge', { derived: e.derived, gone: e.only === 'after', lit: frame.has(e.id) }]} d={e.d} data-id={e.id} />
+                )}
+              </g>
+            ))}
+            {l.edges.map((e) => (
+              <path class="trace" d={e.d} pathLength="1" data-trace={e.id} />
+            ))}
+            {l.pills.map((p) => (
+              <g class:list={{ top: p.service }}>
+                <g class:list={['pill', { service: p.service, lit: frame.has(`n:${p.id}`) }]} data-id={`n:${p.id}`}>
+                  <rect x={p.x - p.w / 2} y={p.y - R} width={p.w} height={PH} rx={R} />
+                  <text x={p.x} y={p.y + BASE}>{p.id}</text>
+                </g>
+              </g>
+            ))}
+            {live && l.key.map((k) => (
+              <g class="top"><g class="key" data-id={`k:${k.id}`}>
+                {k.tone === 'replica' ? (
+                  <g class="edge replica">
+                    {keyRails(k.x, k.y).map((d) => <path class="rail" d={d} />)}
+                    <path class="head" d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
+                  </g>
+                ) : (
+                  k.tone && <path class:list={['edge', { derived: k.tone === 'derived' }]} d={`M ${k.x} ${k.y} H ${k.x + 22}`} />
+                )}
+                <text x={k.x + 30} y={k.y + BASE}>{k.text}</text>
+              </g></g>
+            ))}
+          </svg>
+        ))}
+      </div>
+      {live && (
+        <div class="answers" aria-hidden="true" style={slotStyle}>
+          <div class="answer" data-answer="start">
+            <span class="muted"><span class="nb">fleet.nix</span> · <span class="nb"><b>{nodeTotal}</b> nodes</span> · <span class="nb"><b>{declTotal}</b> declared edges</span> · <span class="nb"><b>{derivedTotal}</b> derived</span></span>
+          </div>
+          {groups.map((b) => (
+            <div class="answer" data-answer={b.answer}>
+              <span>{b.added.map((p, i) => <>{i > 0 && ' '}<span class="nb">{p}</span></>)}</span>
+              <span class="muted">
+                <span class="nb"><b>{b.totals.nodes}</b> nodes</span> · <span class="nb"><b>{b.totals.declared}</b> edges declared</span>
+                {b.totals.derived > 0 && <> · <span class="nb"><b>{b.totals.derived}</b> derived</span></>}
+              </span>
+            </div>
+          ))}
+          <div class="answer" data-answer="built">
+            <span class="muted">
+              <span class="nb"><b>{nodeTotal}</b> nodes</span> · <span class="nb"><b>{declTotal}</b> edges declared</span> · <span class="nb"><b>{derivedTotal}</b> derived</span>
+            </span>
+          </div>
+          <div class="answer shown" data-answer="lb-1">
+            <span><b>{lb1!.length} rows</b> <span class="muted">dst</span></span>
+            <span class="chips">
+              {lbBefore.map((d) => (
+                <span class:list={['chip', { focus: focus.includes(d) }]}>{d}</span>
+              ))}
+            </span>
+          </div>
+          {[{ name: 'why-after', w: whyA! }].map(({ name, w }) => (
+            <div class="answer" data-answer={name}>
+              <span><span class="nb"><span class="muted">derivations</span> {w.derivations}</span>  <span class="nb"><span class="muted">head</span> reaches:{w.a}:{w.b}</span></span>
+              <span class="atoms">
+                {w.fired.map((f, i) => (
+                  <>
+                    <span class:list={['row', { pair2: i % 2 === 1 }]} data-row={i}>{f.atom}</span>
+                    <span class="row value" data-row={i}>{f.verdict}</span>
+                    {f.sign === 'neg' && <span class="row negated" data-row={i}>✓ {negatedWords(f.atom)}</span>}
+                  </>
+                ))}
+              </span>
+            </div>
+          ))}
+          <div class="answer" data-answer="change">
+            {vanish.map((k) => (
+              <span class="row minus nb" data-row="0">− {label(k)} {arrow(k)}</span>
+            ))}
+            {appear.map((k) => (
+              <span class="row plus nb" data-row="1">+ {label(k)} {arrow(k)}</span>
+            ))}
+            <span class="row muted" data-row="2"><span class="nb"><b>{changed}</b> derived {changed === 1 ? 'edge' : 'edges'} changed</span> · <span class="nb"><b>{delta!.edges.unchanged}</b> relationships unchanged</span></span>
+          </div>
+          <div class="answer" data-answer="lb-1-after">
+            <span><b>{lb1After!.length} rows</b> <span class="muted">dst</span></span>
+            <span class="chips">
+              {lbAfter.map((d) => (
+                <span class:list={['chip', { plus: lbNew.includes(d) }]}>{d}</span>
+              ))}
+            </span>
+            <span class="row muted" data-row="0">
+              <span class="minus nb">− {lbGone.join(' ')}</span>  <span class="plus nb">+ {lbNew.join(' ')}</span> · <span class="nb"><b>{lbAfter.length - lbNew.length}</b> rows unchanged</span>
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+  {live && <script is:inline type="application/json" data-plan set:html={JSON.stringify(plan)} />}
+  {live && (
+    <script is:inline>
+      (function (f) {
+        var q = new URLSearchParams(location.search).get('hero');
+        if (q === 'build' || q === 'payoff') f.dataset.story = q;
+        f.classList.add('js');
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return f.classList.add('manual');
+        // The story's first frame, set before it paints; the still again if the player never starts.
+        var frame = f.querySelector('.frame');
+        var html = frame.innerHTML;
+        var cls = f.className;
+        var only = function (sel, cl, match) {
+          f.querySelectorAll(sel).forEach(function (e) {
+            e.classList.toggle(cl, e.matches(match));
+          });
+        };
+        f.classList.remove('dimming');
+        f.querySelectorAll('.lit').forEach(function (e) {
+          e.classList.remove('lit');
+        });
+        if (f.dataset.story === 'payoff') only('.answer', 'shown', '[data-answer="built"]');
+        else {
+          f.classList.add('ghosting');
+          only('.answer', 'shown', '[data-answer="start"]');
+          only('.cap', 'on', '[data-cap="services"]');
+          only('.step', 'on', '[data-step="build"]');
+          only('.sheet', 'on', '[data-sheet="build"]');
+          f.querySelector('.bar').dataset.mode = 'declare';
+          f.querySelector('[data-r="b0"]').classList.add('in', 'preview');
+        }
+        setTimeout(function () {
+          if (f.classList.contains('live')) return;
+          frame.innerHTML = html;
+          f.className = cls;
+        }, 4000);
+      })(document.currentScript.parentElement);
+    </script>
+  )}
+</figure>
+)}
+
+<script>
+  type Wave = string[];
+  type Line = { row: string; reveal: string[]; derive: string[]; whole: boolean };
+  // `dwell`: how long a beat holds once everything it shows is in, read from its sentence.
+  type Beat = { id: string; step: string; cap: string; dwell: number } & (
+    | { kind: 'declare'; lines: Line[]; answer: string }
+    | { kind: 'ask'; q: string; boxes: string[]; waves: Wave[]; answer: string }
+    | { kind: 'maintain'; context: string; row: string; block: string[]; rule: { row: string; cap: string; dwell: number } }
+    | { kind: 'derive'; vanish: string[]; appear: string[]; answer: string }
+  );
+  type Story = { beats: string[]; loop: number; start: number; still: number; end: 'ghost' | 'settled' };
+  type Plan = { beats: Beat[]; stories: Record<string, Story>; appear: string[]; vanish: string[]; first: string };
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const STATE = ['lit', 'shown', 'ghost', 'gone', 'block', 'drawn', 'dimming', 'removing', 'pop', 'ghosting', 'in', 'cur', 'preview', 'arrive', 'fresh'];
+  const CANCEL = Symbol('cancel');
+  const DECLARE = 24; // ms a character, typing a declaration
+  const ASK = 15; // ms a character, typing a question
+  // A beat's sentence leads: its code follows, and the graph moves once the sentence is read.
+  const CODE = 150;
+  const LEAD = 450;
+  const NEXT = 400; // between the lines of one beat
+  const END = 10000; // the story's last frame, held before it starts again
+
+  // A clock that only advances while the figure is on screen, the tab is visible and nobody
+  // has paused it. Jumping to a step cancels every wait, which ends whatever was waiting on it.
+  function clock() {
+    let running = false;
+    let last = 0;
+    let raf = 0;
+    let elapsed = 0;
+    const waits = new Set<{ left: number; done: () => void; fail: (e: unknown) => void }>();
+    const frame = (t: number) => {
+      const dt = last ? Math.min(t - last, 100) : 0;
+      last = t;
+      elapsed += dt;
+      for (const w of [...waits]) {
+        w.left -= dt;
+        if (w.left <= 0) {
+          waits.delete(w);
+          w.done();
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    return {
+      now: () => elapsed,
+      wait: (ms: number) => new Promise<void>((done, fail) => waits.add({ left: ms, done, fail })),
+      cancel() {
+        for (const w of waits) w.fail(CANCEL);
+        waits.clear();
+      },
+      set(on: boolean) {
+        if (on === running) return;
+        running = on;
+        last = 0;
+        if (on) raf = requestAnimationFrame(frame);
+        else cancelAnimationFrame(raf);
+      },
+    };
+  }
+
+  function play(root: HTMLElement) {
+    const plan: Plan = JSON.parse(root.querySelector('[data-plan]')!.textContent!);
+    const story = plan.stories[root.dataset.story ?? ''] ?? plan.stories.build;
+    const byName = new Map(plan.beats.map((b) => [b.id, b]));
+    const seq = story.beats.map((id) => byName.get(id)!);
+    const pick = (sel: string) => [...root.querySelectorAll<HTMLElement>(sel)];
+    const one = (sel: string) => root.querySelector<HTMLElement>(sel)!;
+    const byId = (id: string) => pick(`[data-id="${id}"]`);
+    const traceOf = (id: string) => pick(`[data-trace="${id}"]`);
+    const add = (ids: string[], ...cls: string[]) => ids.forEach((id) => byId(id).forEach((el) => el.classList.add(...cls)));
+    const drop = (ids: string[], ...cls: string[]) => ids.forEach((id) => byId(id).forEach((el) => el.classList.remove(...cls)));
+    const bar = one('.bar');
+    const tab = one('[data-file]');
+    const card = one('.card');
+    const view = one('.view');
+    const say = one('[data-live]');
+    const pause = one('[data-ctl="pause"]');
+
+    const clk = clock();
+    // Replaying beats to reach a step runs them instantly: no waits, the end state of each.
+    let instant = false;
+    const wait = (ms: number) => (instant ? Promise.resolve() : clk.wait(ms));
+    const later = (ms: number, fn: () => void) => (instant ? fn() : void clk.wait(ms).then(fn, () => {}));
+
+    let manual = reduce.matches;
+    let held = false;
+    let onScreen = false;
+    const update = () => {
+      const running = onScreen && document.visibilityState === 'visible' && !held && !manual;
+      clk.set(running);
+      root.classList.toggle('paused', !running);
+      root.classList.toggle('held', held);
+      root.classList.toggle('manual', manual);
+      pause.setAttribute('aria-label', held ? 'Play' : 'Pause');
+    };
+    // A callback can carry several changes at once; the last is the current one.
+    new IntersectionObserver((entries) => {
+      onScreen = entries[entries.length - 1].isIntersecting;
+      update();
+    }).observe(root);
+    document.addEventListener('visibilitychange', update);
+
+    /* The file card and the prompt. Each token's text is filled in as it is typed. */
+    const tokens = (el: Element) => [...el.querySelectorAll<HTMLElement>('.tk')];
+    const size = (el: Element) => tokens(el).reduce((n, k) => n + k.dataset.t!.length, 0);
+    const fill = (el: Element, n: number) => {
+      let left = n;
+      for (const k of tokens(el)) {
+        const t = k.dataset.t!;
+        const shown = Math.max(0, Math.min(t.length, left));
+        if (k.textContent!.length !== shown) k.textContent = t.slice(0, shown);
+        left -= t.length;
+      }
+    };
+    const typeIn = async (el: Element, perChar: number) => {
+      const total = size(el);
+      if (instant) return fill(el, total);
+      const t0 = clk.now();
+      for (let n = 0; n < total; ) {
+        await clk.wait(1);
+        n = Math.min(total, Math.floor((clk.now() - t0) / perChar));
+        fill(el, n);
+      }
+    };
+    const useSheet = (name: string) => {
+      fit([]);
+      const sheet = one(`.sheet[data-sheet="${name}"]`);
+      pick('.sheet').forEach((s) => s.classList.toggle('on', s === sheet));
+      tab.textContent = sheet.dataset.file!;
+      bar.dataset.mode = 'declare';
+      return sheet;
+    };
+    // A new line goes under the last and becomes the highlighted one; once the card is full,
+    // the lines above slide up to make room.
+    let grow = 0;
+    // Open, the window also takes the body's 3px padding under the card.
+    const place = (sheet: HTMLElement) =>
+      sheet.style.setProperty('--scroll', `${-Math.max(0, sheet.offsetHeight - card.clientHeight - (grow ? 3 + grow : 0))}px`);
+    const addRow = (id: string, keep = false) => {
+      const row = one(`[data-r="${id}"]`);
+      const sheet = row.parentElement!;
+      if (!keep) sheet.querySelectorAll('.cur').forEach((r) => r.classList.remove('cur'));
+      row.classList.add('in', 'cur');
+      place(sheet);
+      return row;
+    };
+    // While a beat of several lines holds, the card opens downward over the top of the graph
+    // until every line of the beat shows, never past the first region's frame.
+    const fit = (rows: HTMLElement[]) => {
+      const need = rows.reduce((h, r) => h + r.offsetHeight, 0) - card.clientHeight - 3;
+      const frame = byId('b:prod').find((el) => el.getBoundingClientRect().height > 0);
+      const room = frame ? frame.getBoundingClientRect().top - card.getBoundingClientRect().bottom - 4 - 1 : 0;
+      grow = Math.max(0, Math.min(need, room));
+      view.style.setProperty('--grow', `${grow}px`);
+      view.classList.toggle('grown', grow > 0);
+      // What the window, once open, would cut fades with it; it comes back as the window closes.
+      const c = card.getBoundingClientRect();
+      const bottom = c.bottom + 4 + grow;
+      pick('.layout .top').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        el.classList.toggle('under', grow > 0 && r.height > 0 && r.top < bottom && r.bottom > c.top);
+      });
+      if (rows.length) place(rows[0].parentElement!);
+    };
+    const clearRows = () => {
+      fit([]);
+      pick('.dl').forEach((r) => {
+        r.classList.remove('in', 'cur', 'preview', 'arrive');
+        fill(r.querySelector('.typed-t')!, 0);
+      });
+      pick('.sheet').forEach((s) => s.style.removeProperty('--scroll'));
+    };
+    const question = (q: string) => {
+      fit([]);
+      bar.dataset.mode = 'ask';
+      pick('.q').forEach((el) => el.classList.toggle('on', el.dataset.q === q));
+      return one(`.q[data-q="${q}"]`);
+    };
+
+    /* The step, the narrator's sentence, the result. */
+    const caption = (id: string) => {
+      pick('.cap').forEach((c) => c.classList.toggle('on', c.dataset.cap === id));
+      if (!instant) announce();
+    };
+    const announce = () => (say.textContent = root.querySelector('.cap.on')?.textContent ?? '');
+        const stepTo = (i: number) =>
+      pick('.step').forEach((el) => {
+        const on = el.dataset.step === seq[i].step;
+        el.classList.toggle('on', on);
+        if (on) el.setAttribute('aria-current', 'step');
+        else el.removeAttribute('aria-current');
+      });
+    const show = (name: string) => {
+      pick('.answer').forEach((el) => el.classList.toggle('shown', el.dataset.answer === name));
+      pick('.row').forEach((el) => el.classList.remove('shown'));
+    };
+    const rowsOf = (answer: string, n: number) => pick(`[data-answer="${answer}"] [data-row="${n}"]`);
+
+    /* The graph. */
+    const instantly = (change: () => void) => {
+      root.classList.add('no-tx');
+      change();
+      void root.offsetWidth;
+      root.classList.remove('no-tx');
+    };
+    // A declaration's nodes and edges solidify together, a few milliseconds apart (`--d`
+    // delays their transitions), so a whole region lands in one beat.
+    const solidify = (id: string, delay = 0) => {
+      byId(id).forEach((el) => {
+        el.style.setProperty('--d', `${delay}ms`);
+        el.classList.remove('ghost', 'gone', 'pop');
+        if (id.startsWith('n:') && !instant) el.classList.add('pop');
+      });
+    };
+    const settle = (ids: string[]) => ids.forEach((id) => byId(id).forEach((el) => el.style.removeProperty('--d')));
+    // A derived edge arrives as a stroke drawn along it, source to target, then settles dashed.
+    const drawIn = (id: string, then = () => {}) => {
+      traceOf(id).forEach((el) => el.classList.add('drawn'));
+      later(450, () => {
+        drop([id], 'ghost', 'gone');
+        traceOf(id).forEach((el) => el.classList.remove('drawn'));
+        then();
+      });
+    };
+    // A wave lights the nodes it starts from, draws its edges, then lights the nodes they reach.
+    const lightWave = (w: Wave) => {
+      const lit = instant ? ['lit'] : ['lit', 'pop'];
+      let reached = false;
+      for (const id of w) {
+        if (id.startsWith('e:')) {
+          reached = true;
+          drawIn(id, () => add([id], 'lit'));
+        } else if (!reached) add([id], ...lit);
+        else later(380, () => add([id], ...lit));
+      }
+    };
+    // Each beat starts from the last one's end: what it lit steps back, its result goes.
+    const leave = () => {
+      root.classList.remove('dimming');
+      pick('.lit, .fresh').forEach((el) => el.classList.remove('lit', 'fresh'));
+      show('built');
+    };
+
+    /* The beats. */
+    // A line comes in whole, fading up, or is typed.
+    const arrive = async (row: HTMLElement, whole: boolean) => {
+      const text = row.querySelector('.typed-t')!;
+      if (whole) {
+        fill(text, size(text));
+        if (!instant) row.classList.add('arrive');
+      } else {
+        fill(text, 0);
+        await typeIn(text, DECLARE);
+      }
+      row.classList.remove('preview');
+    };
+
+    const declare = async (b: Extract<Beat, { kind: 'declare' }>) => {
+      root.classList.remove('dimming');
+      useSheet('build');
+      caption(b.cap);
+      await wait(CODE);
+      // The beat's lines come in one under another, all highlighted, each changing the graph
+      // as it lands; the dwell starts once the last is in.
+      const rows: HTMLElement[] = [];
+      for (const [n, l] of b.lines.entries()) {
+        if (n) await wait(NEXT);
+        const row = addRow(l.row, n > 0);
+        rows.push(row);
+        fit(rows);
+        await arrive(row, l.whole);
+        later(LEAD - CODE, () => {
+          const stagger = Math.min(60, 600 / Math.max(1, l.reveal.length));
+          l.reveal.forEach((id, i) => solidify(id, Math.round(i * stagger)));
+          l.derive.forEach((id, i) => later(i * 110, () => drawIn(id)));
+        });
+      }
+      await wait(LEAD - CODE);
+      show(b.answer);
+      await wait(b.dwell);
+      b.lines.forEach((l) => settle(l.reveal));
+    };
+
+    const ask = async (b: Extract<Beat, { kind: 'ask' }>) => {
+      leave();
+      caption(b.cap);
+      const q = one(`.q[data-q="${b.q}"]`);
+      // On the built fleet the question is already in the bar: it is asked, not retyped.
+      const ready = bar.dataset.mode === 'ask' && q.classList.contains('on') && q.textContent!.length === size(q);
+      question(b.q);
+      if (!ready) {
+        fill(q, 0);
+        await wait(250);
+        await typeIn(q, ASK);
+      }
+      await wait(ready ? 600 : 400);
+      root.classList.add('dimming');
+      add(b.boxes, 'lit');
+      if (b.boxes.length) await wait(350);
+      const pace = b.waves.length > 4 ? 220 : 380;
+      for (const w of b.waves) {
+        lightWave(w);
+        await wait(pace);
+      }
+      await wait(450);
+      show(b.answer);
+      for (let n = 0; rowsOf(b.answer, n).length; n++) {
+        if (n) await wait(450);
+        rowsOf(b.answer, n).forEach((el) => el.classList.add('shown'));
+      }
+      await wait(b.dwell);
+    };
+
+    const maintain = async (b: Extract<Beat, { kind: 'maintain' }>) => {
+      leave();
+      caption(b.cap);
+      useSheet('change');
+      const context = one(`[data-r="${b.context}"]`);
+      context.classList.add('in');
+      fill(context.querySelector('.typed-t')!, size(context));
+      await wait(CODE);
+      await arrive(addRow(b.row), false);
+      await wait(300);
+      add(b.block, 'block');
+      await wait(b.dwell);
+      // The rule that acts on it, highlighted with it.
+      caption(b.rule.cap);
+      await wait(CODE);
+      await arrive(addRow(b.rule.row, true), true);
+      await wait(b.rule.dwell);
+    };
+
+    // The edge the change removes goes red and fades; then the one it adds is drawn in.
+    const derive = async (b: Extract<Beat, { kind: 'derive' }>) => {
+      caption(b.cap);
+      await wait(LEAD);
+      show(b.answer);
+      for (const id of b.vanish) {
+        add([id], 'removing');
+        rowsOf(b.answer, 0).forEach((el) => el.classList.add('shown'));
+        await wait(500);
+        add([id], 'gone');
+        await wait(700);
+      }
+      // The edge it adds stands out from the rest until the story moves on, beside its diff row.
+      for (const id of b.appear) {
+        drawIn(id, () => add([id], 'fresh'));
+        rowsOf(b.answer, 1).forEach((el) => el.classList.add('shown'));
+        await wait(800);
+      }
+      rowsOf(b.answer, 2).forEach((el) => el.classList.add('shown'));
+      await wait(b.dwell);
+    };
+
+    const beat = (b: Beat) =>
+      b.kind === 'declare' ? declare(b) : b.kind === 'ask' ? ask(b) : b.kind === 'maintain' ? maintain(b) : derive(b);
+
+    // Where a story starts: the outline before the build, or the built fleet with the first
+    // question in the bar. Run under `no-tx` it jumps there; otherwise it fades there.
+    const toStart = (kind: Story['end']) => {
+      root.classList.remove('dimming');
+      pick('.lit, .block, .removing, .pop, .fresh').forEach((el) => el.classList.remove('lit', 'block', 'removing', 'pop', 'fresh'));
+      clearRows();
+      add(plan.appear, 'gone');
+      drop(plan.vanish, 'gone');
+      if (kind === 'ghost') {
+        pick('[data-id]').forEach((el) => el.classList.add('ghost'));
+        useSheet('build');
+        one('[data-r="b0"]').classList.add('in', 'preview');
+        show('start');
+      } else {
+        pick('[data-id]').forEach((el) => el.classList.remove('ghost'));
+        tab.textContent = one('.sheet[data-sheet="build"]').dataset.file!;
+        const q = question(plan.first);
+        fill(q, size(q));
+        show('built');
+      }
+    };
+    const reset = (kind: Story['end']) => {
+      [root, ...root.querySelectorAll('*')].forEach((el) => el.classList.remove(...STATE));
+      pick('[data-id]').forEach((el) => el.style.removeProperty('--d'));
+      pick('.q').forEach((q) => fill(q, 0));
+      toStart(kind);
+    };
+
+    let token = 0;
+    let looping = 0;
+    let current = story.start;
+    const firstOf = (i: number) => (i < story.loop ? 0 : story.loop);
+
+    const loop = async (from: number, tok: number) => {
+      looping = tok;
+      try {
+        for (let i = from; ; ) {
+          current = i;
+          stepTo(i);
+          await beat(seq[i]);
+          if (tok !== token) return;
+          if (++i === seq.length) {
+            await wait(END);
+            i = story.loop;
+            caption(seq[i].cap);
+            stepTo(i);
+            toStart(story.end);
+            await wait(1200);
+          }
+        }
+      } catch (e) {
+        if (e !== CANCEL) throw e;
+      }
+    };
+
+    // Jump to beat i: replay the story up to it instantly, then play from it, or, when nothing
+    // plays (paused, or reduced motion), show its end state.
+    const goto = async (i: number, animate: boolean, speak = true) => {
+      const tok = ++token;
+      looping = 0;
+      clk.cancel();
+      root.classList.add('no-tx');
+      instant = true;
+      try {
+        reset(seq[firstOf(i)].kind === 'declare' ? 'ghost' : 'settled');
+        for (let j = firstOf(i); j < (animate ? i : i + 1); j++) await beat(seq[j]);
+      } finally {
+        instant = false;
+      }
+      void root.offsetWidth;
+      root.classList.remove('no-tx');
+      if (tok !== token) return;
+      current = i;
+      stepTo(i);
+      if (animate) loop(i, tok);
+      else if (speak) announce();
+    };
+    const playing = () => !manual && !held;
+    const next = (i: number) => (i + 1 < seq.length ? i + 1 : story.loop);
+    const prev = (i: number) => (i === story.loop || i === 0 ? seq.length - 1 : i - 1);
+
+    pick('.step').forEach((el) =>
+      el.addEventListener('click', () => {
+        const i = seq.findIndex((b) => b.step === el.dataset.step);
+        if (i >= 0) goto(i, playing());
+      }),
+    );
+    one('[data-ctl="next"]').addEventListener('click', () => goto(next(current), playing()));
+    one('[data-ctl="prev"]').addEventListener('click', () => goto(prev(current), playing()));
+    pause.addEventListener('click', () => {
+      held = !held;
+      update();
+      // Played again after stepping while paused: carry on from the beat shown.
+      if (!held && !looping) {
+        const tok = ++token;
+        loop(next(current), tok);
+      }
+    });
+
+    // Motion switched off mid-loop: stop, and show the beat that was playing, finished.
+    reduce.addEventListener('change', () => {
+      manual = reduce.matches;
+      update();
+      goto(current, playing());
+    });
+
+    instantly(() => root.classList.add('live'));
+    update();
+    goto(manual ? story.still : story.start, playing(), false);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-hero-fleet]').forEach(play);
+</script>
 
 <style>
-  /* No max-width of its own: it takes the content container, so it cannot drift
-     out of alignment with the header and hero above it. */
+  /* Hero.astro places it. Read top to bottom: the narrator's sentence, the code it describes,
+     the graph it changes. Beside the copy the result sits in the graph, and the figure is
+     about as tall as the copy; stacked, the graph takes the row and the result goes under it. */
   .hero-graph {
-    margin: 0 0 1.5rem;
-    width: 100%;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
   }
 
-  .hero-graph svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    overflow: visible;
-  }
-
-  .edge {
-    fill: none;
-    stroke: var(--sl-color-gray-5);
-    stroke-width: 1.1;
-    pathLength: 1;
-    stroke-dasharray: 1 1;
-    stroke-dashoffset: 1;
-    animation: draw 0.8s ease-out forwards;
-    animation-delay: calc(var(--i) * 32ms);
-  }
-
-  /* A short dash chasing the same path reads as a value moving along the edge. */
-  .pulse {
-    fill: none;
-    stroke: var(--sl-color-accent-high);
-    stroke-width: 2;
-    stroke-linecap: round;
-    pathLength: 1;
-    stroke-dasharray: 0.05 0.95;
-    stroke-dashoffset: 1;
-    opacity: 0;
-    animation: travel 5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-    animation-delay: calc(1.1s + var(--i) * 42ms);
-  }
-
-  .node {
-    fill: var(--sl-color-bg);
-    stroke: var(--hue);
-    stroke-width: 1.8;
-    transform-origin: center;
-    transform-box: fill-box;
-    opacity: 0;
-    animation: settle 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
-    animation-delay: calc(0.3s + var(--i) * 42ms);
-  }
-
-  .node.keyed {
-    stroke-width: 2.4;
-    fill: color-mix(in srgb, var(--hue) 14%, var(--sl-color-bg));
-  }
-
-  .label {
-    fill: var(--sl-color-gray-3);
+  .frame {
+    container-type: inline-size;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
     font-family: var(--sl-font-mono, var(--__sl-font-mono));
     font-size: 12px;
-    letter-spacing: 0.04em;
+    line-height: 18px;
+  }
+
+  .defs {
+    position: absolute;
+  }
+
+  /* The narrator: one sentence a beat, the figure's strongest text. Sentences share one cell,
+     which reserves the tallest, so moving between beats moves nothing. */
+  .narrator {
+    display: grid;
+    padding-left: 0.625rem;
+    border-left: 2px solid var(--sl-color-accent);
+    font-family: var(--sl-font);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--sl-color-white);
+    text-wrap: pretty;
+  }
+
+  /* One code panel for both, dark in either palette, as the site's code blocks are. A
+     declaration is typed into a file: a tab with the file's name, each line under the last,
+     its line number in the gutter. A question is typed at a prompt, against the same file.
+     The panel is as tall as its tallest question or line at this width, so every line shows
+     whole and typing never moves the graph. The steps and controls sit in the tab row, as an editor's do. */
+  .bar {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  .tab {
+    position: relative;
+    z-index: 1;
+    margin-bottom: -1px;
+    padding: 1px 0.625rem 0;
+    border: 1px solid var(--sl-color-code-line);
+    border-bottom: 0;
+    border-radius: 0.4rem 0.4rem 0 0;
+    background: var(--sl-color-code-bg);
+    color: #9aa4b6;
+  }
+
+  .body {
+    display: grid;
+    padding: 3px 0;
+    line-height: 16px;
+    border: 1px solid var(--sl-color-code-line);
+    border-radius: 0 0.5rem 0.5rem 0.5rem;
+    background: var(--sl-color-code-bg);
+    color: var(--sl-color-code-fg);
+  }
+
+  .body > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .reserve,
+  .ask {
+    display: flex;
+    gap: 0.625rem;
+    padding-inline: 0.625rem;
+  }
+
+  .reserve {
+    visibility: hidden;
+    min-height: calc(2 * 16px);
+  }
+
+  @container (min-width: 500px) {
+    .narrator {
+      font-size: 1.125rem;
+    }
+    .bar {
+      font-size: 13px;
+    }
+  }
+
+  @container (max-width: 459px) {
+    .tabs .head {
+      flex-basis: 100%;
+    }
+  }
+
+  .gut {
+    flex: none;
+    width: 3ch;
+    text-align: right;
+  }
+
+  .prompt {
+    color: #8fb0ff;
+    font-weight: 700;
+  }
+
+  .qs {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .qs > * {
+    grid-area: 1 / 1;
+  }
+
+  .q {
+    visibility: hidden;
+  }
+
+  .q.on {
+    visibility: visible;
+  }
+
+  .bar[data-mode='declare'] .ask,
+  .bar[data-mode='ask'] .card {
+    display: none;
+  }
+
+  .card {
+    position: relative;
+  }
+
+  /* The card's window onto its file. It fills the card and the body's padding below it, and
+     opens downward by --grow, over the graph, framed like the body it extends. */
+  .view {
+    position: absolute;
+    inset: 0 -1px auto;
+    z-index: 2;
+    height: calc(100% + 4px + var(--grow, 0px));
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-top: 0;
+    border-radius: 0 0 0.5rem 0.5rem;
+    background: var(--sl-color-code-bg);
+    transition:
+      height 0.35s cubic-bezier(0.3, 0, 0.2, 1),
+      border-color 0.35s;
+  }
+
+  .view.grown {
+    border-color: var(--sl-color-code-line);
+  }
+
+  .sheet {
+    position: absolute;
+    inset: 0 0 auto;
+    display: none;
+    transform: translateY(var(--scroll, 0px));
+    transition: transform 0.6s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  .sheet.on {
+    display: block;
+  }
+
+  .dl {
+    display: none;
+    grid-template-columns: 3ch minmax(0, 1fr);
+    column-gap: 0.625rem;
+    padding-inline: 0.625rem;
+    transition:
+      background-color 0.4s,
+      box-shadow 0.4s;
+  }
+
+  .dl.in {
+    display: grid;
+  }
+
+  .ln {
+    text-align: right;
+    color: #a3acbd;
+  }
+
+  /* A line too long for the card wraps under itself, indented. Its text is laid out once,
+     unseen, so the line is as tall as it will be before the first character is typed. */
+  .code {
+    display: grid;
+    padding-left: 2ch;
+    text-indent: -2ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .code > * {
+    grid-area: 1 / 1;
+  }
+
+  .nb {
+    white-space: nowrap;
+  }
+
+  .ghost-t {
+    visibility: hidden;
+    opacity: 0.75;
+  }
+
+  .dl.preview .ghost-t {
+    visibility: visible;
+  }
+
+  .typed-t,
+  .dl .ln {
+    transition: opacity 0.4s;
+  }
+
+  /* Earlier lines stay, dimmed; the newest is highlighted. Dimmed, every token and line
+     number still clears 4.5:1 on the panel; so does the ghost of a line not yet typed. */
+  .dl:not(.cur) .typed-t,
+  .dl:not(.cur) .ln {
+    opacity: 0.8;
+  }
+
+  .dl.cur {
+    background: rgb(143 176 255 / 0.09);
+    box-shadow: inset 2px 0 #8fb0ff;
+  }
+
+  .live .dl.arrive .typed-t {
+    animation: arrive 0.45s ease-out;
+  }
+
+  /* The graph's cell: as tall as the layout at this width; stacked, taller if the row is. */
+  .stage {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .graph {
+    position: relative;
+    flex: 1 0 auto;
+  }
+
+  .layout {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    font-size: 12px;
+    /* Unhinted advances, so a label is exactly as wide as the layout measured it. */
+    text-rendering: geometricPrecision;
+  }
+
+  .sizer-broad,
+  .layout-broad,
+  .sizer-wide,
+  .layout-wide,
+  .sizer-narrow,
+  .layout-narrow {
+    display: none;
+  }
+
+  @container (max-width: 459px) {
+    .sizer-side,
+    .layout-side {
+      display: none;
+    }
+    .sizer-broad,
+    .layout-broad {
+      display: block;
+    }
+  }
+
+  @container (max-width: 399px) {
+    .sizer-broad,
+    .layout-broad {
+      display: none;
+    }
+    .sizer-wide,
+    .layout-wide {
+      display: block;
+    }
+  }
+
+  @container (max-width: 339px) {
+    .sizer-wide,
+    .layout-wide {
+      display: none;
+    }
+    .sizer-narrow,
+    .layout-narrow {
+      display: block;
+    }
+  }
+
+  .layout text {
+    text-anchor: middle;
+  }
+
+  .layout .caption,
+  .layout .box text,
+  .layout .key text {
+    text-anchor: start;
+  }
+
+  .layout .caption,
+  .layout .key text {
+    fill: var(--sl-color-gray-3);
+  }
+
+  /* Containment is nesting: an environment holds its regions, a region its hosts. A box's
+     name sits in a gap in its border, the same inset on every box. */
+  .box .border {
+    fill: none;
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1;
+  }
+
+  .box .fill {
+    fill: var(--sl-color-gray-6);
+  }
+
+  .box:not(.env) .border {
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .layout .box text {
+    fill: var(--sl-color-gray-3);
+  }
+
+  .layout .box.env text {
+    fill: var(--sl-color-gray-2);
+    font-weight: 600;
+  }
+
+  .box.lit .border {
+    stroke: var(--sl-color-accent);
+  }
+
+  .layout .box.lit text {
+    fill: var(--sl-color-accent-high);
+  }
+
+  .pill rect {
+    fill: var(--sl-color-bg);
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1;
+  }
+
+  .pill text {
+    fill: var(--sl-color-gray-1);
+  }
+
+  .pill.service rect {
+    fill: var(--sl-color-gray-5);
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .pill.lit rect {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+  }
+
+  .pill.lit text {
+    fill: var(--sl-color-accent-high);
+  }
+
+  .pill {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .live .pill.pop {
+    animation: pop 0.38s cubic-bezier(0.3, 0.7, 0.4, 1.2) var(--d, 0s) backwards;
+  }
+
+  .edge,
+  .trace {
+    fill: none;
+  }
+
+  /* A declared dependency: a single line, a filled head. */
+  .edge {
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1.3;
+    marker-end: url(#hgf-quiet);
+  }
+
+  /* A replica: a double line, an open head. */
+  .edge.replica {
+    marker-end: none;
+  }
+
+  .edge.replica .rail {
+    stroke-width: 1.1;
+  }
+
+  .edge.replica .head {
+    stroke: transparent;
+    marker-end: url(#hgf-rep-quiet);
+  }
+
+  .edge.replica.lit .head {
+    marker-end: url(#hgf-rep-lit);
+  }
+
+  /* A derived edge is dashed, as gen's own renderers draw it. */
+  .edge.derived {
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    marker-end: url(#hgf-derived);
+  }
+
+  /* Part of an answer: brighter, and while it plays, its dashes run source to target. */
+  .edge.lit {
+    stroke: var(--sl-color-accent-high);
+    stroke-width: 2;
+    marker-end: url(#hgf-lit);
+  }
+
+  .edge.replica.lit {
+    marker-end: none;
+  }
+
+  .live .edge.lit {
+    animation: flow 0.7s linear infinite;
+  }
+
+  .edge.removing {
+    stroke: var(--sl-color-red);
+    marker-end: url(#hgf-removing);
+  }
+
+  /* The edge a change adds, while its diff shows: the page's strongest ink, heavier. */
+  .hero-graph .edge.fresh {
+    stroke: var(--sl-color-white);
+    stroke-width: 2.6;
+    opacity: 1;
+    marker-end: url(#hgf-fresh);
+  }
+
+  .arrow-quiet path {
+    fill: var(--sl-color-gray-4);
+  }
+  .arrow-derived path {
+    fill: var(--sl-color-accent);
+  }
+  .arrow-lit path {
+    fill: var(--sl-color-accent-high);
+  }
+  .arrow-removing path {
+    fill: var(--sl-color-red);
+  }
+  .arrow-fresh path {
+    fill: var(--sl-color-white);
+  }
+  .arrow-rep path {
+    fill: none;
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .arrow-rep-quiet path {
+    stroke: var(--sl-color-gray-4);
+  }
+  .arrow-rep-lit path {
+    stroke: var(--sl-color-accent-high);
+  }
+
+  /* A stroke drawn along an edge, source to target, as a derived edge arrives or lights up.
+     Going out it fades, then rewinds unseen. */
+  .trace {
+    stroke: var(--sl-color-accent);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
     opacity: 0;
-    animation: fade 0.6s ease-out forwards;
-    animation-delay: calc(0.9s + var(--i) * 42ms);
+    transition:
+      opacity 0.35s,
+      stroke-dashoffset 0s 0.35s;
   }
 
-  @keyframes draw {
-    to { stroke-dashoffset: 0; }
+  .trace.drawn {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transition: stroke-dashoffset 0.45s cubic-bezier(0.45, 0, 0.3, 1);
   }
 
-  @keyframes settle {
-    from { opacity: 0; scale: 0.3; }
-    to { opacity: 1; scale: 1; }
+  .box,
+  .pill,
+  .key {
+    transition: opacity 0.5s ease var(--d, 0s);
   }
 
-  @keyframes fade {
-    to { opacity: 1; }
+  .box .border,
+  .box .fill,
+  .box text,
+  .pill rect,
+  .pill text,
+  .edge {
+    transition:
+      fill 0.5s ease var(--d, 0s),
+      stroke 0.5s ease var(--d, 0s),
+      stroke-width 0.5s ease var(--d, 0s),
+      opacity 0.5s ease var(--d, 0s);
   }
 
-  @keyframes travel {
-    0% { stroke-dashoffset: 1; opacity: 0; }
-    6% { opacity: 0.85; }
-    52% { stroke-dashoffset: 0; opacity: 0.85; }
-    64%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  .gone {
+    opacity: 0;
   }
 
-  /* Motion is the whole point here, so when it is unwelcome the finished graph
-     is shown rather than a frozen half-drawn one. */
-  @media (prefers-reduced-motion: reduce) {
-    .edge,
-    .node,
-    .label {
-      animation: none;
-      opacity: 1;
+  .top {
+    transition: opacity 0.35s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  .top.under {
+    opacity: 0;
+  }
+
+  .edge.gone {
+    transition-duration: 0.6s;
+  }
+
+  /* While a question is answered, what is not part of the answer steps back: edges fade,
+     and labels drop to gray-3, which still clears 4.5:1 on every surface they sit on. */
+  .dimming .edge:not(.lit, .gone) {
+    opacity: 0.25;
+  }
+
+  .dimming .pill:not(.lit) rect,
+  .dimming .box:not(.lit) .border {
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .dimming .pill:not(.lit) text,
+  .dimming .layout .box:not(.lit) text {
+    fill: var(--sl-color-gray-3);
+  }
+
+  .dimming .key .edge {
+    opacity: 1;
+  }
+
+  /* A host in maintenance stays red, dimmed or not. */
+  .hero-graph .pill.block rect {
+    stroke: var(--sl-color-red);
+    stroke-width: 1.6;
+  }
+
+  .hero-graph .pill.block text {
+    fill: var(--sl-color-red);
+  }
+
+  /* The outline, before a declaration has been read: every frame and node in place, outlines
+     faint and dashed, names in gray-3, edges thin and without heads. Declarations solidify it.
+     `ghosting` is the same, set before the first paint, until the script takes over. */
+  .hero-graph .pill.ghost rect,
+  .hero-graph.ghosting .pill rect {
+    fill: transparent;
+    stroke: var(--sl-color-gray-5);
+    stroke-dasharray: 3 2.5;
+  }
+
+  .hero-graph .pill.ghost text,
+  .hero-graph.ghosting .pill text,
+  .hero-graph .layout .box.ghost text,
+  .hero-graph.ghosting .layout .box text {
+    fill: var(--sl-color-gray-3);
+    font-weight: 400;
+  }
+
+  .hero-graph .box.ghost .fill,
+  .hero-graph.ghosting .box .fill {
+    fill: transparent;
+  }
+
+  .hero-graph .box.ghost .border,
+  .hero-graph.ghosting .box .border {
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .hero-graph .edge.ghost:not(.gone),
+  .hero-graph .key.ghost .edge,
+  .hero-graph.ghosting .edge:not(.gone) {
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1;
+    opacity: 0.6;
+    marker-end: none;
+    animation: none;
+  }
+
+  .hero-graph .edge.ghost .head,
+  .hero-graph .key.ghost .head,
+  .hero-graph.ghosting .edge .head {
+    marker-end: none;
+  }
+
+  /* Which step is playing, and the controls. */
+  .head {
+    display: none;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 19px;
+    color: var(--sl-color-gray-2);
+  }
+
+  .js .head {
+    display: flex;
+  }
+
+  .steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.25rem;
+  }
+
+  .hero-graph:not([data-story='payoff']) .steps[data-for='payoff'],
+  .hero-graph[data-story='payoff'] .steps[data-for='build'] {
+    display: none;
+  }
+
+  .step {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--sl-color-gray-3);
+    text-decoration: underline 1.5px transparent;
+    text-underline-offset: 4px;
+    cursor: pointer;
+    transition:
+      color 0.3s,
+      text-decoration-color 0.3s;
+  }
+
+  .step + .step::before {
+    content: '→';
+    display: inline-block;
+    margin-right: 0.25rem;
+    color: var(--sl-color-gray-4);
+  }
+
+  .step.replay::before {
+    content: '·';
+    margin-inline: 0.25rem 0.5rem;
+  }
+
+  .step.on {
+    color: var(--sl-color-accent-high);
+    text-decoration-color: currentColor;
+  }
+
+  .step:not(.on):hover {
+    color: var(--sl-color-gray-1);
+  }
+
+  .controls {
+    flex: none;
+    display: flex;
+    gap: 0.125rem;
+  }
+
+  .ctl {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 18px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 0.25rem;
+    background: none;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+  }
+
+  .ctl:hover {
+    border-color: var(--sl-color-gray-5);
+    color: var(--sl-color-gray-1);
+  }
+
+  .ctl svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ctl .solid {
+    fill: currentColor;
+  }
+
+  .step:focus-visible,
+  .ctl:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .ctl .when-held,
+  .held .ctl .when-playing,
+  .manual .ctl[data-ctl='pause'] {
+    display: none;
+  }
+
+  .held .ctl .when-held {
+    display: block;
+  }
+
+  .cap {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .cap.on {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* The result, read from the outputs. Results share one cell, which reserves the tallest.
+     Stacked, it sits under the graph; beside the copy, in the graph's slot for it, at the
+     slot's size. */
+  .answers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.125rem 0;
+    border-top: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-2);
+  }
+
+  @container (min-width: 460px) {
+    .stage,
+    .graph {
+      flex: none;
+    }
+    .answers {
+      position: absolute;
+      left: var(--slot-x);
+      top: var(--slot-y);
+      width: var(--slot-w);
+      height: var(--slot-h);
+      margin: 0;
+      padding: 0 0 0 0.625rem;
+      border-top: 0;
+      border-left: 1px solid var(--sl-color-gray-5);
+      overflow: hidden;
+      font-size: 10.5px;
+      line-height: 14px;
+    }
+  }
+
+  /* A narrow slot: the longest atom and its verdict, or a counted phrase, still fit a line. */
+  @container (min-width: 460px) and (max-width: 499px) {
+    .answers {
+      padding-left: 0.375rem;
+      font-size: 10px;
+      line-height: 13px;
+    }
+    .answers .atoms {
+      column-gap: 0.5ch;
+    }
+  }
+
+  /* Wider than the 516px figure it was set at (stacked on a tablet), the figure's text grows
+     with it, as the graph's labels do, so the result and the code keep their proportions. */
+  @container (min-width: 520px) {
+    .narrator {
+      font-size: calc(100cqi * 18 / 516);
+    }
+    .bar {
+      font-size: calc(100cqi * 13 / 516);
+      line-height: calc(100cqi * 18 / 516);
+    }
+    .body {
+      line-height: calc(100cqi * 16 / 516);
+    }
+    .reserve {
+      min-height: calc(100cqi * 32 / 516);
+    }
+    .head {
+      min-height: calc(100cqi * 19 / 516);
+    }
+    .answers {
+      font-size: calc(100cqi * 10.5 / 516);
+      line-height: calc(100cqi * 14 / 516);
+    }
+  }
+
+  .answer {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+
+  .answer.shown {
+    opacity: 1;
+  }
+
+  .answer b {
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+  }
+
+  .muted {
+    color: var(--sl-color-gray-3);
+  }
+
+  /* A query's rows, one token each, inked like the hosts the query lit in the graph. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 4px;
+    margin-block: 2px 3px;
+  }
+
+  .chip {
+    padding: 0 0.5em;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    white-space: nowrap;
+  }
+
+  .chip.plus {
+    border-color: var(--sl-color-white);
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  .atoms {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    column-gap: 1ch;
+  }
+
+  @container (min-width: 400px) and (max-width: 459px) {
+    .atoms {
+      grid-template-columns: max-content max-content max-content max-content;
+    }
+    .atoms > .pair2 {
+      margin-left: 1.5rem;
+    }
+  }
+
+  .row {
+    transition: opacity 0.35s;
+  }
+
+  .live .row:not(.shown) {
+    opacity: 0;
+  }
+
+  /* Paused, a result shows whole. */
+  .held .answer.shown .row {
+    opacity: 1;
+  }
+
+  .row.value {
+    color: var(--sl-color-gray-1);
+  }
+
+  /* Under a negated atom, a line of its own across both columns: the condition held. */
+  .row.negated {
+    grid-column: 1 / -1;
+    color: var(--sl-color-accent-high);
+  }
+
+  .minus {
+    color: var(--sl-color-red);
+  }
+
+  /* What a change adds, inked like the edge it draws. */
+  .plus {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  .focus {
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+
+  .paused * {
+    animation-play-state: paused !important;
+  }
+
+  .no-tx,
+  .no-tx * {
+    transition: none !important;
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      transform: scale(0.9);
+    }
+    60% {
+      transform: scale(1.04);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes flow {
+    from {
+      stroke-dashoffset: 7;
+    }
+    to {
       stroke-dashoffset: 0;
     }
+  }
 
-    .pulse {
-      display: none;
+  @media (prefers-reduced-motion: reduce) {
+    .hero-graph *,
+    .hero-graph *::before {
+      transition: none !important;
+      animation: none !important;
     }
   }
 </style>

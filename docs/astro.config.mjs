@@ -11,6 +11,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { wholeTokenTextMarkers } from './src/ec-whole-token-markers.mjs';
 import buildInfo from './src/integrations/build-info.mjs';
+import { codeThemes } from './src/code-themes.mjs';
 
 // The repository root, one level above docs/. Code fences cite library sources
 // relative to it, which live outside the Astro project.
@@ -50,21 +51,20 @@ export default defineConfig({
 	},
 	// Weights must cover every weight the stylesheets actually request. Without
 	// them only 400 is fetched and the browser synthesises the rest by thickening
-	// the 400 glyphs, which reads as blur — most visibly on the sidebar, which
-	// renders Victor Mono at 600.
+	// the 400 glyphs, which reads as blur, most visibly in the sidebar.
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: "Victor Mono",
-			cssVariable: "--font-victor-mono",
-			weights: [400, 600, 700],
-			styles: ["normal", "italic"],
+			name: "Inter",
+			cssVariable: "--font-inter",
+			weights: [400, 500, 600, 700, 800],
+			styles: ["normal"],
 		},
 		{
 			provider: fontProviders.google(),
 			name: "JetBrains Mono",
 			cssVariable: "--font-jetbrains-mono",
-			weights: [400, 600],
+			weights: [400, 500, 600],
 			styles: ["normal", "italic"],
 		},
 	],
@@ -98,7 +98,15 @@ export default defineConfig({
 		starlight({
 			title: 'gen',
 			expressiveCode: {
+				themes: codeThemes,
 				plugins: [wholeTokenTextMarkers()],
+				styleOverrides: {
+					frames: {
+						// The light code theme would draw the dots dark on the dark title bar.
+						terminalTitlebarDotsForeground: '#d6dce8',
+						terminalTitlebarDotsOpacity: '0.4',
+					},
+				},
 			},
 			// A broken cross-reference is the failure this site is most exposed to:
 			// it renders as ordinary text, so nothing about the page says the link
@@ -200,6 +208,10 @@ export default defineConfig({
 			],
 			components: {
 				Head: './src/components/Head.astro',
+				Header: './src/components/Header.astro',
+				Hero: './src/components/Hero.astro',
+				PageFrame: './src/components/PageFrame.astro',
+				MobileTableOfContents: './src/components/MobileTableOfContents.astro',
 				Footer: './src/components/Footer.astro',
 				ThemeProvider: './src/components/ThemeProvider.astro',
 				ThemeSelect: './src/components/ThemeSelect.astro',

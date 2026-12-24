@@ -1,0 +1,123 @@
+---
+// Only the homepage sets `hero`, so this replaces Starlight's hero with the
+// homepage one. Layout adapted from den's docs site (MIT).
+import Arrow from './Arrow.astro';
+import HeroGraph from './HeroGraph.astro';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+---
+
+<div class="gen-hero not-content">
+	<div class="copy">
+		<h1 id="_top" data-page-title set:html={title} />
+		{tagline && <p class="lede" set:html={tagline} />}
+		<div class="gen-actions">
+			{
+				actions.map(({ link: href, text, variant }, i) => (
+					<a
+						class:list={[
+							'gen-btn',
+							i === 0 && variant !== 'minimal' && variant !== 'secondary' ? 'primary' : 'quiet',
+						]}
+						{href}
+					>
+						{text}
+						<Arrow />
+					</a>
+				))
+			}
+		</div>
+	</div>
+	<HeroGraph hero />
+</div>
+
+<style>
+	/* Two even columns: the title, tagline and actions as one group, centred on the row, and
+	   the figure beside them, about as tall. The row is as tall as the taller of the two; the
+	   figure's height is set by its width. */
+	.gen-hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: stretch;
+		column-gap: clamp(1.5rem, 3.5vw, 3rem);
+		padding-block: clamp(0.75rem, 2vw, 1.5rem) 0.5rem;
+	}
+	.copy {
+		align-self: center;
+		display: flex;
+		flex-direction: column;
+		gap: 2rem;
+		min-width: 0;
+	}
+	h1 {
+		margin: 0;
+		max-width: 20ch;
+		font-size: clamp(2rem, 4.6vw, 4rem);
+		line-height: 1.04;
+		letter-spacing: -0.035em;
+		font-weight: 800;
+		color: var(--gen-fg);
+		text-wrap: balance;
+	}
+	h1 :global(em) {
+		font-style: normal;
+		color: var(--gen-accent);
+	}
+	.lede {
+		margin: 0;
+		max-width: 60ch;
+		font-size: clamp(1rem, 1.7vw, 1.2rem);
+		line-height: 1.6;
+		color: var(--gen-muted);
+	}
+	.gen-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.625rem;
+		align-items: center;
+	}
+	/* Narrow screens and tablets: one column, the graph under the actions, up to the width at
+	   which it lays out with the result beside it, as it does beside the copy. Two columns
+	   begin where the figure's own column is wide enough for that layout. Stacked, the figure
+	   takes up to 40rem, its text growing with it, so a tablet reads the result at 13px. */
+	@media (max-width: 62rem) {
+		.gen-hero {
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: 1.5rem;
+		}
+		.copy {
+			gap: 1.25rem;
+		}
+		.gen-hero :global(.hero-graph) {
+			justify-self: center;
+			width: min(100%, 40rem);
+		}
+	}
+	.gen-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font: 600 0.9rem/1 var(--__sl-font);
+		padding: 0.7rem 1rem;
+		border-radius: 0.55rem;
+		border: 1px solid var(--gen-line);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.gen-btn.primary {
+		background: var(--gen-btn-bg);
+		color: var(--gen-btn-fg);
+		border-color: var(--gen-btn-bg);
+	}
+	/* A secondary action: text and arrow, no box. */
+	.gen-btn.quiet {
+		background: none;
+		border-color: transparent;
+		color: var(--gen-fg);
+		padding-inline: 0.5rem;
+	}
+	.gen-btn.quiet:hover {
+		color: var(--gen-accent);
+	}
+</style>

@@ -1,0 +1,58 @@
+---
+// A pull quote that opens a section: the words large, the source small.
+interface Props {
+	cite: string;
+	source?: string;
+	href?: string;
+}
+const { cite, source, href } = Astro.props;
+---
+
+<figure class="not-content pull">
+	<blockquote><slot /></blockquote>
+	<figcaption>
+		<span class="who">{cite}</span>
+		{source && (href ? <a href={href}>{source}</a> : <span>{source}</span>)}
+	</figcaption>
+</figure>
+
+<style>
+	.pull {
+		margin: 0 0 clamp(2rem, 4vw, 3rem);
+		padding-inline-start: clamp(1rem, 2.5vw, 1.5rem);
+		border-inline-start: 0.25rem solid var(--sl-color-text-accent);
+		max-width: 46rem;
+	}
+	blockquote {
+		margin: 0;
+		font-size: clamp(1.125rem, 2.4vw, 1.625rem);
+		line-height: 1.35;
+		font-weight: 500;
+		letter-spacing: -0.015em;
+		color: var(--sl-color-white);
+		text-wrap: balance;
+	}
+	blockquote :global(p) {
+		margin: 0;
+	}
+	figcaption {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.5rem;
+		margin-top: 0.875rem;
+		font-size: 0.875rem;
+		color: var(--sl-color-gray-3);
+	}
+	.who {
+		font-weight: 600;
+		color: var(--sl-color-gray-1);
+	}
+	figcaption a {
+		color: var(--sl-color-gray-3);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
+	}
+	figcaption a:hover {
+		color: var(--sl-color-text-accent);
+	}
+</style>

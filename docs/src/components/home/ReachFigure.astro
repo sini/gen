@@ -1,0 +1,171 @@
+---
+// Step 02's graph: two environments drawn as regions (the declared runsIn
+// edges), the derived reaches edge in prod, and in dev the maintenance edge
+// that keeps web-2 from reaching db-2. Labels come from platform-inspector.nix
+// and the query's output.
+type Env = {
+	env: string;
+	web: string;
+	db: string;
+	reaches: boolean;
+	ox: number;
+	oy: number;
+};
+const envs: Env[] = [
+	{ env: 'prod', web: 'web-1', db: 'db-1', reaches: true, ox: 0, oy: 0 },
+	{ env: 'dev', web: 'web-2', db: 'db-2', reaches: false, ox: 0, oy: 0 },
+];
+const layouts = [
+	{ name: 'wide', box: [660, 200], at: [[0, 0], [330, 0]] },
+	{ name: 'tall', box: [320, 400], at: [[0, 0], [0, 200]] },
+];
+// One region, 314 wide and 184 tall, at offset (x, y): the environment on top,
+// the web server and database underneath.
+const W = 314;
+const label =
+	'Two environments. In prod, web-1 and db-1 run, and Gen derives the edge web-1 reaches db-1. In dev, web-2 and db-2 run, db-2 has a maintenance edge to dev, so web-2 does not reach db-2.';
+---
+
+<figure class="not-content qfig reach" role="img" aria-label={label}>
+	{
+		layouts.map((l) => (
+			<svg class={l.name} viewBox={`0 0 ${l.box[0]} ${l.box[1]}`} aria-hidden="true">
+				<defs>
+					<marker id={`rf-hot-${l.name}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" class="tip hot" /></marker>
+					<marker id={`rf-warn-${l.name}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" class="tip warn" /></marker>
+				</defs>
+				{envs.map((e, i) => {
+					const [x, y] = l.at[i];
+					const cx = x + 8 + W / 2;
+					const wx = x + 8 + 70;
+					const dx = x + 8 + W - 70;
+					const hy = y + 130;
+					return (
+						<g>
+							<rect class="region" x={x + 8} y={y + 8} width={W} height="184" rx="12" />
+							<rect class="env" x={cx - 32} y={y + 22} width="64" height="28" rx="14" />
+							<text class="env-name" x={cx} y={y + 36}>{e.env}</text>
+							<rect class:list={['host', { hot: e.reaches }]} x={wx - 36} y={hy - 16} width="72" height="32" rx="8" />
+							<text class="host-name" x={wx} y={hy}>{e.web}</text>
+							<rect class:list={['host', { hot: e.reaches, warn: !e.reaches }]} x={dx - 36} y={hy - 16} width="72" height="32" rx="8" />
+							<text class="host-name" x={dx} y={hy}>{e.db}</text>
+							{e.reaches ? (
+								<g>
+									<path class="edge derived" d={`M ${wx + 38} ${hy} H ${dx - 40}`} marker-end={`url(#rf-hot-${l.name})`} />
+									<text class="tag hot" x={cx} y={hy - 12}>reaches</text>
+								</g>
+							) : (
+								<g>
+									<path class="edge blocked" d={`M ${wx + 38} ${hy} H ${dx - 38}`} />
+									<text class="tag struck" x={cx} y={hy - 12}>reaches</text>
+									<path class="strike" d={`M ${cx - 32} ${hy - 16.5} H ${cx + 32}`} />
+									<path class="edge maint" d={`M ${dx} ${hy - 17} C ${dx} ${y + 80}, ${cx + 64} ${y + 36}, ${cx + 36} ${y + 36}`} marker-end={`url(#rf-warn-${l.name})`} />
+									<text class="tag warn" x={dx - 16} y={y + 84} text-anchor="end">maintenance</text>
+								</g>
+							)}
+						</g>
+					);
+				})}
+			</svg>
+		))
+	}
+</figure>
+
+<style>
+	.reach svg {
+		display: block;
+		width: 100%;
+		max-width: 44rem;
+		height: auto;
+		margin-inline: auto;
+	}
+	.reach .tall {
+		display: none;
+		max-width: 22rem;
+		margin-inline: auto;
+	}
+	@media (max-width: 44rem) {
+		.reach .wide {
+			display: none;
+		}
+		.reach .tall {
+			display: block;
+		}
+	}
+	.region {
+		fill: none;
+		stroke: var(--sl-color-gray-5);
+		stroke-dasharray: 4 4;
+	}
+	.env {
+		fill: var(--sl-color-gray-6);
+		stroke: var(--sl-color-gray-3);
+	}
+	.host {
+		fill: var(--sl-color-black);
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.25;
+	}
+	.host.hot {
+		stroke: var(--sl-color-text-accent);
+		stroke-width: 1.75;
+	}
+	.host.warn {
+		stroke: var(--sl-color-orange);
+		stroke-width: 1.75;
+	}
+	text {
+		font-family: var(--__sl-font-mono);
+		text-anchor: middle;
+		dominant-baseline: central;
+	}
+	.host-name,
+	.env-name {
+		font-size: 14px;
+		font-weight: 600;
+		fill: var(--sl-color-white);
+	}
+	.tag {
+		font-size: 13.5px;
+		font-weight: 600;
+		dominant-baseline: auto;
+		stroke: var(--sl-color-gray-7);
+		stroke-width: 5px;
+		stroke-linejoin: round;
+		paint-order: stroke;
+	}
+	.tag.hot {
+		fill: var(--sl-color-text-accent);
+	}
+	.tag.warn {
+		fill: var(--sl-color-orange);
+	}
+	.tag.struck {
+		fill: var(--sl-color-gray-3);
+	}
+	.strike {
+		stroke: var(--sl-color-gray-3);
+		stroke-width: 1.5;
+	}
+	.edge {
+		fill: none;
+		stroke-width: 2;
+	}
+	.edge.derived {
+		stroke: var(--sl-color-text-accent);
+		stroke-dasharray: 6 4;
+	}
+	.edge.blocked {
+		stroke: var(--sl-color-gray-4);
+		stroke-dasharray: 2 4;
+	}
+	.edge.maint {
+		stroke: var(--sl-color-orange);
+	}
+	.tip.hot {
+		fill: var(--sl-color-text-accent);
+	}
+	.tip.warn {
+		fill: var(--sl-color-orange);
+	}
+</style>

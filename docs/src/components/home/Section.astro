@@ -1,0 +1,197 @@
+---
+// One homepage section: a small accent label, a heading, an optional lede,
+// then whatever the page puts inside. Markdown children keep their own styles.
+interface Props {
+	kicker?: string;
+	title: string;
+	id?: string;
+	first?: boolean;
+	// An editorial opening: the quote on the left; kicker, heading and lede on
+	// the right.
+	split?: boolean;
+	// Vertical rhythm: `roomy` for the worked example, `band` for a compact
+	// tinted band, `story` for that band holding a short prose aside.
+	pace?: 'roomy' | 'band' | 'story';
+}
+const { kicker, title, id, first = false, split = false, pace } = Astro.props;
+---
+
+<section class:list={['gen-sec', pace, { first, split }]} id={id}>
+	{!split && <slot name="quote" />}
+	<header class="not-content sechead">
+		{split && <slot name="quote" />}
+		<div class="title">
+			{kicker && <span class="kicker">{kicker}</span>}
+			<h2 set:html={title} />
+			{split && Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
+		</div>
+		{!split && Astro.slots.has('lede') && <div class="lede"><slot name="lede" /></div>}
+	</header>
+	<slot />
+</section>
+
+<style>
+	.gen-sec {
+		padding-block: clamp(2rem, 5vw, 3.75rem);
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	.gen-sec.roomy {
+		padding-bottom: clamp(2.5rem, 6vw, 4.5rem);
+	}
+	.gen-sec.first {
+		padding-top: 0.5rem;
+		border-top: 0;
+	}
+	/* A tinted band that runs to the viewport edges, so the prose section reads
+	   as a pause between the denser ones. */
+	.gen-sec.band,
+	.gen-sec.story {
+		padding-block: clamp(2.5rem, 5vw, 3.75rem);
+		border-top: 0;
+		background: var(--sl-color-gray-7);
+		box-shadow: 0 0 0 100vmax var(--sl-color-gray-7);
+		clip-path: inset(0 -100vmax);
+	}
+	.gen-sec.band + :global(.gen-sec),
+	.gen-sec.story + :global(.gen-sec) {
+		border-top: 0;
+	}
+	.band :global(.tile) {
+		background: var(--sl-color-black);
+	}
+	.sechead {
+		display: grid;
+		gap: 0.5rem;
+		margin-bottom: 1.75rem;
+	}
+	.title {
+		display: grid;
+		gap: 0.5rem;
+		align-content: start;
+	}
+	.split .sechead {
+		gap: 1.5rem;
+		margin-bottom: 0;
+	}
+	.split .sechead > :global(.pull) {
+		margin: 0;
+	}
+	.split .sechead > :global(.pull blockquote) {
+		font-size: clamp(1.125rem, 2vw, 1.5rem);
+	}
+	.split .lede {
+		max-width: none;
+		margin-top: 0.25rem;
+	}
+	@media (min-width: 50rem) {
+		.split .sechead {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			column-gap: clamp(2rem, 5vw, 4rem);
+			align-items: start;
+		}
+		.split .sechead > :global(.pull) {
+			margin-top: 2.25rem;
+		}
+	}
+	.kicker {
+		display: block;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--sl-color-text-accent);
+	}
+	h2 {
+		margin: 0;
+		font-size: clamp(1.375rem, 2.6vw, 1.75rem);
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		font-weight: 700;
+		color: var(--sl-color-white);
+		text-wrap: balance;
+	}
+	.lede {
+		color: var(--sl-color-gray-3);
+		max-width: 62ch;
+	}
+	.lede :global(p) {
+		margin: 0;
+	}
+	@media (max-width: 50rem) {
+		.lede {
+			font-size: 1rem;
+			line-height: 1.65;
+		}
+		.sechead {
+			margin-bottom: 1.25rem;
+		}
+	}
+	.lede :global(a) {
+		color: var(--sl-color-text-accent);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
+	}
+	.lede :global(p + p) {
+		margin-top: 0.75rem;
+	}
+	/* Two code panels in a row sit side by side where both fit unclipped: the
+	   first takes its own width, the second the rest. Narrower, they stack. */
+	@media (min-width: 72rem) {
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) {
+			display: grid;
+			grid-template-columns: fit-content(50%) minmax(0, 1fr);
+			column-gap: 1rem;
+			align-items: start;
+		}
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(:not(.expressive-code)) {
+			grid-column: 1 / -1;
+		}
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code) {
+			margin: 0;
+			min-width: 0;
+		}
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code + :not(.expressive-code)) {
+			margin-top: 1.25rem;
+		}
+	}
+	/* A second heading inside a section, for the installation under the routes. */
+	.gen-sec :global(.adopt-head) {
+		margin: clamp(2rem, 4vw, 2.75rem) 0 0.5rem;
+		font-size: clamp(1.125rem, 2vw, 1.25rem);
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		line-height: 1.3;
+		color: var(--sl-color-white);
+	}
+	.gen-sec :global(.adopt-head + p) {
+		margin-top: 0;
+		color: var(--sl-color-gray-3);
+	}
+	/* How it started closes the ideas band as a full-width inset: the heading
+	   above, the text in two balanced columns where the line length allows. */
+	.split > :global(.story) {
+		margin-top: clamp(1.75rem, 4vw, 2.5rem);
+		padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.25rem, 3vw, 2rem);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--sl-color-black);
+	}
+	.split > :global(.story h3) {
+		margin: 0 0 0.75rem;
+		font-size: clamp(1.0625rem, 2vw, 1.1875rem);
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		color: var(--sl-color-white);
+	}
+	.split > :global(.story p) {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+		line-height: 1.7;
+	}
+	.split > :global(.story p + p) {
+		margin-top: 0.875rem;
+	}
+	.split > :global(.story > div) {
+		max-width: 70ch;
+	}
+</style>

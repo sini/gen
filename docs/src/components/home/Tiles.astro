@@ -1,0 +1,40 @@
+---
+// A grid of linked cards. `cols` is the column count on wide screens.
+interface Props {
+	cols?: 3 | 4;
+}
+const { cols = 4 } = Astro.props;
+---
+
+<div class:list={['not-content', 'tiles', `c${cols}`]}><slot /></div>
+
+<style>
+	.tiles {
+		display: grid;
+		gap: 1rem;
+	}
+	.c4 {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.c3 {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	@media (max-width: 70rem) {
+		.c4 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 50rem) {
+		.c3 {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 30rem) {
+		.tiles {
+			gap: 0.625rem;
+		}
+		.c4 {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>
