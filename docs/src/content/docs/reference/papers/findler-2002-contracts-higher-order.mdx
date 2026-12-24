@@ -1,6 +1,6 @@
 ---
 title: "Findler & Felleisen (2002) — Contracts for Higher-Order Functions"
-description: "Our reading of Contracts for higher-order functions."
+description: "A summary of Contracts for higher-order functions and how Gen uses it."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,7 @@ R. B. Findler and M. Felleisen, "Contracts for higher-order functions," *ICFP02:
 
 [doi:10.1145/581478.581484](https://doi.org/10.1145/581478.581484)
 
-A summary of the paper and how gen uses it.
+A summary of the paper and how Gen uses it.
 </Aside>
 
 ## Paper Summary
@@ -49,45 +49,43 @@ Throughout, the paper grounds its contributions in real examples from DrScheme's
 
 - **Contravariance as blame inversion**: The fundamental connection between type-theoretic variance and runtime blame assignment. Domain position is contravariant; each nesting inverts who is responsible.
 
-## How gen uses this
+## How Gen uses this
+
+Gen checks plain first-order values at boundaries and reports caller-supplied provenance or field names on failure. It does not monitor higher-order functions or track two-party covariant/contravariant blame swapping (`hoc`-reduction and the even-odd rule of §2.3 and Figure 8). In `gen-bind/lib/crossing-contract.nix`, higher-order function contracts are explicitly refused, so the even-odd rule is never reached.
 
 ### gen-bind
 
-gen-bind applies Findler's blame tracking and blame assignment to the values it injects into NixOS modules.
+`gen-bind` attaches first-order predicate checks and provenance metadata to values injected into modules (`gen-bind/lib/contract.nix`, `lib/provenance.nix`, `lib/merge-strategy.nix`, `lib/signature.nix`):
 
-**Provenance as blame labels (S2.3, S4).** A `wrap` call can carry provenance, `{ source; scope ? null; }`, which plays the role of Findler's blame labels. When a contract fails or a collision is detected, the error names the responsible source and scope, as λCON's `blame("p")` names the responsible definition. `provenance.format` renders it, and it appears in both contract failures and collision errors.
+**Provenance in error messages.** A `wrap` call can carry provenance, `{ source; scope ? null; }`, for each binding. When a contract fails or a collision is rejected, `provenance.format` prints the source and scope you gave for that binding (plus any `blame` string on the contract record). That is single-party provenance reporting on a value, not λCON's two-party positive/negative label swapping.
 
-**Blame in collision handling (S2.3).** When a binding's name collides with an argument the module system already supplies, gen-bind's merge strategy decides which party is responsible:
+**Collision policies.** When a binding's name collides with an argument the module system already supplies, `gen-bind`'s merge strategy decides what happens:
 
-- `bind-wins` (the default): the binding shadows the module-system argument, so the binding's provider answers for the value.
+- `bind-wins` (the default): the binding shadows the module-system argument.
 - `system-wins`: the module-system argument wins and the binding is dropped.
-- `error`: neither side accepts the collision, and gen-bind throws with both parties named.
+- `error`: `mkMergeValidator` rejects the collision and throws with the binding name and its provenance.
 
-`mkMergeValidator` builds a validator that checks module arguments for collisions and attributes them according to the strategy. This is a two-party form of Findler's blame assignment, with the binding source on one side and the module system on the other.
+**First-order contract wrapping (Figure 9 flat case; see also [Chitil 2012](/reference/papers/chitil-2012-practical-typed-lazy-contracts/)).** `contract.mk`, `contract.hasFields`, `contract.isType`, `contract.nonEmpty`, and `contract.apply` correspond only to the flat-contract branch of `wrap` in Figure 9: test a predicate on a value and throw on failure. Because `wrap` places the check inside each binding's thunk, an unread binding never runs; when read, the predicate forces whatever it inspects. Crossing contracts (`gen-bind/lib/crossing-contract.nix`) check first-order data terms eagerly before a value crosses a boundary.
 
-**Lazy contract wrapping (S5; see also Chitil 2012).** `contract.mk` builds assertions that fire when a value is demanded, not when it is wrapped. For a flat contract this matches `wrap` in Figure 9: test the predicate and blame the positive party on failure. gen-bind runs in a lazy language, so Nix's evaluation provides the deferral that Findler's system builds from explicit wrapper lambdas. The contract functions are `contract.mk`, `contract.hasFields`, `contract.isType`, `contract.nonEmpty` and `contract.apply`.
+**Signatures (`gen-bind/lib/signature.nix`).** `mkSignature` inspects a module's formals and returns `{ requires, bound, unsatisfied, declaredMergeStrategies }`, recording what the module asks for, what was bound with its provenance, and what a declared vocabulary left unsatisfied.
 
-**Signatures as contract interfaces (S3-4; see also Cardelli 1997).** `mkSignature` returns `{ requires, bound, unsatisfied, declaredMergeStrategies }`, a lightweight analogue of an obligation's contract component. It records what a module expects and what was provided, and its unsatisfied entries are the candidates for blame.
+### gen-schema and gen-types
 
-### gen-schema
+`gen-schema` and `gen-types` check first-order predicate refinements on typed values, without two-party blame or function monitoring:
 
-gen-schema applies Findler's predicate contracts to typed registries.
+**Refinement predicates (`gen-schema/lib/refined.nix`, `gen-types/lib/refined.nix`).** `refined` attaches `{ check; message; lazy?; }` records to a base type — analogous to Findler's flat `contract(lambda x. ...)` case, where `check` is the predicate and `message` is the diagnostic string. Multiple refinements on one type are checked in sequence as a conjunction.
 
-**Refinement contracts (S1-2, S3).** `refined` attaches predicate contracts to a type. A refinement `{ check = self: self > 0; message = "must be positive"; }` corresponds to Findler's `contract(lambda x. x >= 0)`, a flat predicate contract guarding a base type. `check` is the predicate and `message` is the blame annotation. Several refinements on one type must all pass, which is conjunction of flat contracts. Instance registries check refinements when they validate their fields.
+**Lazy refinements (`gen-schema/lib/instance.nix`).** A refinement with `lazy = true` defers its check to field access using `builtins.addErrorContext` and a deferred throw, so an unread field is never checked. `gen-types` refinements are eager pure checkers and do not defer.
 
-**Lazy refinements (S5; see Chitil 2012).** A refinement with `lazy = true` is not checked at validation time. The field's value is wrapped with `builtins.addErrorContext` and a check that throws on access. In Findler's terms the obligation travels with the value until a first-order observation occurs.
+**Field error records (`gen-schema/lib/blame.nix`).** `blame field message` constructs `{ __blame = true; field; message; }` for field-level reporting. It names the field and violation message rather than assigning two-party caller/callee blame.
 
-**Blame records.** `blame` builds a record `{ __blame = true; field; message; }` that names the field and the violation. The `field` component plays the part of the variable names in Findler's obligation expressions (`e^{c,p,n}`, where `p` identifies the responsible definition). It is producer-side attribution and does not implement higher-order blame.
-
-**Validators (S2.1-2.2).** A validator from `mkValidator { name; pred; message; }` is a named flat contract evaluated against every instance of a kind. `validateInstances` collects all failures into an Either (`{ right = instances; }` or `{ left = [ failure ]; }`) instead of throwing on the first. Collecting every error goes beyond Findler's fail-fast semantics and suits configuration validation, where users want all errors at once.
+**Validators (`gen-schema/lib/validate.nix`, `gen-types/lib/validate.nix`).** `mkValidator { name; pred; message; }` defines a named flat predicate evaluated against every instance of a kind. `validateInstances` collects all failures into an `Either` (`{ right = instances; }` or `{ left = [ failure ]; }`) instead of stopping at the first error.
 
 ### Contracts at the evaluation boundary
 
-gen-bind carries values computed on a scope graph into NixOS modules, and that crossing is a trust boundary. Its contracts guard the boundary as Findler's contracts guard module boundaries in λCON, and the provenance can carry the producing scope's identity (for example `"host=igloo,user=tux"`) so blame traces back to the node that produced the value.
+`gen-bind` carries values computed on a scope graph into target modules, and that crossing is a trust boundary. Contracts guard the boundary on the values passed in, and provenance can carry the producing scope's identity (for example `"host=igloo,user=tux"`) so diagnostics trace back to the node that supplied the value.
 
-A contract is installed when the value is bound and fires only when the consuming module demands the argument. Hosts whose configurations are never evaluated pay nothing, which matches Findler's principle that contract overhead should follow actual use.
-
-gen-bind's `mkThunk` defers a binding until `evalModules` supplies `config`. A thunk can capture scope state when it is defined and compare it with module-system state when it resolves, which gives the pre- and post-condition pattern of Findler's dependent contracts (Section 7).
+For lazy `wrap` bindings, a contract fires only when the consuming module demands the argument, so unbuilt hosts pay nothing. `mkThunk` (`gen-bind/lib/thunk.nix`) defers a list binding until `evalModules` supplies `config` (or a producer configuration when supplied), allowing a thunk to read scope state at definition time and target configuration at resolution time — a structural analogy to the pre/post observation pattern of dependent contracts (§7), though without Findler's monitored `->d` wrapper.
 
 ## Appendix: Follow-up Work
 
@@ -95,11 +93,11 @@ gen-bind's `mkThunk` defers a binding until `evalModules` supplies `config`. A t
 
 **Dependent contracts for cross-entity invariants (S7, Figure 12).** Findler's `C_D ->d (lambda(arg) C_R)` makes the range contract a function of the input. gen-bind's contracts are flat and check one binding in isolation. Dependent contracts would express invariants such as "if the host binding has `role = "web"`, the `port` binding must be between 80 and 443", with the contract capturing the host value and producing a port-specific range check. `contract.mk` would need to accept a function from binding context to contract.
 
-**First-class contract composition (S2.4, Figure 3).** The paper treats contracts as first-class values that can be abstracted, parameterised and composed. gen-bind's `hasFields`, `isType` and `nonEmpty` are individual predicates with no combinators. `and`, `or`, `not` and `implies` combinators would express complex binding contracts compositionally, like Findler's `mixin-contract/intf` pattern where contract factories produce specialised contracts.
+**First-class contract composition (S2.4, Figure 3).** The paper treats contracts as first-class values that can be abstracted, parameterised and composed. `gen-bind/lib/contract.nix`'s `hasFields`, `isType`, and `nonEmpty` are individual flat predicates with no combinators (crossing contracts in `lib/crossing-contract.nix` already provide first-order `And` and `OrElse`). Combinators for lazy binding contracts would allow composing them like Findler's `mixin-contract/intf` pattern.
 
-**Contract monitoring across boundaries (S2.2, S4).** Findler's system follows a contract from establishment to discovery across distant call sites. gen-bind checks a contract at one point, when the binding is demanded. A monitoring mode that follows a value from scope-graph emission through wrapping to `evalModules` would help debug deep configuration paths. The value would carry obligation-style wrappers that survive lazy evaluation.
+**Contract monitoring across boundaries (S2.2, S4).** Findler's system follows a contract from establishment to discovery across distant call sites. `gen-bind` checks a lazy contract at one point, when the binding is demanded, and checks a crossing contract once before crossing. A monitoring mode that records obligation history from scope-graph emission through wrapping to `evalModules` would help debug deep configuration paths.
 
-**Blame for nested function contracts (S2.3, S4 hoc-reduction).** gen-bind handles flat contracts and no function contracts. Parametric aspects (`{ host, ... }: { nixos = ...; }`) cross scope boundaries. A contract on such a function, for example "given a host with `system = "x86_64-linux"`, the aspect must produce a `nixos` key", needs the full hoc-reduction with blame labels swapped at each application.
+**Blame for nested function contracts (S2.3, S4 hoc-reduction).** `gen-bind` handles flat and first-order data contracts and refuses higher-order function contracts at crossings. Parametric modules (`{ host, ... }: { ... }`) cross scope boundaries, and a contract on a higher-order function would need full `hoc`-reduction with blame labels swapped at each application.
 
 ### Potential New Libraries or Features
 
