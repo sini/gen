@@ -29,7 +29,7 @@ Section 4 addresses modularity. Static separation of concerns (S4.1) uses Scala 
 
 Performance evaluation (S5) compares Kiama, handwritten Scala, and three JastAdd variants on the PicoJava specification (18 productions, 10 attributes). With full caching and no rewrites, Kiama is 1.5-2.8x slower than JastAdd but comparable in specification size (262 vs. 243 LOC), while the handwritten version requires 424 LOC for a 2x speedup. The paper concludes that the embedding is practical for realistic language processing, with the trade-off being runtime overhead versus the elimination of the generator, simplified build process, and full access to the host language ecosystem.
 
-Section 7 notes future work on collection attributes (Boyland 2005; Magnusson, Ekman, Hedin 2007) -- traversal-based aggregation attributes that collect contributions from multiple tree nodes into a single value, evaluated by visiting the tree and folding contributions.
+Section 7 notes that collection attributes (Boyland 2005; Magnusson, Ekman, Hedin 2007) -- traversal-based aggregation attributes that collect contributions from multiple tree nodes into a single value, evaluated by visiting the tree and folding contributions -- were being added to Kiama.
 
 ## Key Concepts
 
@@ -47,29 +47,21 @@ Section 7 notes future work on collection attributes (Boyland 2005; Magnusson, E
 
 - **Static Modular Composition:** Scala traits define attribute interfaces; self-type annotations declare dependencies; mixin composition assembles implementations. This replaces the "aspect weaving" of generator-based systems with explicit, type-checked composition. (S4.1)
 
-- **Collection Attributes (Future Work):** Mentioned in S7 as planned. Multi-contributor aggregation attributes where multiple tree nodes contribute values that are folded into a single result via tree traversal. (S7, refs [4,15])
+- **Collection Attributes (S7):** Traversal-based aggregation attributes where multiple tree nodes contribute values folded into a single result, noted in S7 as being added to Kiama. (S7, refs [4,15])
 
 ## How Gen uses this
 
 ### gen-scope
 
-`gen-scope` implements three of the paper's constructs directly.
+`gen-scope` shares the pure-embedding approach with Kiama — attribute equations are plain Nix functions with no generator — and diverges from Kiama's Scala mechanics in four concrete ways:
 
-1. **`_eval` co-located cache = CachedAttribute (S3.2, Figure 6).** Every scope graph node receives an `_eval` attrset -- a lazy Nix attrset where each key is an attribute computation. Nix's lazy evaluation means the thunk for `_eval.region` is evaluated at most once within an evaluation and cached automatically by the Nix evaluator. This is structurally analogous to `CachedAttribute`'s identity hash map: the key is the node identity (Kiama uses an `IdentityHashMap[T, Option[U]]`; `gen-scope` uses the node's `id` as the attrset key), and the cached value is the thunk's forced result. The sentinel-based cycle detection from Figure 6 is replaced by Nix's native infinite-recursion detection, which serves the same purpose. The caches live on the nodes, like JastAdd's field-based caching and unlike Kiama's separate attribute objects.
+1. **Demand-driven caching without Figure 6's map/sentinel algorithm.** Kiama's `CachedAttribute` (S3.2, Figure 6) keeps an attribute-local `IdentityHashMap[T, Option[U]]` and stores an in-progress sentinel (`None`) to detect cycles. `gen-scope` does not implement that map or sentinel: every scope node receives a lazy `_eval` attrset whose thunks Nix evaluates at most once within an evaluation and shares across later reads, while an undeclared dependency cycle aborts through Nix's native infinite-recursion detection. Like JastAdd's node fields (and unlike Kiama's per-attribute maps), the cached thunks live on each node.
 
-   - **Mapping:** `CachedAttribute.apply(t)` = Nix attrset lazy thunk evaluation; `CachedAttribute.memo` = the `_eval` attrset itself; `memo.get(t) match { case Some(Some(u)) => u }` = subsequent attrset access returning cached value
+2. **Circular fixed-point attributes with an explicit carrier (`circular`).** Kiama's `circular(init)(f)` (S2.2, Figures 3–4) takes an initial value and iterates until convergence, leaving the lattice and height implicit. `gen-scope`'s `circular { carrier; } f` (`gen-scope/lib/resolve.nix`, evaluated in `lib/eval.nix`) requires an explicit four-field carrier `{ bottom, leq, height, quotient }`. At runtime the evaluator checks that each observed step ascends under `leq`, tests the reverse comparison for stability, and refuses an ascent past the declared height. Monotonicity of `f` over all comparable inputs remains the author's obligation — observing one ascending run does not prove monotonicity.
 
-2. **`circular` = Circular Fixed-Point Attributes (S2.2, Figure 3-4).** `gen-scope`'s `circular { carrier; } f` declares an attribute computed by iterating a monotone step `f` from the carrier's `bottom` value until it stops changing. The carrier also declares the partial order `leq`, a finite `height`, and whether the order is over a `quotient` of the values; the evaluator checks that each new value extends its predecessor and refuses an ascent past the declared height. This implements the Magnusson-Hedin algorithm that Kiama wraps in `CircularAttribute`. `bottom` corresponds to Kiama's initial value (`circular(Set[String]())`), and the declared height gives a termination bound Kiama leaves implicit.
+3. **Collection attributes (`collectionAttr`).** Where Sloane et al. (2010) §7 (p. 218) described collection attributes as being added to Kiama, `gen-scope` implements them directly as `collectionAttr { combine?; filter?; } traverse extract` (`gen-scope/lib/resolve.nix`), traversing along imports, children, siblings, ancestors, `neron`, custom labels, or a caller traversal function, extracting values from matching nodes, and concatenating lists by default or folding with `combine`.
 
-   - **Mapping:** Kiama `circular (init : U) (f : T => U)` = `gen-scope` `circular { carrier; } f`, with `carrier.bottom` as `init`; the Magnusson-Hedin iteration loop = `gen-scope`'s evaluator reading the declaration at demand time
-
-3. **`collectionAttr` = Collection Attributes (S7, future work realized).** Kiama's S7 mentions collection attributes as future work, citing Boyland (2005) and Magnusson, Ekman, Hedin (2007). `gen-scope` implements this as `collectionAttr { combine?; filter?; } traverse extract`, which traverses the scope graph along a specified axis (imports, children, siblings, ancestors, custom label, or arbitrary function), extracts values from matching nodes, and folds them with `combine`. This realizes what Sloane described as "extending attribute grammars with collection attributes -- evaluation and applications."
-
-   - **Mapping:** Boyland/Magnusson's collection attributes (Kiama ref [4,15]) = `gen-scope` `collectionAttr`; the `traverse` parameter generalizes Silver's fold-over-tree to arbitrary graph traversal strategies
-
-It also shares one pattern with the paper:
-
-4. **Inherited attributes via `inherit'`.** `gen-scope`'s `inherit' { } resolve` walks the parent chain until `resolve node` returns non-null. This captures the same pattern as Kiama's `childAttr` and parent-matching inherited attributes (S2.1 `globmin`), but inverts the perspective: Kiama matches on the parent to define the child's value, while `gen-scope` walks upward from the child. Both achieve the same result -- propagation of values down the tree without explicit copy rules.
+4. **Inherited attributes (`inherit'`).** `gen-scope`'s `inherit' { } resolve` (`gen-scope/lib/resolve.nix`) walks the parent chain until `resolve node` returns non-null. This achieves the same downward propagation as Kiama's `childAttr` and parent-matching equations (S2.1 `globmin`) without copy rules, inverted so the child walks upward rather than matching on its parent.
 
 ## Further directions
 
