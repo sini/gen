@@ -11,10 +11,11 @@ A **fact** states something you know. A **rule** states what follows if its
 conditions hold. Gen solves the rules together and turns the conclusions you
 label into edges.
 
-Save the file as `access.nix`. Enable `nix-command` and run the command below
-the file. The first run fetches Gen from GitHub. For the flake route, enable
-`flakes` too and replace the value of `gen` with
-`(builtins.getFlake "github:sini/gen").lib.roster`.
+Save the code as `access.nix` and run the command that follows in the same
+directory. Enable `nix-command`. Use `--impure` because the fetch from GitHub
+doesn't pin a revision. To load Gen as a flake, also enable `flakes` and
+replace the value of `gen` with `(builtins.getFlake "github:sini/gen").lib.roster`.
+The JSON output is formatted for readability.
 
 ```nix title="access.nix"
 let
@@ -81,7 +82,11 @@ so the program contains a fact for that pair. Nothing says that `db-prod-east`
 is down. The access rule fires. For `db-prod-west`, the explicit `down` fact
 blocks the rule.
 
-`program` collects the declarations and `model` solves them. Use `acl.resolve`
+`program` collects the declarations and `model` solves them. The empty
+`interpretation` supplies no extra assertions. With `prior = null` there is no
+earlier pass to check. With `complete = true` no more rules are coming.
+
+Use `acl.resolve`
 to ask about one atom. For all the allowed pairs, `ruleEdges` returns the
 `reached` list shown above. Use it as the edge set for a
 [graph query](/understand/graph/).
@@ -124,9 +129,11 @@ read answers while more rules are arriving.
 
 ## The theory
 
-A logic program is **stratified** when its dependencies admit layers in which
-each negative condition refers to a lower layer. The access example has this
-shape. The primary example has a cycle through negation, so it does not.
+A logic program is **stratified** if its predicates can be assigned to layers
+so that, for each rule, every positive condition refers to the head's layer or
+a lower one and every negative condition refers to a strictly lower layer.
+The access example has this shape. The primary example has a cycle through
+negation, so it does not.
 
 Gen uses the **well-founded model** for both. Each atom is true, false or
 undefined. Gen's solver computes this model with Van Gelder's alternating
