@@ -1,18 +1,24 @@
 ---
 title: Reusable Features
-description: A feature (aspect) is a named bundle of configuration that hosts select and that can include other features, the unit of feature-oriented programming.
+description: Give a web server SSH through a feature it includes, then query the dependency without building the host.
 ---
 
-A web server needs nginx, and every server needs ssh so operators can log in. Rather than write
-that into each host, you define each concern once as a feature and let hosts pick the features
-they need. The `webserver` feature includes `ssh`, so a host that picks `webserver` gets both.
+Select `webserver` for a host and it gets nginx and SSH. Select `ssh` on its own
+and the host gets SSH without nginx. The difference is one line in the definition
+of `webserver`: it includes `ssh`.
 
-In gen a feature is an **aspect**: a named bundle of configuration, with its content grouped by the
-**class** it targets, such as `nixos`.
+In Gen, an **aspect** is a named bundle of configuration for a feature.
+A **class** names a target for that configuration. Here the class is `nixos`.
+You can inspect the dependency before you build a single NixOS system.
 
-```nix
+Save the file as `features.nix`. Enable `nix-command` and run the command below
+the file. The first run fetches Gen from GitHub. For the flake route, enable
+`flakes` too and replace the value of `gen` with
+`(builtins.getFlake "github:sini/gen").lib.roster`.
+
+```nix title="features.nix"
 let
-  gen = inputs.gen.lib.roster;
+  gen = import (builtins.fetchGit "https://github.com/sini/gen") { };
   m = gen.merge;
 
   cnf.keySemantics.nixos.category = "class";
@@ -41,21 +47,28 @@ in
 }
 ```
 
-```text
-{ includesOf = { monitoring = [ ]; ssh = [ ]; webserver = [ "ssh" ]; };
-  webserverPullsIn = [ "ssh" ]; }
+```console
+$ nix eval --impure --json --file features.nix
+{
+  "includesOf": {"monitoring":[], "ssh":[], "webserver":["ssh"]},
+  "webserverPullsIn": ["ssh"]
+}
 ```
 
 ## How it works
 
-`cnf` tells gen what each key of an aspect means. Here `nixos` is a class, so everything under
+`cnf` tells Gen what each key of an aspect means. Here `nixos` is a class, so everything under
 `aspects.<name>.nixos` is NixOS configuration. A framework can declare more classes, such as one
 for user environments or one for cloud resources, and other key categories, such as channels.
 
-`includes` is a relation between aspects, so gen turns it into edges. `graphFacts` extracts those
-edges as data, and every gen graph query works on them. The include closure of `webserver` is one
-`reachableFrom` call. Once `webserver` pulls in `ssh`, `web-1` gets the ssh daemon without anyone
-writing it into that host's configuration.
+`includes` is a relation between aspects, so Gen turns it into edges. `graphFacts` extracts those
+edges as data. In the result, `includesOf` gives the direct dependencies of
+each aspect. `reachableFrom` follows the edges for as many steps as it takes.
+Here it finds `ssh` in one step.
+
+The two hosts use that relationship differently. `web-1` selects only
+`webserver`. Delivery follows the include to pick up SSH too. `db-1` selects
+`ssh` and `monitoring` directly. It gets no nginx settings.
 
 Because an aspect is data, a framework can inspect it before building anything: which classes it
 writes and which aspects it includes. Delivering each host's class content to a NixOS system
