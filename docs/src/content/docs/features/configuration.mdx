@@ -103,7 +103,7 @@ priority merge in reverse module order, as in nixpkgs: that is why `allowUsers` 
 | `undeclared` | definitions that matched no option, each with its file and path |
 | `deprecations` | declared options whose type carries a deprecation message |
 | `type` | a type that nests this tree inside a parent tree as a submodule |
-| `warmDecision`, `freeformConfig`, `freeformProv` | internal records an incremental re-run reads (see [Incremental Rebuild](/features/incremental/)) |
+| `warmDecision`, `freeformConfig`, `freeformProv` | internal records a warm re-composition reads (see [Incremental Re-composition](/features/incremental/)) |
 
 A definition for an option that does not exist fails with
 ``The option `ssh.prot' does not exist. Definition values:`` and one

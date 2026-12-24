@@ -22,7 +22,7 @@ makes and the check behind each one, so you can decide whether to build on it.
 | No library imports `nixpkgs.lib` | A source scan in every library's test suite |
 | Gen's module system agrees with nixpkgs' `lib.evalModules` on the grammar they share | A differential test suite in gen-merge |
 | Every merged value records which file set it, and at what priority | gen-merge's test suite |
-| On the tested edits, an incremental rebuild gives the same output as a full one | Byte-identity checks in gen-memo's suite and in the benchmark harness |
+| On the tested edits, a warm run that reuses earlier results gives the same output as a full one | Byte-identity checks in gen-memo's suite and in the benchmark harness |
 | A faster change cannot ship with a wrong result | Every benchmark checks byte-identical output before it compares cost |
 
 ## Three evaluators
@@ -59,11 +59,12 @@ No check yet compares the aspect grammar against a reference.
 the file that won, its priority, and every definition that took part. A test checks that reading
 provenance never forces the values it describes.
 
-## Incremental rebuilds
+## Reuse after an edit
 
-A warm run reuses results from an earlier run after an edit. gen-memo's suite compares warm
-output with a cold run on small examples, after one edit, and the warm trace says whether
-anything was reused. [Benchmarks](/benchmarks/) shows how much work reuse saves.
+A warm run applies an edit to an earlier composition in the same evaluation and reuses what the edit
+leaves alone. gen-memo's suite compares warm output with a cold run on small examples, after one
+edit, and the warm trace says whether anything was reused. [Benchmarks](/benchmarks/) shows how much
+work reuse saves.
 
 ## Running the checks yourself
 
