@@ -434,7 +434,7 @@ const regionIds = nodesOfKind('region');
 const envIds = nodesOfKind('env');
 const serviceIds = nodesOfKind('service');
 const hostCount = Object.values(grid).flat().length;
-type DeclSource = ReturnType<typeof decl> & { reveal?: string[]; derive?: string[]; nodes?: number; declared?: number; derived?: number; added: string };
+type DeclSource = ReturnType<typeof decl> & { reveal?: string[]; derive?: string[]; nodes?: number; declared?: number; derived?: number; added: string[] };
 const decls: DeclSource[] = live
   ? [
       {
@@ -442,14 +442,14 @@ const decls: DeclSource[] = live
         reveal: [...serviceOrder.map((s) => `n:${s}`), ...allEdges.filter((e) => e.label === 'dependsOn').map((e) => `e:${key(e.label, e.src, e.dst)}`), 'k:dependsOn'],
         nodes: serviceIds.length,
         declared: ofLabel('dependsOn', 'declaration'),
-        added: `+ ${plural(serviceIds.length, 'service')}, ${ofLabel('dependsOn', 'declaration')} dependsOn`,
+        added: [`+ ${plural(serviceIds.length, 'service')},`, `${plural(ofLabel('dependsOn', 'declaration'), 'dependsOn edge')}`],
       },
       {
         ...decl('fleet.nix', 'regions = { us-east = "prod"; eu-west = "prod"; us-west = "staging"; };'),
         reveal: ['b:prod', 'b:us-east', 'b:eu-west', 'b:staging', 'b:us-west'],
         nodes: regionIds.length + envIds.length,
         declared: inFrom(regionIds),
-        added: `+ ${plural(envIds.length, 'environment')}, ${plural(regionIds.length, 'region')}, ${inFrom(regionIds)} in`,
+        added: [`+ ${plural(regionIds.length, 'region')}`, `in ${plural(envIds.length, 'environment')}`],
       },
       ...(
         [
@@ -462,27 +462,31 @@ const decls: DeclSource[] = live
         reveal: hostsOf(r),
         nodes: grid[r].length,
         declared: inFrom(grid[r].map(([h]) => h)),
-        added: `+ ${plural(grid[r].length, 'host')} in ${r}, ${inFrom(grid[r].map(([h]) => h))} in`,
+        added: [`+ ${plural(grid[r].length, 'host')}`, `in ${r}`],
       })),
       {
         ...decl('fleet.nix', 'replicaOf = { db-2 = [ "db-1" ]; };'),
         reveal: [`e:${key('replicaOf', 'db-2', 'db-1')}`, 'k:replicaOf'],
         declared: ofLabel('replicaOf', 'declaration'),
-        added: `+ ${ofLabel('replicaOf', 'declaration')} replicaOf`,
+        added: [`+ ${plural(ofLabel('replicaOf', 'declaration'), 'replicaOf edge')}`],
       },
       {
         ...decl('fleet.nix', 'needs = a: b: atom a b "needs:${a}:${b}" [ "dependsOn:${role a}:${role b}" "in:${a}:${region a}" "in:${b}:${region a}" ] [ ];'),
-        added: 'no new edges',
+        added: ['no new edges'],
       },
       {
         ...decl('fleet.nix', 'reaches = a: b: edge "reaches" a b [ "needs:${a}:${b}" ] [ "maintenance:${b}" ];'),
         reveal: ['k:reaches'],
         derive: ruleEdges(before),
         derived: ruleEdges(before).length,
-        added: `+ ${ruleEdges(before).length} reaches, derived`,
+        added: [`+ ${ruleEdges(before).length} derived`, 'reaches edges'],
       },
     ]
   : [];
+
+// A summary says hosts and regions are "in" their region and environment: one `in` edge each.
+if (live && (inFrom(regionIds) !== regionIds.length || Object.values(grid).some((cells) => inFrom(cells.map(([h]) => h)) !== cells.length)))
+  throw new Error('HeroGraph: a region or host is not in exactly one place');
 
 // Running totals after each declaration; the last must be the fixture's whole graph.
 let [nodeTotal, declTotal, derivedTotal] = [0, 0, 0];
@@ -799,33 +803,33 @@ const description = live
       {live && (
         <div class="answers" aria-hidden="true" style={slotStyle}>
           <div class="answer" data-answer="start">
-            <span class="muted">fleet.nix · <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> declared edges · <b>{derivedTotal}</b> derived</span>
+            <span class="muted"><span class="nb">fleet.nix</span> · <span class="nb"><b>{nodeTotal}</b> nodes</span> · <span class="nb"><b>{declTotal}</b> declared edges</span> · <span class="nb"><b>{derivedTotal}</b> derived</span></span>
           </div>
           {build.map((b) => (
             <div class="answer" data-answer={b.answer}>
-              <span>{b.added}</span>
+              <span>{b.added.map((p, i) => <>{i > 0 && ' '}<span class="nb">{p}</span></>)}</span>
               <span class="muted">
-                <b>{b.totals.nodes}</b> nodes · <b>{b.totals.declared}</b> edges declared
-                {b.totals.derived > 0 && <> · <b>{b.totals.derived}</b> derived</>}
+                <span class="nb"><b>{b.totals.nodes}</b> nodes</span> · <span class="nb"><b>{b.totals.declared}</b> edges declared</span>
+                {b.totals.derived > 0 && <> · <span class="nb"><b>{b.totals.derived}</b> derived</span></>}
               </span>
             </div>
           ))}
           <div class="answer" data-answer="built">
             <span class="muted">
-              <b>{nodeTotal}</b> nodes · <b>{declTotal}</b> edges declared · <b>{derivedTotal}</b> derived
+              <span class="nb"><b>{nodeTotal}</b> nodes</span> · <span class="nb"><b>{declTotal}</b> edges declared</span> · <span class="nb"><b>{derivedTotal}</b> derived</span>
             </span>
           </div>
           <div class="answer shown" data-answer="lb-1">
             <span><b>{lb1!.length} rows</b> <span class="muted">dst</span></span>
             <span class="detail">
               {lbBefore.map((d, i) => (
-                <>{i > 0 && '  '}<span class:list={{ focus: focus.includes(d) }}>{d}</span></>
+                <>{i > 0 && '  '}<span class:list={['nb', { focus: focus.includes(d) }]}>{d}</span></>
               ))}
             </span>
           </div>
           {[{ name: 'why-after', w: whyA! }].map(({ name, w }) => (
             <div class="answer" data-answer={name}>
-              <span><span class="muted">kind</span> {w.kind}  <span class="muted">head</span> reaches:{w.a}:{w.b}</span>
+              <span><span class="nb"><span class="muted">kind</span> {w.kind}</span>  <span class="nb"><span class="muted">head</span> reaches:{w.a}:{w.b}</span></span>
               <span class="atoms">
                 {w.fired.map((f, i) => (
                   <>
@@ -838,22 +842,22 @@ const description = live
           ))}
           <div class="answer" data-answer="change">
             {vanish.map((k) => (
-              <span class="row minus" data-row="0">− {label(k)} {arrow(k)}</span>
+              <span class="row minus nb" data-row="0">− {label(k)} {arrow(k)}</span>
             ))}
             {appear.map((k) => (
-              <span class="row plus" data-row="1">+ {label(k)} {arrow(k)}</span>
+              <span class="row plus nb" data-row="1">+ {label(k)} {arrow(k)}</span>
             ))}
-            <span class="row muted" data-row="2"><b>{changed}</b> derived {changed === 1 ? 'edge' : 'edges'} changed · <b>{delta!.edges.unchanged}</b> relationships unchanged</span>
+            <span class="row muted" data-row="2"><span class="nb"><b>{changed}</b> derived {changed === 1 ? 'edge' : 'edges'} changed</span> · <span class="nb"><b>{delta!.edges.unchanged}</b> relationships unchanged</span></span>
           </div>
           <div class="answer" data-answer="lb-1-after">
             <span><b>{lb1After!.length} rows</b> <span class="muted">dst</span></span>
             <span class="detail">
               {lbAfter.map((d, i) => (
-                <>{i > 0 && '  '}<span class:list={{ plus: lbNew.includes(d) }}>{d}</span></>
+                <>{i > 0 && '  '}<span class:list={['nb', { plus: lbNew.includes(d) }]}>{d}</span></>
               ))}
             </span>
             <span class="row muted" data-row="0">
-              <span class="minus">− {lbGone.join(' ')}</span>  <span class="plus">+ {lbNew.join(' ')}</span> · <b>{lbAfter.length - lbNew.length}</b> rows unchanged
+              <span class="minus nb">− {lbGone.join(' ')}</span>  <span class="plus nb">+ {lbNew.join(' ')}</span> · <span class="nb"><b>{lbAfter.length - lbNew.length}</b> rows unchanged</span>
             </span>
           </div>
         </div>
@@ -2106,10 +2110,10 @@ const description = live
     }
   }
 
-  /* A narrow slot: the longest atom and its verdict still share a line. */
+  /* A narrow slot: the longest atom and its verdict, or a counted phrase, still fit a line. */
   @container (min-width: 460px) and (max-width: 499px) {
     .answers {
-      padding-left: 0.5rem;
+      padding-left: 0.375rem;
       font-size: 10px;
       line-height: 13px;
     }
