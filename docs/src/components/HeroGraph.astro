@@ -15,7 +15,7 @@
  * derived `reaches` edges, dashed.
  *
  * Two stories share their beats. `build` (the default) declares the fleet in three groups of
- * lines, each line staying in the file card as the next comes in, then asks which services
+ * lines, each line staying in the file card as the next comes in, then asks which hosts
  * lb-1 can reach, changes one declaration, asks again, and asks why. `payoff` opens on the
  * built fleet and plays the same questions, with the build as a replay. `?hero=build|payoff`
  * overrides the prop.
@@ -536,7 +536,9 @@ const lbNew = lbAfter.filter((d) => !lbBefore.includes(d));
 const askText = { 'lb-1': shown('before-lb-1'), 'why-after': shown('after-why') };
 if (shown('after-lb-1') !== askText['lb-1']) throw new Error('HeroGraph: the re-run is not the same query');
 // The question the narrator asks in plain words is the one the query asks.
-const asked = askText['lb-1'].match(/^i\.query "SELECT dst FROM reaches WHERE src = '([^']+)' AND via = 'reaches'"$/)?.[1];
+// `reaches` is reflexive (every host reaches itself by the empty path), so the question asks
+// for the hosts other than the one it starts from.
+const asked = askText['lb-1'].match(/^i\.query "SELECT dst FROM reaches WHERE src = '([^']+)' AND via = 'reaches' AND dst != src"$/)?.[1];
 if (live && asked !== 'lb-1') throw new Error(`HeroGraph: the lb-1 question no longer asks what lb-1 reaches: ${askText['lb-1']}`);
 
 // The narrator: one sentence a beat, its claims read from the same outputs.
@@ -547,7 +549,7 @@ const caps: Record<string, string> = live
       places: `Put ${plural(regionIds.length, 'region')} in ${plural(envIds.length, 'environment')} and ${hostCount} hosts in them; ${list(replicas.map((e) => `${e.src} is a replica of ${e.dst}`))}.`,
       rules: `Two rules derive ${plural(ruleEdges(before).length, 'edge')} nobody declared: a host reaches its dependencies, unless in maintenance.`,
       failover: 'Another rule: a host reaches a replica of a primary it needs that is in maintenance.',
-      'ask-lb1': `Which services can ${asked} reach?`,
+      'ask-lb1': `Which hosts can ${asked} reach?`,
       maintain: `Change one declaration: put ${list(maintained)} in maintenance.`,
       derive: `Gen now derives ${list(appear.map(arrow))} instead of ${list(vanish.map(arrow))}; the other ${delta!.edges.unchanged} relationships are unchanged.`,
       rerun: `Ask again: lb-1 now reaches ${list(lbNew)} instead of ${list(lbGone)}.`,
@@ -665,7 +667,7 @@ const description = live
   ? `A fleet declared in gen and built from its declarations: services ${serviceOrder.join(', ')}, where lb depends on api, ` +
     `api on db, cache and queue, and worker on queue; environment prod holding regions us-east and eu-west, and staging ` +
     `holding us-west; ${hostCount} hosts, with db-2 a replica of db-1. A rule derives ${ruleEdges(before).length} reaches edges ` +
-    `that nobody declared, from host to host within each region. Asked which services lb-1 can reach, it answers ` +
+    `that nobody declared, from host to host within each region. Asked which hosts lb-1 can reach, it answers ` +
     `${lbBefore.join(', ')}. Then one declaration changes, putting db-1 in maintenance, and a second rule applies: gen derives ` +
     `${list(appear.map(arrow))} instead of ${list(vanish.map(arrow))}, ${delta!.edges.unchanged} relationships unchanged, ` +
     `and lb-1 now reaches ${lbAfter.join(', ')}. Asked why api-1 reaches db-2: ${list(whyA!.because)}.`

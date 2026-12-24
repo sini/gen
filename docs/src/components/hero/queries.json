@@ -12,7 +12,7 @@
   {
     "name": "before-lb-1",
     "file": "fleet.nix",
-    "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches'\""
+    "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches' AND dst != src\""
   },
   {
     "name": "before-why",
@@ -27,7 +27,7 @@
   {
     "name": "after-lb-1",
     "file": "fleet-maintenance.nix",
-    "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches'\""
+    "apply": "i: i.query \"SELECT dst FROM reaches WHERE src = 'lb-1' AND via = 'reaches' AND dst != src\""
   },
   {
     "name": "after-why",
