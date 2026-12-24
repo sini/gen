@@ -37,7 +37,7 @@ Negative conditions make deletion interesting. Removing the last blocking match 
 
 `applyDelta` records input changes. `applyEdgeDelta` replaces dependencies, so the useful analogy is Forgy's removal followed by addition. Gen rebuilds using dependencies declared by the caller.
 
-[Acar and colleagues](/reference/papers/acar-2002-adaptive-functional-programming/) give a related change-propagation algorithm that records reads as they occur. Its correctness proof concerns that recorded trace and permits renaming locations. Gen's early cutoff and `retract` need their own justification.
+[Acar and colleagues](/reference/papers/acar-2002-adaptive-functional-programming/) give a related change-propagation algorithm that records reads as they occur. Its correctness proof concerns that recorded trace and permits renaming locations, and it does not cover early cutoff or `retract`. `gen-memo` rests both on its defining property, byte parity with a cold run.
 
 ### Rules over a configuration graph
 
