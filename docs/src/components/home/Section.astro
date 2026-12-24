@@ -60,4 +60,28 @@ const { kicker, title, id, first = false } = Astro.props;
 	.lede :global(p + p) {
 		margin-top: 0.75rem;
 	}
+	/* Two code panels in a row sit side by side, and whatever follows them
+	   spans the section again. */
+	.gen-sec:has(> :global(.expressive-code + .expressive-code)) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 1rem;
+		align-items: start;
+	}
+	.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(:not(.expressive-code)) {
+		grid-column: 1 / -1;
+	}
+	.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code) {
+		margin: 0;
+		min-width: 0;
+	}
+	.gen-sec:has(> :global(.expressive-code + .expressive-code)) > :global(.expressive-code + :not(.expressive-code)) {
+		margin-top: 1.25rem;
+	}
+	@media (max-width: 50rem) {
+		.gen-sec:has(> :global(.expressive-code + .expressive-code)) {
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: 1rem;
+		}
+	}
 </style>

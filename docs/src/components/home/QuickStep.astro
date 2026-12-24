@@ -19,6 +19,11 @@ const { n, title } = Astro.props;
 </li>
 
 <style>
+	:global(.qwalk) {
+		list-style: none;
+		margin: 0 0 1.25rem;
+		padding: 0;
+	}
 	.qstep {
 		display: grid;
 		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -44,6 +49,15 @@ const { n, title } = Astro.props;
 		font-size: 0.9rem;
 		line-height: 1.6;
 		max-width: 46ch;
+	}
+	.qstep > :global(p code) {
+		white-space: nowrap;
+		font: 0.8rem var(--__sl-font-mono);
+		color: var(--sl-color-gray-1);
+		background: var(--sl-color-gray-7);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.25rem;
+		padding: 0 0.25rem;
 	}
 	.qhead {
 		display: grid;
