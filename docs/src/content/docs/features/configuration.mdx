@@ -3,8 +3,12 @@ title: Typed Configuration
 description: Types with readable errors, module merging without nixpkgs, per-value provenance, argument injection and layered settings.
 ---
 
-Three modules set a host's SSH port. gen merges them and records which file set the value, at
+Three modules set a host's SSH port. Gen merges them and records which file set the value, at
 which priority, and which definitions lost.
+
+Save this as `ssh-port.nix`. With plain Nix (no flakes), replace
+`(builtins.getFlake "github:sini/gen").lib.roster` with
+`import (builtins.fetchGit "https://github.com/sini/gen") { }`.
 
 ```nix title="ssh-port.nix"
 let
@@ -53,21 +57,22 @@ The module language is the one NixOS uses: `options`, `config`, `mkDefault`, `mk
 | Check a value | `types.int`, `str`, `bool`, `listOf`, `attrsOf`, `struct`, `union`, `enum`, `refined`, `typedef`, each with `.verify` | Test a value against a type and get a readable error string, or `null` when it passes |
 | Merge modules | `merge.evalModuleTree { specialArgs?; check?; } modules` | Evaluate a module tree to `config`, `options` and `provenance` |
 | Declare options | `mkOption`, `merge.types.*`, `submodule` | Typed options, nested submodules and freeform attribute sets |
-| Override | `mkDefault`, `mkForce`, `mkOverride`, `mkIf`, `mkMerge` | Priorities and conditional definitions, with the NixOS semantics |
+| Override | `mkDefault`, `mkForce`, `mkOverride`, `mkIf`, `mkMerge` | Priorities and conditional definitions, with NixOS module semantics |
 | Order lists | `mkBefore`, `mkAfter`, `mkOrder` | Place a definition's elements before or after the others |
-| Trace a value | `.provenance.<option>` | The winning file, its priority and every definition considered |
+| Trace a value | `.provenance.<option>` | The winning definitions, their priority and every definition considered |
 | Find mistakes | `.undeclared`, `.deprecations`, `lint` | Definitions with no option, deprecated options, and constructs outside the subset shared with nixpkgs |
 | Fold layers | `algebra.record.foldLayers`, `foldNestedLayers` | Merge ordered records field by field, with `replace`, `append` or `recursive` per field |
 | Inject arguments | `bind.wrap`, `bind.wrapAll`, `mkThunk`, `resolveThunks` | Give module functions extra arguments such as `host` |
-| Layered settings (experimental) | `settings.mkSchema`, `resolveOne`, `resolveAll`, `ref`, `assertAcyclic` | Resolve per-field values through ordered scopes, keeping each field's chain of sources |
+| Layered settings | `settings.mkSchema`, `resolveOne`, `resolveAll`, `assertAcyclic` | Resolve per-field values through ordered scopes, keeping each field's chain of sources |
 
 ## Details
 
 ### Types
 
-Every gen type is a record with a `name`, a `check` predicate and a `verify` function. `verify`
-returns `null` when the value fits and a message when it does not. Nested types name the position
-that failed:
+Every Gen type is a record with a `name`, a `verify` function and a `check` function. `verify`
+returns `null` when a value fits and a message when it does not; `check value result` returns
+`result` when `value` passes `verify` and throws that message otherwise. Nested types name the
+position that failed (partial expressions, with `gen` bound to the roster):
 
 ```nix
 gen.types.int.verify 22                              # null
@@ -105,13 +110,14 @@ sibling option names, ``Did you mean `ssh.port'?``, as nixpkgs does. With
 `check = false` the evaluation continues, and `undeclared` lists
 `{ file = "/modules/web-1.nix"; path = [ "ssh" "prot" ]; }`.
 
-gen's merge engine is tested against nixpkgs' `lib.evalModules` for the module grammar the two share.
-`lint` flags a module that uses a construct outside that shared subset.
+Gen's merge engine (`mkIf`, `mkForce`, `mkMerge`, `mkDefault`, and submodules) is verified against
+nixpkgs' `lib.evalModules` by differential tests on the module grammar the two share. `lint`
+statically flags constructs it recognizes outside `gen-merge`'s portable byte-mode subset.
 
 ### Modules written for nixpkgs
 
 `evalModuleTree` also accepts options declared with nixpkgs' `lib.mkOption` and `lib.types`, with no
-adapter. The same modules give the same `config` under both engines:
+adapter. These modules give the same `config` under both engines:
 
 ```nix title="nixpkgs-types.nix"
 let
@@ -140,7 +146,7 @@ $ nix eval --impure --json --file nixpkgs-types.nix
 
 This lets you port a module tree one option at a time. Leaf types such as `port` and `str` add no
 cost. A nixpkgs `submodule` hands its merge back to `lib.evalModules` for every instance, so it
-loses gen's speed advantage for that subtree. Replace those with `merge.types.submodule` when
+loses Gen's speed advantage for that subtree. Replace those with `merge.types.submodule` when
 speed matters.
 
 ### Argument injection
@@ -177,8 +183,8 @@ it is a required argument. See [Automatic Argument Injection](/understand/argume
 
 ### Layered settings
 
-This feature is experimental. A settings schema names its fields and how each merges. `resolveOne`
-folds ordered layers, least specific first, and keeps where each field's value came from:
+A settings schema names its fields and how each merges. `resolveOne` folds ordered layers, least
+specific first, and keeps where each field's value came from:
 
 ```nix title="firewall-settings.nix"
 let
@@ -206,7 +212,7 @@ $ nix eval --impure --json --file firewall-settings.nix
 { "logLevelFrom": ["default", "web-1"], "value": { "allowedTCP": [22, 443, 80], "logLevel": "info" } }
 ```
 
-For how gen's types relate to the NixOS module system, see
+For how Gen's types relate to the NixOS module system, see
 [An Enhanced Module Type System](/understand/module-types/).
 
 ---
