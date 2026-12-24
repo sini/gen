@@ -10,6 +10,9 @@ label=setup
 page=docs/src/content/docs/features/incremental.mdx
 export GIT_AUTHOR_NAME=docs-examples GIT_AUTHOR_EMAIL=docs-examples@localhost
 export GIT_COMMITTER_NAME=docs-examples GIT_COMMITTER_EMAIL=docs-examples@localhost
+# Fixed dates, so a commit's id (which the checker prints) is a function of its tree and the log
+# is the same on every build.
+export GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_DATE=2000-01-01T00:00:00Z
 
 fail() {
   echo "PLANTED CHECK FAILED ($case / $label): $*" >&2
