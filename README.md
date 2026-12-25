@@ -371,10 +371,10 @@ equality — power dedup across the ecosystem: aspect diamond dedup in gen-aspec
 gen-dispatch, selector equality in gen-select, and the content-addressed `id_hash` in gen-schema.
 
 **Step, loop and ordering are separate concerns.** gen-dispatch is the pure relational dispatch *step*,
-a function of `(rules, context)` that never sorts and never iterates. Group ordering is a forward
+a function of `(rules, context)` that never sorts and owns no loop. Group ordering is a forward
 producers-first order computed by gen-graph's `phaseOrder` over the condensation. The convergence *loop*
-is `gen-scope.circular`'s Kleene ascent. Recomputing at the fixpoint makes the
-action set a function of the converged state, so no cross-pass bookkeeping is needed.
+is `gen-scope.circular`'s Kleene ascent: handed to `dispatch` as `iterate`, it takes each group to its
+fixpoint before the next one opens. `once = true` fires each group once instead.
 
 **Actions are opaque.** gen-dispatch groups actions but never interprets them; gen-view materializes
 content without knowing what content is; gen-scope's cascade produces pure data and constructs no modules. Libraries
