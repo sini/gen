@@ -146,6 +146,16 @@ If you generate rules from a changing context, rebuild the declarations from the
 new context and start with `prior = null`. A fact generated from an earlier
 snapshot need not hold in the new one.
 
+If the context only gains coordinates, `program.instanceDeclarations` can keep the earlier
+declarations. Give it a `suppliedFact` namer, `{ name, at }: { head; relata; }`, at every pass. A
+conclusion that rested on a missing coordinate is then withdrawn when a later pass supplies it.
+Without the namer, Gen refuses such a conclusion by name at the next pass.
+
+An old `coordinate = …` is ignored, like any unknown field beside `fact` and `abnormal`.
+A later pass refuses by name an earlier conclusion that rested on an absence, and asks
+for `suppliedFact`. A program with one pass gets no refusal: it answers as if no namer
+had been given.
+
 `interpretation` lists atoms you assert for this pass, as `{ atom; verdict; }`. It is required, so
 an empty assertion list is written as `[ ]`.
 
