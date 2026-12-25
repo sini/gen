@@ -12,11 +12,13 @@ interface Props {
 	// Vertical rhythm: `roomy` for the worked example, `band` for a compact
 	// tinted band, `story` for that band holding a short prose aside.
 	pace?: 'roomy' | 'band' | 'story';
+	// Balance the lede's line breaks so no paragraph ends on a lone word.
+	pretty?: boolean;
 }
-const { kicker, title, id, first = false, split = false, pace } = Astro.props;
+const { kicker, title, id, first = false, split = false, pace, pretty = false } = Astro.props;
 ---
 
-<section class:list={['gen-sec', pace, { first, split }]} id={id}>
+<section class:list={['gen-sec', pace, { first, split, pretty }]} id={id}>
 	{!split && <slot name="quote" />}
 	<header class="not-content sechead">
 		{split && <slot name="quote" />}
@@ -133,6 +135,9 @@ const { kicker, title, id, first = false, split = false, pace } = Astro.props;
 	}
 	.lede :global(p + p) {
 		margin-top: 0.75rem;
+	}
+	.pretty .lede :global(p) {
+		text-wrap: pretty;
 	}
 	/* Two code panels in a row sit side by side where both fit unclipped: the
 	   first takes its own width, the second the rest. Narrower, they stack. */
