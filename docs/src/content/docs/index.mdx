@@ -32,14 +32,16 @@ import WhyFigure from '../../components/home/WhyFigure.astro';
 
 <Jump links={[["Example", "#in-practice"], ["Libraries", "#architecture"], ["Get started", "#get-started"]]} />
 
-<Section kicker="The ideas behind Gen" title="The science of composition. The art of expression." split pace="band">
+<Section kicker="The ideas behind Gen" title="The art is in the design." split pace="band">
 <PullQuote slot="quote" cite="Donald E. Knuth" source="Foreword to A = B (1996)" href="https://sites.math.rutgers.edu/~zeilberg/DEK.html">
 Science is what we understand well enough to explain to a computer. Art is everything else we do.
 </PullQuote>
 <Fragment slot="lede">
-The relationships are the design: which service depends on which, what runs where, which rule holds and why. None of it belongs in import order, override tricks or someone's memory. In Gen you write it down as identities, relationships, rules and types, and a formal graph and query model in pure Nix derives what follows. Scope graphs resolve names, well-founded semantics gives recursive rules a meaning, and demand-driven evaluation follows the relationships an answer needs. Explained well enough for a computer, the design is plain to the next reader too. Gen makes composition predictable without prescribing what you compose. Say what you mean, from the smallest detail to the shape of your entire infrastructure.
+There is something deeply satisfying about being able to write an idea down in its entirety and see its consequences unfold. A service, the machines it runs on, the environments it belongs to, and the relationships that tie them together can all become part of the same description.
 
-[The reading list](/reference/reading-list/) traces each idea to its source.
+Gen draws on decades of research into name resolution, logic and computation to give that description a precise meaning. The computer can work out what follows from your design, and you can ask it why. [The reading list](/reference/reading-list/) traces each idea to its source.
+
+Say what you mean, from the smallest detail to the shape of your entire infrastructure.
 </Fragment>
 
 <div class="not-content story">
