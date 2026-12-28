@@ -424,6 +424,8 @@
           ...
         }:
         let
+          formatterPkgs = inputs.gen-harness.lib.formatterPkgs system;
+
           # One `pins-compose-<member>` per roster member: that member's own ci `tests` plane at the
           # hub's pins, and `pins-compose-error-<member>` for its error plane (`ci/pins-compose.nix`).
           pinsCompose = import ./pins-compose.nix {
@@ -1150,7 +1152,7 @@
           perfBench = pkgs.writeShellApplication {
             name = "gen-perf-bench";
             runtimeInputs = [
-              pkgs.nix
+              formatterPkgs.nix
               pkgs.jq
               pkgs.gawk
             ];
@@ -1479,6 +1481,7 @@
               inherit pkgs;
               name = "gen";
               formatter = self'.formatter;
+              plain = formatterPkgs.mdformat;
               expected = mdformatBase.names;
             };
 
@@ -1673,6 +1676,7 @@
           };
 
           treefmt = {
+            pkgs = formatterPkgs;
             # TREE ROOT — see `gen-harness`'s `flakeModule.nix` for the mechanism in full. A
             # `.git/config` marker walk is worktree-blind: a linked worktree's `.git` is a
             # gitdir-pointer file, so the walk escapes the worktree and formats the main checkout.
