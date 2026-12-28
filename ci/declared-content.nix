@@ -19,8 +19,8 @@
 #     A facet declared with a permissive option type does the same.
 #
 # Both are now held BY CONSTRUCTION rather than by coincidence: `flakeModules/default.nix` no longer
-# carries its own predicate at all. It calls `genDelivery.project`, whose `deliveryClassesOf` is
-# limb 1 DECLARED `category = "class"` AND limb 2 content present, with shape never consulted.
+# carries its own predicate. genDelivery.project keys each node by declared classes. Only
+# classes with non-empty content reach a terminal. A channel is never a class.
 #
 # ★ THIS CELL EXISTS BECAUSE THE HUB'S CALL SITE IS NOT OTHERWISE EVALUATED BY ANY GATE.
 # `flakeModules.default` is a PATH the hub exports; only a consumer's flake-parts eval runs its
@@ -93,6 +93,21 @@ let
   # from `gen.nodeRegistryPath`, and this fixture's registry is spelled `hosts`.
   projected = genDelivery.project { selectNodes = v: v.hosts; } cnf values;
   entry = projected.aspects.web;
+  # Read one class without asking its neighbour whether it has content.
+  poisoned = genDelivery.project { selectNodes = v: v.hosts; } cnf (
+    values
+    // {
+      aspects.web = values.aspects.web // {
+        metrics = throw "unread metrics";
+      };
+    }
+  );
+  poisonedClasses = poisoned.nodes.alpha.classes;
+  declared = [
+    "metrics"
+    "nixos"
+  ];
+  populated = classes: builtins.filter (k: classes.${k} != [ ]) (builtins.attrNames classes);
 
   # The RETIRED predicate, restated so the wrong-category arm is a discrimination rather than a
   # fixture that never qualified. Never called by anything shipped.
@@ -132,10 +147,35 @@ let
     class-value-passes-the-RETIRED-shape-test = retiredShapeTest entry.nixos;
 
     # ── ADR-0028's Rider, both arms ──
-    # Neither the contentless class nor the channel reaches the per-host class set; the
-    # content-given class does.
+    # den-hoag-7z9yc: key presence means declaration across all three projections.
+    declared-class-keys-align =
+      builtins.all
+        (
+          name:
+          let
+            node = projected.nodes.${name};
+          in
+          builtins.attrNames node.classes == declared
+          && builtins.attrNames node.elementIds == declared
+          && builtins.attrNames projected.occurrenceIds.${name} == declared
+          && node.classes.metrics == [ ]
+          && node.elementIds.metrics == [ ]
+          && projected.occurrenceIds.${name}.metrics == [ ]
+        )
+        [
+          "alpha"
+          "beta"
+        ];
     only-the-declared-content-class-is-projected =
-      builtins.attrNames projected.nodes.alpha.classes == [ "nixos" ];
+      builtins.all (name: populated projected.nodes.${name}.classes == [ "nixos" ])
+        [
+          "alpha"
+          "beta"
+        ];
+    one-class-leaves-its-neighbour-unread =
+      builtins.attrNames poisonedClasses == declared && builtins.length poisonedClasses.nixos == 1;
+    demanding-the-neighbour-reaches-the-poison =
+      !(builtins.tryEval (builtins.length poisonedClasses.metrics)).success;
     # `realize` builds no host under either — jwm8 and t3q9, GUARDED.
     contentless-class-realizes-no-host = builtins.attrNames realized.metrics == [ ];
     channel-realizes-no-host = builtins.attrNames realized.chan == [ ];
