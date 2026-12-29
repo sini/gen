@@ -1166,6 +1166,13 @@
             + builtins.readFile ./perf-bench.sh;
           };
 
+          perfLoad = pkgs.writeShellApplication {
+            name = "gen-perf-load";
+            text = ''
+              exec "${perfBench}/bin/gen-perf-bench" --load "$@"
+            '';
+          };
+
           # ── flake-compare bench — the 3-way real-flake comparison ──
           # `nix run ./ci#flake-compare` — evaluates ci/flake-compare/{flake-parts,adios,gen-lib}/
           # (the SAME outputs three ways) under adios-flake's BENCHMARKS.md methodology (5 nix eval
@@ -1650,6 +1657,11 @@
             program = "${perfBench}/bin/gen-perf-bench";
           };
 
+          apps.perf-load = {
+            type = "app";
+            program = "${perfLoad}/bin/gen-perf-load";
+          };
+
           apps.flake-compare = {
             type = "app";
             program = "${flakeCompare}/bin/gen-lib-compare";
@@ -1759,6 +1771,13 @@
                 help = "Run the module-system perf-regression bench (pure vs nixpkgs stack)";
                 command = ''
                   nix run "$FLAKE_ROOT/ci#perf-bench"
+                '';
+              }
+              {
+                name = "perf-load";
+                help = "Price a member landing's hub load rows [--at <member>=<base> <head>]";
+                command = ''
+                  nix run "$FLAKE_ROOT/ci#perf-load" -- "$@"
                 '';
               }
               {

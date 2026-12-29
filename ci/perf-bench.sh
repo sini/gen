@@ -6,6 +6,12 @@
 #   gen-perf-bench --at K=SOURCE ...   — measure a COMBINATION: overlay member K onto the baseline,
 #                                        SOURCE being rev:<sha> | ref:<branch> | path:<dir>.
 #                                        Repeatable. Nothing is written and no lock is touched.
+#   gen-perf-bench --load --at K=BASE HEAD [--at J=SOURCE [HEAD2] ...]
+#                                      — paired load-arm diff (also exposed as `nix run ./ci#perf-load`):
+#                                        base against head at the hub's own pins, reusing the bench's
+#                                        own preflight and `load` cells. Prints thunks, attributed bytes,
+#                                        and symbol bytes per member in cumulative load order plus total;
+#                                        exits 0 when no row rises and 6 on any rise (2/3/4/5 on error).
 #   gen-perf-bench --update FILE.md    — same, and splice the report into FILE.md's
 #                                        <!-- BEGIN PERF-BENCH --> / <!-- END PERF-BENCH --> block
 #                                        (the live BENCHMARKS.md section). Refuses a non-empty overlay.
@@ -95,12 +101,18 @@
 # independent ratio, because there the ratio is the absolute up to a constant; den-hoag-r8y89 keeps
 # that for the independent rows and gates the absolute only where the control is gen itself.)
 UPDATE_FILE=""
-declare -A AT_SRC AT_STORE AT_REV
+LOAD_MODE=0
+HEAD_MOVED=0
+declare -A AT_SRC AT_STORE AT_REV AT_HEAD_SRC AT_HEAD_STORE AT_HEAD_REV
 AT_ORDER=()
 UNRESOLVED=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --load)
+      LOAD_MODE=1
+      shift
+      ;;
     --update)
       UPDATE_FILE=${2:?--update needs a file path}
       shift 2
@@ -109,6 +121,7 @@ while [[ $# -gt 0 ]]; do
       at_spec=${2:-}
       at_key=${at_spec%%=*}
       at_src=${at_spec#*=}
+      at_ok=0
       if [[ "$at_spec" != *=* || -z "$at_key" || -z "$at_src" ]]; then
         UNRESOLVED+=("--at ${at_spec:-<no value>} — not of the form <member>=<source>")
       elif [[ -n "${AT_SRC[$at_key]:-}" ]]; then
@@ -116,15 +129,36 @@ while [[ $# -gt 0 ]]; do
       else
         AT_SRC[$at_key]=$at_src
         AT_ORDER+=("$at_key")
+        at_ok=1
       fi
       shift 2 || shift
+      if [[ $LOAD_MODE -eq 1 && $at_ok -eq 1 ]]; then
+        if [[ $# -gt 0 && "$1" != -* ]]; then
+          AT_HEAD_SRC[$at_key]=$1
+          HEAD_MOVED=1
+          shift
+        else
+          AT_HEAD_SRC[$at_key]=$at_src
+        fi
+      fi
       ;;
     *)
-      echo "perf-bench: unknown argument '$1' — expected --at <member>=<source> or --update FILE.md" >&2
+      echo "perf-bench: unknown argument '$1' — expected --at <member>=<source>, --load, or --update FILE.md" >&2
       exit 2
       ;;
   esac
 done
+
+if [[ $LOAD_MODE -eq 1 ]]; then
+  if [[ -n "$UPDATE_FILE" ]]; then
+    echo "perf-bench: --load cannot be combined with --update" >&2
+    exit 2
+  fi
+  if [[ ${#UNRESOLVED[@]} -eq 0 && (${#AT_ORDER[@]} -eq 0 || $HEAD_MOVED -eq 0) ]]; then
+    echo "perf-bench: --load needs at least one --at <member>=<base> <head> (each source is rev:<sha>, ref:<branch> or path:<dir>)" >&2
+    exit 2
+  fi
+fi
 
 if [[ -n "$UPDATE_FILE" ]]; then
   # A candidate's numbers may not enter the published block. The live block in BENCHMARKS.md is the
@@ -169,16 +203,21 @@ nixi() { nix-instantiate "${NIX_PIN[@]}" "$@"; }
 # matrix over a combination that could not be assembled is the confident-green shape this capability
 # exists to remove. An unresolvable entry NEVER degrades to the baseline — a refusal is not a
 # downgrade — and the default path touches no network at all, so an outage cannot red the hub's CI.
-for at_key in ${AT_ORDER[@]+"${AT_ORDER[@]}"}; do
-  at_src=${AT_SRC[$at_key]}
+RESOLVED_STORE=""
+RESOLVED_REV=""
+resolve_overlay_one() {
+  local at_key=$1 at_src=$2 err_tag=$3
+  local at_axis at_dir at_st at_store at_ref at_json at_rev
+  RESOLVED_STORE=""
+  RESOLVED_REV=""
   at_axis=$(jq -r --arg k "$at_key" '.[$k].axis // "unknown"' "$PERF_COMBINATION")
   if [[ "$at_axis" == "unknown" ]]; then
     UNRESOLVED+=("$at_key=$at_src — not a key of the bench's source set")
-    continue
+    return 0
   fi
   if [[ "$at_axis" == "reference" ]]; then
     UNRESOLVED+=("$at_key=$at_src — REFERENCE arm, which does not decouple: a floating denominator makes a moved ratio unattributable")
-    continue
+    return 0
   fi
   case "$at_src" in
     path:*)
@@ -188,12 +227,12 @@ for at_key in ${AT_ORDER[@]+"${AT_ORDER[@]}"}; do
         # moves with the source path's length (header), so a content-identical directory read in
         # place would gate as a cost. A copy of a pinned tree resolves to that pin's own store path.
         at_st=0
-        at_store=$(nix --extra-experimental-features nix-command store add --name source "$at_dir" 2>"$tmp/at-$at_key.err") || at_st=$?
+        at_store=$(nix --extra-experimental-features nix-command store add --name source "$at_dir" 2>"$tmp/at-$err_tag.err") || at_st=$?
         if [[ $at_st -ne 0 || "$at_store" != /nix/store/*-source ]]; then
-          UNRESOLVED+=("$at_key=$at_src — adding it to the store failed (nix exit $at_st, '$at_store'): $(tr -s '[:space:]' ' ' <"$tmp/at-$at_key.err")")
+          UNRESOLVED+=("$at_key=$at_src — adding it to the store failed (nix exit $at_st, '$at_store'): $(tr -s '[:space:]' ' ' <"$tmp/at-$err_tag.err")")
         else
-          AT_STORE[$at_key]=$at_store
-          AT_REV[$at_key]="(path — UNPINNED)"
+          RESOLVED_STORE=$at_store
+          RESOLVED_REV="(path — UNPINNED)"
         fi
       else
         UNRESOLVED+=("$at_key=$at_src — no such directory")
@@ -203,9 +242,9 @@ for at_key in ${AT_ORDER[@]+"${AT_ORDER[@]}"}; do
       at_ref="$(jq -r --arg k "$at_key" '.[$k].flakeref' "$PERF_COMBINATION")/${at_src#*:}"
       at_json=""
       at_st=0
-      at_json=$(nix flake prefetch --json "$at_ref" 2>"$tmp/at-$at_key.err") || at_st=$?
+      at_json=$(nix flake prefetch --json "$at_ref" 2>"$tmp/at-$err_tag.err") || at_st=$?
       if [[ $at_st -ne 0 ]]; then
-        UNRESOLVED+=("$at_key=$at_src — $at_ref did not resolve (nix exit $at_st): $(tr -s '[:space:]' ' ' <"$tmp/at-$at_key.err")")
+        UNRESOLVED+=("$at_key=$at_src — $at_ref did not resolve (nix exit $at_st): $(tr -s '[:space:]' ' ' <"$tmp/at-$err_tag.err")")
       else
         at_store=$(printf '%s' "$at_json" | jq -er '.storePath | strings | select(. != "")') || at_store=""
         at_rev=$(printf '%s' "$at_json" | jq -er '.locked.rev | strings | select(. != "")') || at_rev=""
@@ -214,8 +253,8 @@ for at_key in ${AT_ORDER[@]+"${AT_ORDER[@]}"}; do
           # reported nothing is not the same reading as a source with nothing to fetch.
           UNRESOLVED+=("$at_key=$at_src — $at_ref returned exit 0 but carries no storePath; the fetch is UNMEASURED, not empty")
         else
-          AT_STORE[$at_key]=$at_store
-          AT_REV[$at_key]=${at_rev:-"(resolved, no revision)"}
+          RESOLVED_STORE=$at_store
+          RESOLVED_REV=${at_rev:-"(resolved, no revision)"}
         fi
       fi
       ;;
@@ -223,6 +262,22 @@ for at_key in ${AT_ORDER[@]+"${AT_ORDER[@]}"}; do
       UNRESOLVED+=("$at_key=$at_src — a source is rev:<sha>, ref:<branch> or path:<dir>")
       ;;
   esac
+}
+
+for at_key in ${AT_ORDER[@]+"${AT_ORDER[@]}"}; do
+  resolve_overlay_one "$at_key" "${AT_SRC[$at_key]}" "base-$at_key"
+  AT_STORE[$at_key]=$RESOLVED_STORE
+  AT_REV[$at_key]=$RESOLVED_REV
+  if [[ $LOAD_MODE -eq 1 ]]; then
+    if [[ "${AT_HEAD_SRC[$at_key]}" == "${AT_SRC[$at_key]}" ]]; then
+      AT_HEAD_STORE[$at_key]=${AT_STORE[$at_key]}
+      AT_HEAD_REV[$at_key]=${AT_REV[$at_key]}
+    else
+      resolve_overlay_one "$at_key" "${AT_HEAD_SRC[$at_key]}" "head-$at_key"
+      AT_HEAD_STORE[$at_key]=$RESOLVED_STORE
+      AT_HEAD_REV[$at_key]=$RESOLVED_REV
+    fi
+  fi
 done
 
 if [[ ${#UNRESOLVED[@]} -gt 0 ]]; then
@@ -238,22 +293,56 @@ fi
 # flat attrset at a store path of the same length, so the overlay mechanism costs the cells nothing.
 # Measured: an `(import base) // { … }` file at a tmp path moved coordMatch coord n=1600 alloc by one
 # 4,080 B block with every source byte-identical, which an exact alloc gate reads as a regression.
-SRCS=$PERF_SRCS
-if [[ ${#AT_ORDER[@]} -gt 0 ]]; then
-  cp "$PERF_SRCS" "$tmp/perf-srcs.nix"
-  for at_key in "${AT_ORDER[@]}"; do
-    at_line="  \"$at_key\" = \"${AT_STORE[$at_key]}\";"
-    awk -v k="  \"$at_key\" = " -v l="$at_line" 'index($0, k) == 1 { print l; hit++; next } { print } END { exit hit != 1 }' \
-      "$tmp/perf-srcs.nix" >"$tmp/perf-srcs.next" || {
-      echo "perf-bench: COMBINATION UNRESOLVED — $at_key has no single line in $PERF_SRCS to overlay; NO cells collected" >&2
+BUILT_SRCS=""
+build_srcs() {
+  local tag=$1
+  shift
+  local pair k s at_line
+  if [[ $# -eq 0 ]]; then
+    BUILT_SRCS=$PERF_SRCS
+    return 0
+  fi
+  cp "$PERF_SRCS" "$tmp/perf-srcs-$tag.nix"
+  chmod u+w "$tmp/perf-srcs-$tag.nix"
+  for pair in "$@"; do
+    k=${pair%%=*}
+    s=${pair#*=}
+    at_line="  \"$k\" = \"$s\";"
+    awk -v k="  \"$k\" = " -v l="$at_line" 'index($0, k) == 1 { print l; hit++; next } { print } END { exit hit != 1 }' \
+      "$tmp/perf-srcs-$tag.nix" >"$tmp/perf-srcs-$tag.next" || {
+      echo "perf-bench: COMBINATION UNRESOLVED — $k has no single line in $PERF_SRCS to overlay; NO cells collected" >&2
       exit 4
     }
-    mv "$tmp/perf-srcs.next" "$tmp/perf-srcs.nix"
+    mv -f "$tmp/perf-srcs-$tag.next" "$tmp/perf-srcs-$tag.nix"
   done
-  SRCS=$(nix --extra-experimental-features nix-command store add --mode flat --name perf-srcs.nix "$tmp/perf-srcs.nix") || {
+  BUILT_SRCS=$(nix --extra-experimental-features nix-command store add --mode flat --name perf-srcs.nix "$tmp/perf-srcs-$tag.nix") || {
     echo "perf-bench: COMBINATION UNRESOLVED — the overlaid source set could not be added to the store; NO cells collected" >&2
     exit 4
   }
+}
+
+SRCS=$PERF_SRCS
+BASE_SRCS=""
+HEAD_SRCS=""
+if [[ $LOAD_MODE -eq 1 ]]; then
+  base_pairs=()
+  head_pairs=()
+  for at_key in "${AT_ORDER[@]}"; do
+    base_pairs+=("$at_key=${AT_STORE[$at_key]}")
+    head_pairs+=("$at_key=${AT_HEAD_STORE[$at_key]}")
+  done
+  build_srcs base "${base_pairs[@]}"
+  BASE_SRCS=$BUILT_SRCS
+  build_srcs head "${head_pairs[@]}"
+  HEAD_SRCS=$BUILT_SRCS
+  SRCS=$BASE_SRCS
+elif [[ ${#AT_ORDER[@]} -gt 0 ]]; then
+  at_pairs=()
+  for at_key in "${AT_ORDER[@]}"; do
+    at_pairs+=("$at_key=${AT_STORE[$at_key]}")
+  done
+  build_srcs main "${at_pairs[@]}"
+  SRCS=$BUILT_SRCS
 fi
 
 # The baseline half of the echo, read from the resolved lock rather than re-derived here.
@@ -738,8 +827,9 @@ RESOLUTION_SIZES=(4 5 6 7 100 1000)
 RESOLUTION_WITNESSES_SIZES=(4 5 6 7)
 RESOLUTION_WITNESSES_GROWTH_MIN=3.0
 
-declare -A CPU CPU_SAMPLES THUNKS ALLOC DIG ATT
+declare -A CPU CPU_SAMPLES THUNKS ALLOC DIG ATT SYM
 declare -A CR TR AR PAR
+SAMPLE_TAG=""
 CELL_ERRF=""
 CELL_OUT=""
 declare -A LIN_SMALL LIN_BIG LIN_TG LIN_AG
@@ -812,13 +902,13 @@ die_cell() {
 # that cannot run until every rep is in — the median, back in run_row.
 sample_cell() {
   local w=$1 n=$2 s=$3 rep=$4
-  local statf="$tmp/$w-$n-$s-$rep.json" errf="$tmp/$w-$n-$s-$rep.err"
-  local out="" status cpu thunks alloc dig
+  local statf="$tmp/${SAMPLE_TAG}$w-$n-$s-$rep.json" errf="$tmp/${SAMPLE_TAG}$w-$n-$s-$rep.err"
+  local out="" status cpu thunks alloc dig att sym bv bf
   # A load cell receives the census's order as an argument: deriving it inside the cell would run the
   # census there and pre-pay every member's `import`, which is part of that member's own load.
   local -a order_arg=()
   [[ $w == load ]] && order_arg=(--arg order "$LOAD_ORDER_NIX")
-  CELL="workload=$w n=$n stack=$s rep=$rep"
+  CELL="${SAMPLE_TAG}workload=$w n=$n stack=$s rep=$rep"
   # errexit fires at the ASSIGNMENT — a failing command substitution carries its own status, so a
   # bare redirect plus a later stats-file test would never be reached. The status is taken by hand.
   # GC_DONT_GC: the collector off makes `gc.totalBytes` one byte count per tree (header); the
@@ -842,10 +932,12 @@ sample_cell() {
   thunks=$(jq -e '.nrThunks | numbers | select(. > 0)' "$statf") \
     || die_cell "no usable .nrThunks in $statf" "$status" "$errf" "$out"
   att=0
+  sym=0
   for bf in envs list sets values symbols; do
     bv=$(jq -e ".$bf.bytes | numbers | select(. > 0)" "$statf") \
       || die_cell "the attributed-bytes field .$bf.bytes is zero or absent in $statf: the evaluator's accounting is not the anchored one" "$status" "$errf" "$out"
     att=$((att + bv))
+    [[ $bf == symbols ]] && sym=$bv
   done
   alloc=$(jq -e '.gc.totalBytes | numbers | select(. > 0)' "$statf") \
     || die_cell "no usable .gc.totalBytes in $statf" "$status" "$errf" "$out"
@@ -859,6 +951,7 @@ sample_cell() {
   THUNKS["$w,$n,$s"]=$thunks
   ALLOC["$w,$n,$s"]=$alloc
   ATT["$w,$n,$s"]=$att
+  SYM["$w,$n,$s"]=$sym
   DIG["$w,$n,$s"]=$dig
 }
 
@@ -936,80 +1029,221 @@ gate() {
 # nothing at all. A census that could not RUN is reported as UNMEASURED, never as an empty residue:
 # an error consumed as an empty value is this bench's own die_cell doctrine one layer up.
 PREFLIGHT=""
-pf_status=0
-PREFLIGHT=$(nixi --eval --strict --json "$PERF_WORKLOADS" \
-  --arg srcs "import $SRCS" --argstr stack pure --argstr workload preflight --arg n 1 \
-  2>"$tmp/preflight.err") || pf_status=$?
-if [[ $pf_status -ne 0 ]]; then
-  {
-    echo "perf-bench: PRE-FLIGHT CENSUS FAILED exit=$pf_status — the residue is UNMEASURED, not empty; NO cells collected"
-    cat "$tmp/preflight.err"
-  } >&2
-  exit 5
-fi
-PF_RESIDUE=$(printf '%s' "$PREFLIGHT" | jq -er '.residue | length | numbers') || PF_RESIDUE=""
-if [[ -z "$PF_RESIDUE" ]]; then
-  {
-    echo "perf-bench: PRE-FLIGHT CENSUS UNREADABLE — it evaluated but carries no .residue; UNMEASURED, not empty"
-    printf '%s\n' "$PREFLIGHT" | head -c 2000
-  } >&2
-  exit 5
-fi
-PF_ARMING=$(printf '%s' "$PREFLIGHT" | jq -r '"striking \"\(.arming.strike)\" from the environment fires on \(.arming.fires) of \(.arming.of) applied entries"')
-PF_UNAPPLIED=$(printf '%s' "$PREFLIGHT" | jq -r '.unappliedEntries | join(", ")')
-# The load cells' order, read from the corpus so the two cannot drift: perf-bench.nix `loadOrder`, derived from `loadMembers`.
+PF_RESIDUE=""
+PF_ARMING=""
+PF_UNAPPLIED=""
 LOAD_ORDER=()
-while IFS= read -r lk; do LOAD_ORDER+=("$lk"); done < <(printf '%s' "$PREFLIGHT" | jq -er '.loadOrder[] | strings')
-LOAD_ORDER_NIX="[ $(printf '"%s" ' "${LOAD_ORDER[@]}")]"
-if [[ ${#LOAD_ORDER[@]} -eq 0 ]]; then
-  echo "perf-bench: PRE-FLIGHT CENSUS UNREADABLE — it carries no .loadOrder, so no member's load can be measured; UNMEASURED, not empty" >&2
-  exit 5
-fi
+LOAD_ORDER_NIX=""
 declare -A PF_LEAK
-while IFS=$'\t' read -r lk lv; do PF_LEAK[$lk]=$lv; done < <(
-  printf '%s' "$PREFLIGHT" | jq -r '.leaks[] | "\(.member)\t\(.leak | join(", "))"'
-)
-if [[ "$PF_RESIDUE" -ne 0 ]]; then
-  {
-    echo "perf-bench: SUPPLY/DEMAND RESIDUE — $PF_RESIDUE member(s) require a formal no key in this source set can name; NO cells collected"
-    printf '%s' "$PREFLIGHT" | jq -r '.residue[] | "  - \(.member) (\(.entry)) UNSAT=[\(.unsat | join(", "))]"'
-    echo "  arming, same predicate: $PF_ARMING — so an empty residue on another run is a reading, not a dead check"
-  } >&2
-  exit 5
-fi
+
+run_preflight() {
+  local pf_srcs=$1 pf_tag=$2 pf_status=0 lk lv
+  PREFLIGHT=""
+  PF_RESIDUE=""
+  PF_ARMING=""
+  PF_UNAPPLIED=""
+  LOAD_ORDER=()
+  LOAD_ORDER_NIX=""
+  PF_LEAK=()
+  PREFLIGHT=$(nixi --eval --strict --json "$PERF_WORKLOADS" \
+    --arg srcs "import $pf_srcs" --argstr stack pure --argstr workload preflight --arg n 1 \
+    2>"$tmp/$pf_tag.err") || pf_status=$?
+  if [[ $pf_status -ne 0 ]]; then
+    {
+      echo "perf-bench: PRE-FLIGHT CENSUS FAILED ($pf_tag) exit=$pf_status — the residue is UNMEASURED, not empty; NO cells collected"
+      cat "$tmp/$pf_tag.err"
+    } >&2
+    exit 5
+  fi
+  PF_RESIDUE=$(printf '%s' "$PREFLIGHT" | jq -er '.residue | length | numbers') || PF_RESIDUE=""
+  if [[ -z "$PF_RESIDUE" ]]; then
+    {
+      echo "perf-bench: PRE-FLIGHT CENSUS UNREADABLE ($pf_tag) — it evaluated but carries no .residue; UNMEASURED, not empty"
+      printf '%s\n' "$PREFLIGHT" | head -c 2000
+    } >&2
+    exit 5
+  fi
+  PF_ARMING=$(printf '%s' "$PREFLIGHT" | jq -r '"striking \"\(.arming.strike)\" from the environment fires on \(.arming.fires) of \(.arming.of) applied entries"')
+  PF_UNAPPLIED=$(printf '%s' "$PREFLIGHT" | jq -r '.unappliedEntries | join(", ")')
+  # The load cells' order, read from the corpus so the two cannot drift: perf-bench.nix `loadOrder`, derived from `loadMembers`.
+  while IFS= read -r lk; do LOAD_ORDER+=("$lk"); done < <(printf '%s' "$PREFLIGHT" | jq -er '.loadOrder[] | strings')
+  LOAD_ORDER_NIX="[ $(printf '"%s" ' "${LOAD_ORDER[@]}")]"
+  if [[ ${#LOAD_ORDER[@]} -eq 0 ]]; then
+    echo "perf-bench: PRE-FLIGHT CENSUS UNREADABLE ($pf_tag) — it carries no .loadOrder, so no member's load can be measured; UNMEASURED, not empty" >&2
+    exit 5
+  fi
+  while IFS=$'\t' read -r lk lv; do PF_LEAK[$lk]=$lv; done < <(
+    printf '%s' "$PREFLIGHT" | jq -r '.leaks[] | "\(.member)\t\(.leak | join(", "))"'
+  )
+  if [[ "$PF_RESIDUE" -ne 0 ]]; then
+    {
+      echo "perf-bench: SUPPLY/DEMAND RESIDUE ($pf_tag) — $PF_RESIDUE member(s) require a formal no key in this source set can name; NO cells collected"
+      printf '%s' "$PREFLIGHT" | jq -r '.residue[] | "  - \(.member) (\(.entry)) UNSAT=[\(.unsat | join(", "))]"'
+      echo "  arming, same predicate: $PF_ARMING — so an empty residue on another run is a reading, not a dead check"
+    } >&2
+    exit 5
+  fi
+}
 
 # ── the run's identity, against the anchor's (exit 4 if unreadable) ──────────
 # Read BEFORE any cell and before any verdict, so a run under another identity never declares green
 # and never splices (gate C4). An identity that cannot be read is UNRESOLVED, not "unchanged".
 EVAL_ID=""
-id_st=0
-EVAL_ID=$(nix-instantiate --version 2>"$tmp/id.err") || id_st=$?
-eval_store=$(readlink -f "$(command -v nix-instantiate)") || id_st=$?
-eval_store=${eval_store%/bin/*}
-nix-store --query --requisites "$eval_store" >"$tmp/id.closure" 2>>"$tmp/id.err" || id_st=$?
-ALLOC_IDS=()
-while IFS= read -r cp; do
-  [[ $cp =~ ^/nix/store/[a-z0-9]{32}-(boehm-gc-[^/]+)$ ]] && ALLOC_IDS+=("${BASH_REMATCH[1]}")
-done <"$tmp/id.closure"
-if [[ $id_st -ne 0 || -z "$EVAL_ID" || ${#ALLOC_IDS[@]} -ne 1 ]]; then
-  {
-    echo "perf-bench: EVALUATOR IDENTITY UNRESOLVED — nix exit $id_st, version '${EVAL_ID}', ${#ALLOC_IDS[@]} boehm-gc path(s) in the closure of '$eval_store' (exactly one is required); NO cells collected"
-    cat "$tmp/id.err"
-  } >&2
-  exit 4
+ALLOC_ID=""
+check_identity() {
+  local id_st=0 np_st=0 eval_store cp NIX_PATH_SEEN
+  local -a ALLOC_IDS=()
+  EVAL_ID=""
+  EVAL_ID=$(nix-instantiate --version 2>"$tmp/id.err") || id_st=$?
+  eval_store=$(readlink -f "$(command -v nix-instantiate)") || id_st=$?
+  eval_store=${eval_store%/bin/*}
+  nix-store --query --requisites "$eval_store" >"$tmp/id.closure" 2>>"$tmp/id.err" || id_st=$?
+  while IFS= read -r cp; do
+    [[ $cp =~ ^/nix/store/[a-z0-9]{32}-(boehm-gc-[^/]+)$ ]] && ALLOC_IDS+=("${BASH_REMATCH[1]}")
+  done <"$tmp/id.closure"
+  if [[ $id_st -ne 0 || -z "$EVAL_ID" || ${#ALLOC_IDS[@]} -ne 1 ]]; then
+    {
+      echo "perf-bench: EVALUATOR IDENTITY UNRESOLVED — nix exit $id_st, version '${EVAL_ID}', ${#ALLOC_IDS[@]} boehm-gc path(s) in the closure of '$eval_store' (exactly one is required); NO cells collected"
+      cat "$tmp/id.err"
+    } >&2
+    exit 4
+  fi
+  ALLOC_ID=${ALLOC_IDS[0]}
+  # The host's nix-path is part of the alloc identity (NIX_PIN, above). Read it the way every cell is
+  # evaluated; anything but an empty list means the pin was lost and the host reaches the readings.
+  NIX_PATH_SEEN=$(nixi --eval --strict --json --expr builtins.nixPath 2>"$tmp/np.err") || np_st=$?
+  if [[ $np_st -ne 0 || "$NIX_PATH_SEEN" != "[]" ]]; then
+    {
+      echo "perf-bench: HOST NIX-PATH REACHES THE EVALUATOR — builtins.nixPath read '${NIX_PATH_SEEN}' (nix exit $np_st), not []; its value moves alloc readings, so the --option nix-path '' pin (NIX_PIN) is lost; NO cells collected"
+      cat "$tmp/np.err"
+    } >&2
+    exit 4
+  fi
+}
+
+# The load cells: one rep each, since a counter is deterministic and their cpu is reported nowhere.
+run_load_cells() {
+  local k
+  for k in none "${LOAD_ORDER[@]}"; do
+    sample_cell load 1 "$k" 1
+  done
+}
+
+# ── paired load-arm diff (`--load` / `nix run ./ci#perf-load`) ────────────────
+# Runs only the bench's own preflight + `load` cells for BASE and HEAD at the hub's own pins,
+# printing per-member thunks, attributed bytes, and symbol bytes apart in cumulative load order
+# plus total, and exiting 6 on any rise (0 when none rose). Reuses `run_preflight`, `check_identity`,
+# `sample_cell`, and `run_load_cells` directly — no second copy of the load code.
+run_load_mode() {
+  local k prev ck last
+  local -a BASE_LOAD_ORDER=() LOAD_RISES=()
+  local -A B_T B_A B_S H_T H_A H_S
+  local bt ht dt ba ha da bs hs ds
+
+  check_identity
+  run_preflight "$BASE_SRCS" preflight-base
+  BASE_LOAD_ORDER=("${LOAD_ORDER[@]}")
+  run_preflight "$HEAD_SRCS" preflight-head
+  if [[ "${LOAD_ORDER[*]}" != "${BASE_LOAD_ORDER[*]}" ]]; then
+    {
+      echo "perf-bench --load: loadOrder moved between base and head — per-member cumulative rows are not comparable; NO cells collected"
+      echo "  base: ${BASE_LOAD_ORDER[*]}"
+      echo "  head: ${LOAD_ORDER[*]}"
+    } >&2
+    exit 5
+  fi
+  for ck in "${COMB_KEYS[@]}"; do
+    [[ "${BASE_AXIS[$ck]}" == reference ]] && continue
+    if [[ " ${LOAD_ORDER[*]} " != *" $ck "* ]]; then
+      echo "perf-bench --load: member $ck has no load cell (perf-bench.nix loadMembers)" >&2
+      exit 5
+    fi
+  done
+  for k in "${LOAD_ORDER[@]}"; do
+    if [[ "${BASE_AXIS[$k]:-}" != member ]]; then
+      echo "perf-bench --load: loadMembers names $k, which is not a member of the combination" >&2
+      exit 5
+    fi
+  done
+
+  SRCS=$BASE_SRCS
+  SAMPLE_TAG="base-"
+  run_load_cells
+  prev=none
+  for k in "${LOAD_ORDER[@]}"; do
+    B_T[$k]=$((THUNKS[load,1,$k] - THUNKS[load,1,$prev]))
+    B_A[$k]=$((ATT[load,1,$k] - ATT[load,1,$prev]))
+    B_S[$k]=$((SYM[load,1,$k] - SYM[load,1,$prev]))
+    prev=$k
+  done
+  last=${LOAD_ORDER[$((${#LOAD_ORDER[@]} - 1))]}
+  B_T[total]=$((THUNKS[load,1,$last] - THUNKS[load,1,none]))
+  B_A[total]=$((ATT[load,1,$last] - ATT[load,1,none]))
+  B_S[total]=$((SYM[load,1,$last] - SYM[load,1,none]))
+
+  SRCS=$HEAD_SRCS
+  SAMPLE_TAG="head-"
+  run_load_cells
+  prev=none
+  for k in "${LOAD_ORDER[@]}"; do
+    H_T[$k]=$((THUNKS[load,1,$k] - THUNKS[load,1,$prev]))
+    H_A[$k]=$((ATT[load,1,$k] - ATT[load,1,$prev]))
+    H_S[$k]=$((SYM[load,1,$k] - SYM[load,1,$prev]))
+    prev=$k
+  done
+  H_T[total]=$((THUNKS[load,1,$last] - THUNKS[load,1,none]))
+  H_A[total]=$((ATT[load,1,$last] - ATT[load,1,none]))
+  H_S[total]=$((SYM[load,1,$last] - SYM[load,1,none]))
+
+  echo "## gen perf-load (cumulative load order, base vs head)"
+  echo
+  for k in "${AT_ORDER[@]}"; do
+    if [[ "${AT_HEAD_SRC[$k]}" == "${AT_SRC[$k]}" ]]; then
+      printf -- '- overlaid (held): %s = %s (%s)\n' "$k" "${AT_SRC[$k]}" "${AT_REV[$k]}"
+    else
+      local same_note=""
+      [[ "${AT_STORE[$k]}" == "${AT_HEAD_STORE[$k]}" ]] && same_note=" — identical store path"
+      printf -- '- overlaid: %s base=%s (%s) -> head=%s (%s)%s\n' \
+        "$k" "${AT_SRC[$k]}" "${AT_REV[$k]}" "${AT_HEAD_SRC[$k]}" "${AT_HEAD_REV[$k]}" "$same_note"
+    fi
+  done
+  printf 'identity: evaluator "%s", allocator %s (builtins.nixPath = []).\n' "$EVAL_ID" "$ALLOC_ID"
+  echo
+  echo "| member | base thunks | head thunks | Δ thunks | base att (B) | head att (B) | Δ att (B) | base sym (B) | head sym (B) | Δ sym (B) |"
+  echo "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
+  for k in "${LOAD_ORDER[@]}" total; do
+    bt=${B_T[$k]} ht=${H_T[$k]} dt=$((H_T[$k] - B_T[$k]))
+    ba=${B_A[$k]} ha=${H_A[$k]} da=$((H_A[$k] - B_A[$k]))
+    bs=${B_S[$k]} hs=${H_S[$k]} ds=$((H_S[$k] - B_S[$k]))
+    printf '| %s | %d | %d | %+d | %d | %d | %+d | %d | %d | %+d |\n' \
+      "$k" "$bt" "$ht" "$dt" "$ba" "$ha" "$da" "$bs" "$hs" "$ds"
+    if [[ $k == total ]]; then
+      ((dt > 0)) && LOAD_RISES+=("total,t: +$dt (base=$bt head=$ht)")
+      ((da > 0)) && LOAD_RISES+=("total,a: +$da B (symbols $(printf '%+d' "$ds") B; base=$ba head=$ha)")
+    else
+      ((dt > 0)) && LOAD_RISES+=("member,$k,t: +$dt (base=$bt head=$ht)")
+      ((da > 0)) && LOAD_RISES+=("member,$k,a: +$da B (symbols $(printf '%+d' "$ds") B; base=$ba head=$ha)")
+    fi
+  done
+  echo
+  if [[ ${#LOAD_RISES[@]} -gt 0 ]]; then
+    echo "CANDIDATE LOAD RISE — ${#LOAD_RISES[@]} row(s) rose:"
+    printf '  - ROSE: %s\n' "${LOAD_RISES[@]}"
+    echo "perf-load: CANDIDATE LOAD RISE — ${#LOAD_RISES[@]} row(s) rose (see table above)" >&2
+    return 6
+  fi
+  printf 'LOAD PASS — 0 rows rose (total thunks %+d, att %+d B, symbols %+d B)\n' \
+    "$((H_T[total] - B_T[total]))" "$((H_A[total] - B_A[total]))" "$((H_S[total] - B_S[total]))"
+  return 0
+}
+
+if [[ $LOAD_MODE -eq 1 ]]; then
+  run_load_mode
+  exit $?
 fi
-ALLOC_ID=${ALLOC_IDS[0]}
-# The host's nix-path is part of the alloc identity (NIX_PIN, above). Read it the way every cell is
-# evaluated; anything but an empty list means the pin was lost and the host reaches the readings.
-np_st=0
-NIX_PATH_SEEN=$(nixi --eval --strict --json --expr builtins.nixPath 2>"$tmp/np.err") || np_st=$?
-if [[ $np_st -ne 0 || "$NIX_PATH_SEEN" != "[]" ]]; then
-  {
-    echo "perf-bench: HOST NIX-PATH REACHES THE EVALUATOR — builtins.nixPath read '${NIX_PATH_SEEN}' (nix exit $np_st), not []; its value moves alloc readings, so the --option nix-path '' pin (NIX_PIN) is lost; NO cells collected"
-    cat "$tmp/np.err"
-  } >&2
-  exit 4
-fi
+
+run_preflight "$SRCS" preflight
+check_identity
 REF_ID=$(jq -er '[to_entries[] | select(.value.axis == "reference") | "\(.key)=\(.value.rev)"] | sort | join(" ")' "$PERF_COMBINATION")
 # The members this run MEASURES: an overlay replaces its key's revision unless it resolved to the
 # baseline's own source; a `path:` overlay has no revision, so it never matches the anchor.
@@ -1037,10 +1271,7 @@ for row in "${MATRIX[@]}"; do
   fi
 done
 
-# The load cells: one rep each, since a counter is deterministic and their cpu is reported nowhere.
-for k in none "${LOAD_ORDER[@]}"; do
-  sample_cell load 1 "$k" 1
-done
+run_load_cells
 
 # ── compute ratios + gate outcomes (no printing; emit_report reads these) ──────
 # Every member has a load cell, and every load cell is a member: a member outside `loadOrder` would
