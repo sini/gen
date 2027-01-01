@@ -6,10 +6,10 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "ci/flake.lock", ".github/workflows/docs-pages.yml"]
+    paths: ["docs/**", "flake.lock", "lib/mkGenLibs.nix", "ci/lock-facts.nix", "default.nix", "ci/flake.lock", ".github/workflows/docs-pages.yml"]
   pull_request:
     branches: [main]
-    paths: ["docs/**", "ci/flake.lock", ".github/workflows/docs-pages.yml"]
+    paths: ["docs/**", "flake.lock", "lib/mkGenLibs.nix", "ci/lock-facts.nix", "default.nix", "ci/flake.lock", ".github/workflows/docs-pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,10 @@ jobs:
         working-directory: docs
     steps:
       - uses: actions/checkout@v7
+      # Canonical architecture facts (ci/lock-facts.nix + gen.lib.roster) and the
+      # delivery provenance walkthrough evaluate directly against this checkout's Hub
+      # using the same pinned Nix installer action as ci.yml (zero checked-in stale JSON).
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       # Version comes from `packageManager` in docs/package.json, so CI runs the
       # same pnpm that produced the lockfile rather than a range that can drift.
       - uses: pnpm/action-setup@v6

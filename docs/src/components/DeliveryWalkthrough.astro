@@ -1,0 +1,356 @@
+---
+import { deliveryWalkthrough } from '../delivery-walkthrough.mjs';
+
+const data = deliveryWalkthrough();
+const payloadJson = JSON.stringify(data);
+const initialVariant = data.variants.override;
+const initialTarget = initialVariant.targets.nixos;
+
+function highlightPortJson(obj: unknown, port: number): string {
+	const raw = JSON.stringify(obj, null, 2)
+		.replaceAll('&', '&amp;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;');
+	return raw.replace(
+		new RegExp(`("(?:port|from_port|to_port)": )(${port})`, 'g'),
+		'$1<mark class="dw-hit">$2</mark>',
+	);
+}
+---
+
+<div class="not-content dw-box" data-delivery-walkthrough>
+	<div class="sr-only" aria-live="polite" aria-atomic="true" data-dw-live></div>
+
+	<div class="dw-head">
+		<p class="dw-story" data-dw-story>
+			Two files set <code>api.port</code>: a default (<code>8080</code>) and an override (<code>8443</code>).
+			<code>8443</code> wins on priority, so NixOS receives an nginx listener on port <code>8443</code>.
+		</p>
+		<div class="dw-control-bar">
+			<div class="dw-control-group" role="group" aria-label="Port setting">
+				<span class="dw-label">Port setting</span>
+				<div class="dw-segmented">
+					<button type="button" class="dw-btn" data-dw-variant="default" aria-pressed="false">
+						Default only (8080)
+					</button>
+					<button type="button" class="dw-btn" data-dw-variant="override" aria-pressed="true">
+						With override (8443)
+					</button>
+				</div>
+			</div>
+
+			<div class="dw-control-group" role="group" aria-label="Destination target">
+				<span class="dw-label">Target</span>
+				<div class="dw-segmented">
+					<button type="button" class="dw-btn" data-dw-target="nixos" aria-pressed="true">NixOS</button>
+					<button type="button" class="dw-btn" data-dw-target="terranix" aria-pressed="false">terranix</button>
+					<button type="button" class="dw-btn" data-dw-target="kubernetes" aria-pressed="false">Kubernetes</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<ol class="dw-steps" aria-label="How api.port moves from declaration to target output">
+		<li class="dw-step">
+			<div class="dw-step-head">
+				<span class="dw-step-num">01</span>
+				<span class="dw-step-title">Settings declared</span>
+			</div>
+			<div class="dw-decl" data-dw-decl>
+				<div class="dw-decl-line dw-decl-line--dim">
+					<span class="dw-decl-file">/services/defaults.nix · default</span>
+					<code>api.port = mkDefault 8080;</code>
+				</div>
+				<div class="dw-decl-line dw-decl-line--win">
+					<span class="dw-decl-file">/services/tls-override.nix · override</span>
+					<code>api.port = <mark class="dw-hit">8443</mark>;</code>
+				</div>
+			</div>
+		</li>
+
+		<li class="dw-step">
+			<div class="dw-step-head">
+				<span class="dw-step-num">02</span>
+				<span class="dw-step-title" data-dw-step2-title>Why 8443 wins</span>
+			</div>
+			<div class="dw-prov" data-dw-prov>
+				<p class="dw-line">
+					Lower priority numbers win (<code>100</code> beats <code>1000</code>), so
+					<code>/services/tls-override.nix</code> sets <code>api.port</code> to <mark class="dw-hit">{initialVariant.apiPort}</mark>.
+				</p>
+				<ul class="dw-defs">
+					{initialVariant.provenance.defs.map((d) => {
+						const won = initialVariant.provenance.winners.some((w) => w.file === d.file);
+						return (
+							<li class={won ? 'dw-def dw-def--won' : 'dw-def'}>
+								<code>{d.file}</code>
+								<span>priority {d.priority} · {won ? 'wins' : 'overridden'}</span>
+							</li>
+						);
+					})}
+				</ul>
+			</div>
+		</li>
+
+		<li class="dw-step">
+			<div class="dw-step-head">
+				<span class="dw-step-num">03</span>
+				<span class="dw-step-title" data-dw-step3-title>What gets selected for NixOS</span>
+			</div>
+			<div class="dw-bind" data-dw-bind>
+				<p class="dw-line">
+					Service <code>api</code> lists the <code>api</code> aspect, so Delivery picks its
+					<code>nixos</code> module ({initialTarget.moduleCount} module) and passes these resolved values as <code>node</code>:
+				</p>
+				<dl class="dw-kv">
+					<div>
+						<dt>selected module</dt>
+						<dd><code>aspects.api.nixos</code></dd>
+					</div>
+					<div>
+						<dt>node.name</dt>
+						<dd><code>"{initialTarget.boundNode.name}"</code></dd>
+					</div>
+					<div>
+						<dt>node.port</dt>
+						<dd><mark class="dw-hit">{initialTarget.boundNode.port}</mark></dd>
+					</div>
+					<div>
+						<dt>node.aspects</dt>
+						<dd><code>{JSON.stringify(initialTarget.boundNode.aspects)}</code></dd>
+					</div>
+				</dl>
+			</div>
+		</li>
+
+		<li class="dw-step">
+			<div class="dw-step-head">
+				<span class="dw-step-num">04</span>
+				<span class="dw-step-title" data-dw-step4-title>What NixOS receives</span>
+			</div>
+			<p class="dw-line" data-dw-out-note>
+				An nginx virtual host for <code>api</code> listening on port <mark class="dw-hit">{initialVariant.apiPort}</mark>:
+			</p>
+			<pre class="dw-code" data-dw-out><code set:html={highlightPortJson(initialTarget.output, initialVariant.apiPort)} /></pre>
+		</li>
+	</ol>
+
+	<div class="dw-foot">
+		<details class="dw-api-details">
+			<summary>Libraries and functions behind these four steps</summary>
+			<p>
+				<code>gen-merge</code> evaluates <code>api.port</code> and records the winning file and priority.
+				<code>gen-delivery</code> selects each target’s modules with <code>delivery.project</code> and calls each target terminal with <code>delivery.realize</code>.
+				<code>gen-bind</code> supplies <code>node</code> to each module through <code>bind.wrap</code>.
+				This walkthrough merges each target into plain data, so Nix evaluates it without nixpkgs, terranix, or Kubernetes.
+			</p>
+		</details>
+	</div>
+
+	<noscript>
+		<p class="dw-noscript">
+			Showing the Nix-evaluated <code>With override (8443)</code> walkthrough for NixOS above.
+			Enable JavaScript to switch between port settings and targets.
+		</p>
+	</noscript>
+
+	<script type="application/json" data-dw-payload set:html={payloadJson} />
+</div>
+
+<script>
+	interface ProvEntry { file: string; priority?: number; }
+	interface TargetResult {
+		moduleCount: number;
+		boundNode: { name: string; port: number; aspects: string[] };
+		output: Record<string, unknown>;
+	}
+	interface Variant {
+		apiPort: number;
+		provenance: { winners: ProvEntry[]; priority: number; defs: ProvEntry[] };
+		targets: Record<'nixos' | 'terranix' | 'kubernetes', TargetResult>;
+	}
+	interface Walkthrough { variants: Record<'default' | 'override', Variant>; }
+
+	type TargetKey = 'nixos' | 'terranix' | 'kubernetes';
+
+	const TARGET_META: Record<TargetKey, { label: string; summary: (port: number) => string; outputCaption: (port: number) => string }> = {
+		nixos: {
+			label: 'NixOS',
+			summary: (port) => `NixOS receives an nginx listener on port <code>${port}</code>`,
+			outputCaption: (port) => `An nginx virtual host for <code>api</code> listening on port <mark class="dw-hit">${port}</mark>:`,
+		},
+		terranix: {
+			label: 'terranix',
+			summary: (port) => `terranix receives an AWS security group rule on port <code>${port}</code>`,
+			outputCaption: (port) => `An AWS security group rule for <code>api</code> opening port <mark class="dw-hit">${port}</mark>:`,
+		},
+		kubernetes: {
+			label: 'Kubernetes',
+			summary: (port) => `Kubernetes receives a Service exposing port <code>${port}</code>`,
+			outputCaption: (port) => `A Kubernetes Service for <code>api</code> exposing port <mark class="dw-hit">${port}</mark>:`,
+		},
+	};
+
+	const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+	const highlightJson = (obj: unknown, port: number) =>
+		esc(JSON.stringify(obj, null, 2)).replace(
+			new RegExp(`("(?:port|from_port|to_port)": )(${port})`, 'g'),
+			'$1<mark class="dw-hit">$2</mark>',
+		);
+
+	function initWalkthrough(root: HTMLElement) {
+		if (root.dataset.dwBound === '1') return;
+		root.dataset.dwBound = '1';
+		const raw = root.querySelector<HTMLScriptElement>('[data-dw-payload]')?.textContent;
+		if (!raw) return;
+		const data = JSON.parse(raw) as Walkthrough;
+
+		let variant: 'default' | 'override' = 'override';
+		let target: TargetKey = 'nixos';
+
+		const vBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-dw-variant]')];
+		const tBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-dw-target]')];
+		const storyEl = root.querySelector<HTMLElement>('[data-dw-story]');
+		const declEl = root.querySelector<HTMLElement>('[data-dw-decl]');
+		const step2Title = root.querySelector<HTMLElement>('[data-dw-step2-title]');
+		const step3Title = root.querySelector<HTMLElement>('[data-dw-step3-title]');
+		const step4Title = root.querySelector<HTMLElement>('[data-dw-step4-title]');
+		const provEl = root.querySelector<HTMLElement>('[data-dw-prov]');
+		const bindEl = root.querySelector<HTMLElement>('[data-dw-bind]');
+		const outNoteEl = root.querySelector<HTMLElement>('[data-dw-out-note]');
+		const outEl = root.querySelector<HTMLElement>('[data-dw-out] code');
+		const liveEl = root.querySelector<HTMLElement>('[data-dw-live]');
+
+		function sync(announce = false) {
+			const v = data.variants[variant];
+			const t = v.targets[target];
+			const meta = TARGET_META[target];
+			vBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.dwVariant === variant ? 'true' : 'false'));
+			tBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.dwTarget === target ? 'true' : 'false'));
+
+			if (storyEl) {
+				storyEl.innerHTML = variant === 'override'
+					? `Two files set <code>api.port</code>: a default (<code>8080</code>) and an override (<code>8443</code>). <code>${v.apiPort}</code> wins on priority, so ${meta.summary(v.apiPort)}.`
+					: `Only <code>/services/defaults.nix</code> sets <code>api.port</code> (<code>${v.apiPort}</code>), so ${meta.summary(v.apiPort)}.`;
+			}
+			if (declEl) {
+				declEl.innerHTML = variant === 'override'
+					? `<div class="dw-decl-line dw-decl-line--dim"><span class="dw-decl-file">/services/defaults.nix · default</span><code>api.port = mkDefault 8080;</code></div><div class="dw-decl-line dw-decl-line--win"><span class="dw-decl-file">/services/tls-override.nix · override</span><code>api.port = <mark class="dw-hit">8443</mark>;</code></div>`
+					: `<div class="dw-decl-line dw-decl-line--win"><span class="dw-decl-file">/services/defaults.nix · default</span><code>api.port = mkDefault <mark class="dw-hit">8080</mark>;</code></div>`;
+			}
+			if (step2Title) step2Title.textContent = `Why ${v.apiPort} wins`;
+			if (step3Title) step3Title.textContent = `What gets selected for ${meta.label}`;
+			if (step4Title) step4Title.textContent = `What ${meta.label} receives`;
+			if (provEl) {
+				const winnerFiles = new Set(v.provenance.winners.map((w) => w.file));
+				const winnerName = v.provenance.winners[0]?.file ?? '';
+				const explanation = variant === 'override'
+					? `Lower priority numbers win (<code>${v.provenance.priority}</code> beats <code>1000</code>), so <code>${esc(winnerName)}</code> sets <code>api.port</code> to <mark class="dw-hit">${v.apiPort}</mark>.`
+					: `Only <code>${esc(winnerName)}</code> sets <code>api.port</code> (priority <code>${v.provenance.priority}</code>), so <mark class="dw-hit">${v.apiPort}</mark> stands.`;
+				const defsHtml = v.provenance.defs
+					.map((d) => {
+						const won = winnerFiles.has(d.file);
+						return `<li class="${won ? 'dw-def dw-def--won' : 'dw-def'}"><code>${esc(d.file)}</code><span>priority ${d.priority} · ${won ? 'wins' : 'overridden'}</span></li>`;
+					})
+					.join('');
+				provEl.innerHTML = `<p class="dw-line">${explanation}</p><ul class="dw-defs">${defsHtml}</ul>`;
+			}
+			if (bindEl) {
+				const modWord = t.moduleCount === 1 ? 'module' : 'modules';
+				bindEl.innerHTML = `
+					<p class="dw-line">
+						Service <code>api</code> lists the <code>api</code> aspect, so Delivery picks its
+						<code>${esc(target)}</code> module (${t.moduleCount} ${modWord}) and passes these resolved values as <code>node</code>:
+					</p>
+					<dl class="dw-kv">
+						<div><dt>selected module</dt><dd><code>aspects.api.${esc(target)}</code></dd></div>
+						<div><dt>node.name</dt><dd><code>"${esc(t.boundNode.name)}"</code></dd></div>
+						<div><dt>node.port</dt><dd><mark class="dw-hit">${t.boundNode.port}</mark></dd></div>
+						<div><dt>node.aspects</dt><dd><code>${esc(JSON.stringify(t.boundNode.aspects))}</code></dd></div>
+					</dl>`;
+			}
+			if (outNoteEl) outNoteEl.innerHTML = meta.outputCaption(v.apiPort);
+			if (outEl) outEl.innerHTML = highlightJson(t.output, v.apiPort);
+
+			if (announce && liveEl) {
+				liveEl.textContent = '';
+				queueMicrotask(() => {
+					liveEl.textContent = `Showing ${variant === 'override' ? 'override' : 'default'} setting (port ${v.apiPort}) delivered to ${meta.label}.`;
+				});
+			}
+		}
+
+		vBtns.forEach((b) => b.addEventListener('click', () => {
+			if (b.dataset.dwVariant === 'default' || b.dataset.dwVariant === 'override') { variant = b.dataset.dwVariant; sync(true); }
+		}));
+		tBtns.forEach((b) => b.addEventListener('click', () => {
+			if (b.dataset.dwTarget === 'nixos' || b.dataset.dwTarget === 'terranix' || b.dataset.dwTarget === 'kubernetes') { target = b.dataset.dwTarget; sync(true); }
+		}));
+		sync(false);
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-delivery-walkthrough]').forEach(initWalkthrough);
+</script>
+
+<style>
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+	.dw-box { margin-block: 1.5rem 2rem; border: 1px solid var(--sl-color-gray-5); border-inline-start: 3px solid color-mix(in srgb, var(--sl-color-text-accent) 70%, transparent); border-radius: 0.75rem; background: var(--sl-color-gray-7); overflow: hidden; color: var(--sl-color-gray-2); }
+	.dw-head { display: grid; gap: 0.75rem; padding: 1rem 1.2rem; border-bottom: 1px solid var(--sl-color-gray-5); background: color-mix(in srgb, var(--sl-color-black) 40%, var(--sl-color-gray-7)); }
+	.dw-story { margin: 0; font-size: 0.9rem; line-height: 1.55; color: var(--sl-color-gray-1); }
+	.dw-story :global(code) { font-family: var(--__sl-font-mono); font-size: 0.82rem; padding: 0.06rem 0.3rem; border-radius: 0.25rem; background: var(--sl-color-black); border: 1px solid var(--sl-color-gray-5); color: var(--sl-color-white); }
+	.dw-control-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+	.dw-control-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+	.dw-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sl-color-gray-3); }
+	.dw-segmented { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem; background: var(--sl-color-black); padding: 0.14rem; gap: 0.14rem; }
+	.dw-btn { appearance: none; border: 0; border-radius: 0.35rem; background: transparent; color: var(--sl-color-gray-2); font: 600 0.79rem/1.3 var(--__sl-font); padding: 0.3rem 0.65rem; cursor: pointer; }
+	.dw-btn:hover { color: var(--sl-color-white); }
+	.dw-btn[aria-pressed='true'] { background: var(--sl-color-text-accent); color: var(--sl-color-text-invert); }
+
+	.dw-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.dw-step { margin: 0; padding: 0.95rem 1.2rem; display: grid; gap: 0.55rem; align-content: start; border-bottom: 1px solid var(--sl-color-gray-5); }
+	.dw-step:nth-child(odd) { border-inline-end: 1px solid var(--sl-color-gray-5); }
+	.dw-step:nth-last-child(-n + 2) { border-bottom: 0; }
+	.dw-step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.45rem; }
+	.dw-step-num { font: 700 0.72rem/1 var(--__sl-font-mono); color: var(--sl-color-text-accent); }
+	.dw-step-title { font-weight: 700; font-size: 0.93rem; color: var(--sl-color-white); }
+
+	.dw-box :global(.dw-hit) { background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); padding: 0.04rem 0.3rem; border-radius: 0.25rem; border: 1px solid color-mix(in srgb, var(--sl-color-text-accent) 55%, transparent); font-weight: 700; }
+	.dw-box :global(.dw-decl) { display: grid; gap: 0.45rem; }
+	.dw-box :global(.dw-decl-line) { display: grid; gap: 0.2rem; padding: 0.55rem 0.7rem; border-radius: 0.45rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-code-bg, var(--sl-color-black)); }
+	.dw-box :global(.dw-decl-line--win) { border-color: var(--sl-color-text-accent); border-inline-start-width: 3px; }
+	.dw-box :global(.dw-decl-line--dim) { opacity: 0.78; }
+	.dw-box :global(.dw-decl-file) { font: 500 0.71rem/1.25 var(--__sl-font-mono); color: var(--sl-color-gray-3); }
+	.dw-box :global(.dw-decl-line code) { font: 500 0.78rem/1.4 var(--__sl-font-mono); font-variant-ligatures: none; color: var(--sl-color-code-fg, var(--sl-color-gray-1)); background: none; padding: 0; }
+	.dw-box :global(.dw-line) { margin: 0; font-size: 0.83rem; line-height: 1.52; color: var(--sl-color-gray-2); }
+	.dw-box :global(.dw-line code) { font-family: var(--__sl-font-mono); font-size: 0.77rem; padding: 0.05rem 0.3rem; border-radius: 0.25rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-black); color: var(--sl-color-gray-1); }
+	.dw-box :global(.dw-defs) { list-style: none; margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+	.dw-box :global(.dw-def) { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; padding: 0.42rem 0.65rem; border: 1px solid var(--sl-color-gray-5); border-radius: 0.4rem; background: var(--sl-color-black); font-size: 0.78rem; color: var(--sl-color-gray-3); }
+	.dw-box :global(.dw-def--won) { border-color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); font-weight: 600; }
+	.dw-box :global(.dw-def code) { font-family: var(--__sl-font-mono); font-size: 0.76rem; color: inherit; background: none; padding: 0; }
+	.dw-box :global(.dw-kv) { margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+	.dw-box :global(.dw-kv div) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; padding: 0.4rem 0.65rem; border: 1px solid var(--sl-color-gray-5); border-radius: 0.4rem; background: var(--sl-color-black); font-size: 0.79rem; }
+	.dw-box :global(.dw-kv dt) { margin: 0; color: var(--sl-color-gray-3); font-family: var(--__sl-font-mono); font-size: 0.75rem; }
+	.dw-box :global(.dw-kv dd) { margin: 0; color: var(--sl-color-white); font-family: var(--__sl-font-mono); font-size: 0.77rem; }
+	.dw-box :global(.dw-kv dd code) { font-family: var(--__sl-font-mono); font-size: 0.77rem; color: var(--sl-color-white); background: none; padding: 0; }
+	.dw-box :global(.dw-code) { margin: 0; padding: 0.65rem 0.75rem; border: 1px solid var(--sl-color-code-line, var(--sl-color-gray-5)); border-radius: 0.45rem; background: var(--sl-color-code-bg, var(--sl-color-black)); color: var(--sl-color-code-fg, var(--sl-color-gray-1)); font: 500 0.76rem/1.45 var(--__sl-font-mono); font-variant-ligatures: none; overflow-x: auto; }
+
+	.dw-foot { padding: 0.65rem 1.2rem; border-top: 1px solid var(--sl-color-gray-5); background: color-mix(in srgb, var(--sl-color-black) 26%, var(--sl-color-gray-7)); }
+	.dw-api-details { font-size: 0.79rem; color: var(--sl-color-gray-3); }
+	.dw-api-details summary { cursor: pointer; font-weight: 600; color: var(--sl-color-gray-2); }
+	.dw-api-details summary:hover { color: var(--sl-color-white); }
+	.dw-api-details p { margin: 0.5rem 0 0; line-height: 1.55; }
+	.dw-api-details code { font-family: var(--__sl-font-mono); font-size: 0.75rem; padding: 0.04rem 0.28rem; border-radius: 0.25rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-black); color: var(--sl-color-gray-1); }
+
+	.dw-noscript { margin: 0; padding: 0.65rem 1.2rem; border-top: 1px solid var(--sl-color-gray-5); font-size: 0.8rem; color: var(--sl-color-gray-3); }
+
+	@media (max-width: 52rem) {
+		.dw-steps { grid-template-columns: minmax(0, 1fr); }
+		.dw-step:nth-child(odd) { border-inline-end: 0; }
+		.dw-step:nth-last-child(-n + 2) { border-bottom: 1px solid var(--sl-color-gray-5); }
+		.dw-step:last-child { border-bottom: 0; }
+	}
+	@media (max-width: 40rem) {
+		.dw-head, .dw-step, .dw-foot { padding: 0.75rem 0.9rem; }
+		.dw-control-group { width: 100%; }
+	}
+</style>

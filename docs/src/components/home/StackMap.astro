@@ -76,6 +76,14 @@ const pageOf = (n: string) => featurePage[n] ?? '/reference/libraries/';
 			</li>
 		))
 	}
+	<li class="row foot">
+		<a class="explore-link" href="/reference/libraries/#explore-libraries">
+			Explore libraries by goal <Arrow />
+		</a>
+		<a class="explore-link" href="/reference/libraries/#dependency-graph">
+			View the dependency graph <Arrow />
+		</a>
+	</li>
 </ol>
 
 <style>
@@ -100,6 +108,33 @@ const pageOf = (n: string) => featurePage[n] ?? '/reference/libraries/';
 	}
 	.row + .row {
 		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	.row.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem 1.75rem;
+		padding: 0.85rem 1.5rem;
+		background: color-mix(in srgb, var(--sl-color-black) 35%, var(--sl-color-gray-7));
+	}
+	.explore-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: var(--sl-color-text-accent);
+		text-decoration: none;
+	}
+	.explore-link:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.explore-link :global(.arrow) {
+		transition: transform 0.15s;
+	}
+	.explore-link:hover :global(.arrow) {
+		transform: translateX(3px);
 	}
 	.head {
 		display: grid;

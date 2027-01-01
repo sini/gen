@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "check": "astro check",
-    "build": "astro check && astro build",
+    "check": "node scripts/verify-architecture-graph.mjs && node scripts/verify-delivery-walkthrough.mjs && astro check",
+    "build": "node scripts/verify-architecture-graph.mjs && node scripts/verify-delivery-walkthrough.mjs && astro check && astro build",
+    "verify:arch": "node scripts/verify-architecture-graph.mjs",
+    "verify:walkthrough": "node scripts/verify-delivery-walkthrough.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

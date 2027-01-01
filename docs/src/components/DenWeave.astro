@@ -1,0 +1,142 @@
+---
+const stages = [
+	{
+		n: '1',
+		title: 'Entities & relationships',
+		den: 'Hosts, users, homes, and how they belong together',
+		gen: 'Typed entity shapes, identities, and graph links',
+		href: '/features/registries/',
+	},
+	{
+		n: '2',
+		title: 'Shared behavior',
+		den: 'Reusable features adapted to each entity’s context',
+		gen: 'Aspects, includes, and automatic argument binding',
+		href: '/features/aspects/',
+	},
+	{
+		n: '3',
+		title: 'Derived configuration',
+		den: 'Policies, scopes, channels, and clean override precedence',
+		gen: 'Rules, scope evaluation, and typed option merging',
+		href: '/features/configuration/',
+	},
+	{
+		n: '4',
+		title: 'Target delivery',
+		den: 'Finished output per destination, plus Den’s batteries',
+		gen: 'Projection and realization through your target terminals',
+		href: '/features/delivery/',
+	},
+];
+---
+
+<div class="not-content dwv-wrap">
+	<ol class="dwv-flow" aria-label="How Den weaves Gen's concepts into target configuration">
+		{stages.map((s) => (
+			<li class="dwv-stage">
+				<div class="dwv-head">
+					<span class="dwv-num" aria-hidden="true">{s.n}</span>
+					<a class="dwv-title" href={s.href}>{s.title}</a>
+				</div>
+				<p class="dwv-den">{s.den}</p>
+				<p class="dwv-gen">{s.gen}</p>
+			</li>
+		))}
+	</ol>
+</div>
+
+<style>
+	.dwv-wrap {
+		margin-block: 1.15rem 1.35rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-inline-start: 3px solid color-mix(in srgb, var(--sl-color-text-accent) 70%, transparent);
+		border-radius: 0.75rem;
+		background: var(--sl-color-gray-7);
+		overflow: hidden;
+		color: var(--sl-color-gray-2);
+	}
+	.dwv-flow {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.dwv-stage {
+		position: relative;
+		margin: 0;
+		padding: 0.95rem 1rem;
+		display: grid;
+		gap: 0.4rem;
+		align-content: start;
+	}
+	.dwv-stage + .dwv-stage {
+		border-inline-start: 1px solid var(--sl-color-gray-5);
+	}
+	.dwv-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.4rem;
+	}
+	.dwv-num {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.3rem;
+		height: 1.3rem;
+		border-radius: 999px;
+		background: var(--sl-color-accent-low);
+		border: 1px solid color-mix(in srgb, var(--sl-color-text-accent) 55%, transparent);
+		color: var(--sl-color-accent-high);
+		font: 700 0.72rem/1 var(--__sl-font-mono);
+		flex-shrink: 0;
+	}
+	.dwv-title {
+		font-size: 0.88rem;
+		font-weight: 700;
+		line-height: 1.3;
+		color: var(--sl-color-white);
+		text-decoration: none;
+	}
+	.dwv-title:hover {
+		color: var(--sl-color-text-accent);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.dwv-den {
+		margin: 0;
+		font-size: 0.8rem;
+		line-height: 1.48;
+		color: var(--sl-color-gray-1);
+	}
+	.dwv-gen {
+		margin: 0;
+		padding-top: 0.35rem;
+		border-top: 1px solid color-mix(in srgb, var(--sl-color-gray-5) 65%, transparent);
+		font-size: 0.75rem;
+		line-height: 1.45;
+		color: var(--sl-color-gray-3);
+	}
+
+	@media (max-width: 56rem) {
+		.dwv-flow {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.dwv-stage:nth-child(3) {
+			border-inline-start: 0;
+		}
+		.dwv-stage:nth-child(n + 3) {
+			border-top: 1px solid var(--sl-color-gray-5);
+		}
+	}
+	@media (max-width: 36rem) {
+		.dwv-flow {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.dwv-stage + .dwv-stage {
+			border-inline-start: 0;
+			border-top: 1px solid var(--sl-color-gray-5);
+		}
+	}
+</style>

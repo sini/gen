@@ -1,25 +1,61 @@
 ---
 title: Libraries
-description: Find a Gen library by task, open its examples and load it with plain Nix or a flake.
+description: Explore Gen's libraries by goal, inspect the 23-library dependency hierarchy, browse the catalogue, or load libraries with plain Nix or a flake.
 source:
   - lib/mkGenLibs.nix
   - lib/hubSubstrate.nix
 ---
 
-Use [gen-types](#check-a-value-with-one-library) to check a Nix value,
-[gen-graph](/guides/getting-started/) to query dependencies,
-[gen-schema](/features/registries/) to define typed records, or
-[gen-merge](/features/configuration/) to combine module definitions.
+import LibraryStory from '../../../components/LibraryStory.astro';
+import ArchitectureExplorer from '../../../components/ArchitectureExplorer.astro';
+import StructuralGraph from '../../../components/StructuralGraph.astro';
 
-The **hub** is the repository that pins compatible versions of all 23 Gen libraries
-and exposes them as one attribute set. [Browse the 23 libraries](#library-catalogue)
+You can use one Gen library on its own, or combine several into a larger configuration system while
+keeping the rest of your Nix setup unchanged.
+
+The **hub** is the repository that pins compatible versions of all 23 Gen libraries and exposes
+them as one attribute set. [Explore libraries by goal](#explore-libraries),
+[view the dependency graph](#dependency-graph), [Browse the 23 libraries](#library-catalogue),
 or [load the hub](#taking-one-library-or-all-of-them).
+
+## Describe what you have, then let the pieces compose
+
+You add a second machine. Both need SSH, while the web server needs nginx and the database host
+needs monitoring. You want to share what is common without copying either configuration.
+
+<LibraryStory />
+
+Gen lets you define the shape of your entities and the behaviors they share: start with plain
+attribute sets as above, add typed fields with [schemas](/features/registries/) when you want them,
+and share reusable behavior with [aspects](/features/aspects/). As your project grows, you can
+[combine settings across files](/features/configuration/), [derive relationships with rules](/features/rules/),
+[inspect why a result holds](/features/inspection/), and [send configuration to other destinations](/features/delivery/)—or
+open [Which Tool for Which Job](/understand/choosing/) for other tasks.
+
+## Explore libraries
+
+Pick a goal to see which libraries to start with and what they bring in, switch between layers and
+hub attributes (`inputs.gen.lib.*`), or select any library to inspect its direct neighborhood.
+To see the whole 23-library hierarchy with directed arrows at a glance, jump to the
+[dependency graph](#dependency-graph).
+
+<ArchitectureExplorer />
+
+## Dependency graph
+
+All 23 libraries grouped left to right by dependency depth from Gen's current lockfile, with
+directed edges showing which libraries build on which and an optional Gen hub column on the right.
+Select any node to trace its direct dependencies, transitive dependencies, and direct consumers, or
+use `Focus` and `Expand` for a closer view.
+
+<StructuralGraph />
 
 ## Check a value with one library
 
-Is `22` an integer? You only need `gen-types` for this check.
-Start in an empty directory with access to GitHub. [Getting Started](/guides/getting-started/)
-explains how to enable `nix-command` and, for the second route, `flakes`.
+To see how a single Gen library loads on its own without adopting the rest of the toolkit, check
+whether `22` is a valid integer with `gen-types` alone. Start in an empty directory with access to
+GitHub. [Getting Started](/guides/getting-started/) explains how to enable `nix-command` and, for
+the second route, `flakes`.
 
 For plain Nix, save this as `check.nix`. The fetch follows the default branch,
 so the command uses `--impure`. The checker returns `null` for a valid integer and

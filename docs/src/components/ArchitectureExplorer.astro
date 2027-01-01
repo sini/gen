@@ -1,0 +1,687 @@
+---
+import { architectureGraph } from '../architecture-graph.mjs';
+
+interface OverlayGroup {
+	id: string;
+	label: string;
+	tokens: string[];
+	libs: string[];
+	explanation: string;
+	href: string;
+}
+
+interface FrameworkOverlay {
+	title: string;
+	lead: string;
+	note: string;
+	seedLegend: string;
+	groups: OverlayGroup[];
+	libraryRoles?: Record<string, string>;
+}
+
+interface Props {
+	/** Optional framework-specific overlay (kept outside Gen's core graph data). */
+	overlay?: FrameworkOverlay;
+}
+
+const { overlay } = Astro.props;
+const graphData = architectureGraph();
+const libraries = graphData.libraries;
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+
+const overlaySeedSet = new Set(overlay ? overlay.groups.flatMap((g) => g.libs) : []);
+const overlayDepSet = new Set<string>();
+for (const s of overlaySeedSet) {
+	for (const d of libraries[s]?.transitiveDeps ?? []) {
+		if (!overlaySeedSet.has(d)) overlayDepSet.add(d);
+	}
+}
+const initialStates: Record<string, string> = {};
+if (overlay) {
+	for (const k of Object.keys(libraries)) {
+		initialStates[k] = overlaySeedSet.has(k) ? 'seed' : overlayDepSet.has(k) ? 'indirect-dep' : 'dim';
+	}
+}
+
+const payloadJson = JSON.stringify({ graph: graphData, overlay: overlay ?? null });
+---
+
+<div
+	class="not-content arch-explorer"
+	data-arch-explorer
+	data-current-path={currentPath}
+>
+	<div class="sr-only" aria-live="polite" aria-atomic="true" data-live-status></div>
+
+	<div class="arch-intro">
+		{overlay ? (
+			<div class="arch-overlay-head">
+				<div class="arch-head-row">
+					<div class="arch-head-copy">
+						<h3 class="arch-heading">{overlay.title}</h3>
+						<p class="arch-lead">{overlay.lead}</p>
+					</div>
+					<div class="arch-head-tools">
+						<button type="button" class="arch-text-btn" data-reset-btn hidden>Show all</button>
+					</div>
+				</div>
+				<p class="arch-note">{overlay.note}</p>
+				<ul class="arch-overlay-grid" aria-label="Framework concepts">
+					{overlay.groups.map((g) => (
+						<li>
+							<button type="button" class="arch-overlay-card" data-overlay-btn={g.id} aria-pressed="false">
+								<span class="arch-overlay-title">{g.label}</span>
+								<span class="arch-overlay-libs">{g.libs.map((l) => `gen-${l}`).join(', ')}</span>
+							</button>
+						</li>
+					))}
+				</ul>
+			</div>
+		) : (
+			<div class="arch-gen-head">
+				<div class="arch-head-row">
+					<div class="arch-head-copy">
+						<h3 class="arch-heading">What are you building?</h3>
+						<p class="arch-lead">
+							Choose a goal to highlight its starting libraries and what they bring in, or select any library below to inspect its direct neighborhood.
+						</p>
+					</div>
+					<div class="arch-head-tools">
+						<button type="button" class="arch-text-btn" data-reset-btn hidden>Clear selection</button>
+						<div class="arch-lens" role="group" aria-label="Library grouping">
+							<button type="button" class="arch-lens-btn" data-view-btn="layers" aria-pressed="true">
+								By layer
+							</button>
+							<button type="button" class="arch-lens-btn" data-view-btn="strata" aria-pressed="false">
+								By hub attribute
+							</button>
+						</div>
+					</div>
+				</div>
+
+				<div class="arch-starters" role="group" aria-label="Start from a goal">
+					{graphData.starters.map((s) => (
+						<button type="button" class="arch-starter-btn" data-starter-btn={s.id} aria-pressed="false">
+							{s.label}
+						</button>
+					))}
+				</div>
+			</div>
+		)}
+	</div>
+
+	<div class="arch-top-summary" data-top-summary role="region" aria-label="Selected goal overview" tabindex="-1" hidden />
+
+	<div class="arch-stack-wrap">
+		<ol class="arch-layers" data-view-panel="layers" aria-label="Gen libraries by dependency layer, top to bottom">
+			{graphData.dependencyLayers.map((layer) => (
+				<li class="arch-row" data-row-key={layer.id}>
+					<div class="arch-row-head">
+						<div class="arch-row-title-line">
+							<a class="arch-row-name" href={layer.href}>{layer.label}</a>
+							<span class="arch-row-count" aria-hidden="true">{layer.members.length}</span>
+						</div>
+						<p class="arch-row-gloss">{layer.gloss}</p>
+					</div>
+					<ul class="arch-chips" aria-label={`${layer.label} libraries`}>
+						{layer.members.map((key) => (
+							<li>
+								<button
+									type="button"
+									class="arch-chip"
+									data-lib-btn={key}
+									data-state={initialStates[key] ?? ''}
+									aria-pressed="false"
+									title={`${libraries[key].name}: ${libraries[key].what}`}
+								>
+									<span class="arch-chip-mark" aria-hidden="true" />
+									<span>{libraries[key].name}</span>
+								</button>
+							</li>
+						))}
+					</ul>
+					<div
+						class="arch-inline-detail"
+						data-row-detail={layer.id}
+						role="region"
+						aria-label={`Details for selected library in ${layer.label}`}
+						tabindex="-1"
+						hidden
+					/>
+				</li>
+			))}
+		</ol>
+
+		{!overlay && (
+			<ol class="arch-layers" data-view-panel="strata" aria-label="Gen libraries grouped by hub attribute" hidden>
+				{graphData.roleStrata.map((stratum) => (
+					<li class="arch-row" data-row-key={stratum.id}>
+						<div class="arch-row-head">
+							<div class="arch-row-title-line">
+								<span class="arch-row-name">{stratum.label}</span>
+								<code class="arch-hub-path">{stratum.hubPath}</code>
+								<span class="arch-row-count" aria-hidden="true">{stratum.members.length}</span>
+							</div>
+							<p class="arch-row-gloss">{stratum.gloss}</p>
+						</div>
+						<ul class="arch-chips" aria-label={`${stratum.label} group libraries`}>
+							{stratum.members.map((key) => (
+								<li>
+									<button
+										type="button"
+										class="arch-chip"
+										data-lib-btn={key}
+										data-state=""
+										aria-pressed="false"
+										title={`${libraries[key].name}: ${libraries[key].what}`}
+									>
+										<span class="arch-chip-mark" aria-hidden="true" />
+										<span>{libraries[key].name}</span>
+									</button>
+								</li>
+							))}
+						</ul>
+						<div
+							class="arch-inline-detail"
+							data-row-detail={stratum.id}
+							role="region"
+							aria-label={`Details for selected library in ${stratum.label}`}
+							tabindex="-1"
+							hidden
+						/>
+					</li>
+				))}
+			</ol>
+		)}
+	</div>
+
+	<div class="arch-foot" data-legend aria-label="Explorer key">
+		<span class="arch-legend-item" data-legend-mode="library" hidden>
+			<span class="arch-swatch arch-swatch--selected" aria-hidden="true">●</span> Selected
+		</span>
+		<span class="arch-legend-item" data-legend-mode="library" hidden>
+			<span class="arch-swatch arch-swatch--direct" aria-hidden="true">↓</span> Needs directly
+		</span>
+		<span class="arch-legend-item" data-legend-mode="library" hidden>
+			<span class="arch-swatch arch-swatch--indirect" aria-hidden="true">⇣</span> Also brings in
+		</span>
+		<span class="arch-legend-item" data-legend-mode="library" hidden>
+			<span class="arch-swatch arch-swatch--dependent" aria-hidden="true">↑</span> Used by
+		</span>
+		<span class="arch-legend-item" data-legend-mode="subset" hidden={!overlay}>
+			<span class="arch-swatch arch-swatch--seed" aria-hidden="true">●</span>
+			<span>{overlay ? overlay.seedLegend : 'Starting libraries'}</span>
+		</span>
+		<span class="arch-legend-item" data-legend-mode="subset" hidden={!overlay}>
+			<span class="arch-swatch arch-swatch--indirect" aria-hidden="true">⇣</span> Also brings in
+		</span>
+		<span class="arch-foot-note" data-legend-note>
+			{overlay
+				? 'Select a concept above or any library below to inspect its dependencies.'
+				: 'All 23 libraries run without nixpkgs.lib. Select a goal above or any library below.'}
+		</span>
+	</div>
+
+	<noscript>
+		<details class="arch-noscript-list">
+			<summary>Browse library dependencies without JavaScript</summary>
+			<dl class="arch-noscript-dl">
+				{Object.values(libraries).map((lib) => (
+					<div>
+						<dt><a href={lib.featureHref}>{lib.name}</a> ({lib.layerLabel})</dt>
+						<dd>
+							{lib.what}.{' '}
+							{lib.dependsOn.length > 0
+								? `Needs: ${lib.dependsOn.map((d) => `gen-${d}`).join(', ')}.`
+								: 'Standalone library with no other Gen dependencies.'}
+						</dd>
+					</div>
+				))}
+			</dl>
+		</details>
+	</noscript>
+
+	<script type="application/json" data-arch-payload set:html={payloadJson} />
+</div>
+
+<script>
+	interface LibraryNode {
+		key: string; name: string; what: string; layerId: string; layerLabel: string;
+		stratum: string; hubPath: string; depth: number;
+		dependsOn: string[]; transitiveDeps: string[]; directDependents: string[]; dependents: string[];
+		featureHref: string; featureLabel: string; repoUrl: string;
+	}
+	interface Starter {
+		id: string; label: string; summary: string; seeds: string[]; guideHref: string; guideLabel: string;
+	}
+	interface OverlayGroup {
+		id: string; label: string; tokens: string[]; libs: string[]; explanation: string; href: string;
+	}
+	interface Overlay {
+		title: string; lead: string; note: string; seedLegend: string;
+		groups: OverlayGroup[]; libraryRoles?: Record<string, string>;
+	}
+	interface Payload {
+		graph: { memberCount: number; starters: Starter[]; libraries: Record<string, LibraryNode> };
+		overlay: Overlay | null;
+	}
+
+	const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+	const normPath = (h: string) => h.split('#')[0].replace(/\/+$/, '') || '/';
+
+	function initExplorer(root: HTMLElement) {
+		if (root.dataset.archBound === '1') return;
+		root.dataset.archBound = '1';
+		const raw = root.querySelector<HTMLScriptElement>('[data-arch-payload]')?.textContent;
+		if (!raw) return;
+		const { graph, overlay } = JSON.parse(raw) as Payload;
+		const currentPath = root.dataset.currentPath || '/';
+
+		let view: 'layers' | 'strata' = 'layers';
+		let activeStarter = '';
+		let activeOverlayGroup = '';
+		let selectedLib = '';
+
+		const liveStatus = root.querySelector<HTMLElement>('[data-live-status]');
+		const viewBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-view-btn]')];
+		const viewPanels = [...root.querySelectorAll<HTMLElement>('[data-view-panel]')];
+		const starterBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-starter-btn]')];
+		const overlayBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-overlay-btn]')];
+		const libBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-lib-btn]')];
+		const resetBtn = root.querySelector<HTMLButtonElement>('[data-reset-btn]');
+		const topSummary = root.querySelector<HTMLElement>('[data-top-summary]');
+		const legendItems = [...root.querySelectorAll<HTMLElement>('[data-legend-mode]')];
+		const legendNote = root.querySelector<HTMLElement>('[data-legend-note]');
+		const rowDetails = [...root.querySelectorAll<HTMLElement>('[data-row-detail]')];
+
+		const activePanel = () => viewPanels.find((p) => p.dataset.viewPanel === view) ?? viewPanels[0];
+		const activeInlineDetail = () => {
+			const lib = graph.libraries[selectedLib];
+			if (!lib) return null;
+			return activePanel()?.querySelector<HTMLElement>(`[data-row-detail="${view === 'layers' ? lib.layerId : lib.stratum}"]`) ?? null;
+		};
+		const renderChips = (keys: string[], empty: string) =>
+			keys.length === 0
+				? `<span class="arch-empty-note">${esc(empty)}</span>`
+				: `<div class="arch-inline-chips">${keys.map((k) => `<button type="button" class="arch-inline-chip" data-jump-lib="${esc(k)}">${esc(graph.libraries[k]?.name ?? `gen-${k}`)}</button>`).join('')}</div>`;
+
+		function computeStates() {
+			const all = Object.keys(graph.libraries);
+			const states: Record<string, string> = {};
+			if (selectedLib && graph.libraries[selectedLib]) {
+				const lib = graph.libraries[selectedLib];
+				const direct = new Set(lib.dependsOn);
+				const trans = new Set(lib.transitiveDeps);
+				const callers = new Set(lib.directDependents);
+				for (const k of all) {
+					states[k] = k === selectedLib ? 'selected' : direct.has(k) ? 'direct-dep' : trans.has(k) ? 'indirect-dep' : callers.has(k) ? 'dependent' : 'dim';
+				}
+				return { states, mode: 'library' as const, activeCount: lib.transitiveDeps.length + 1 };
+			}
+			let seeds: string[] | null = null;
+			if (overlay) {
+				if (activeOverlayGroup) {
+					seeds = overlay.groups.find((g) => g.id === activeOverlayGroup)?.libs ?? null;
+				} else {
+					seeds = [...new Set(overlay.groups.flatMap((g) => g.libs))];
+				}
+			} else if (activeStarter) {
+				seeds = graph.starters.find((s) => s.id === activeStarter)?.seeds ?? null;
+			}
+			if (seeds) {
+				const seedSet = new Set(seeds);
+				const indirect = new Set<string>();
+				for (const s of seedSet) for (const d of graph.libraries[s]?.transitiveDeps ?? []) if (!seedSet.has(d)) indirect.add(d);
+				let activeCount = 0;
+				for (const k of all) {
+					if (seedSet.has(k)) { states[k] = 'seed'; activeCount++; }
+					else if (indirect.has(k)) { states[k] = 'indirect-dep'; activeCount++; }
+					else states[k] = 'dim';
+				}
+				return { states, mode: 'subset' as const, activeCount };
+			}
+			for (const k of all) states[k] = '';
+			return { states, mode: 'idle' as const, activeCount: graph.memberCount };
+		}
+
+		function renderDetails(mode: 'idle' | 'library' | 'subset', activeCount: number) {
+			for (const slot of rowDetails) { slot.hidden = true; slot.innerHTML = ''; }
+			if (mode === 'library') {
+				if (topSummary) { topSummary.hidden = true; topSummary.innerHTML = ''; }
+				const lib = graph.libraries[selectedLib];
+				const slot = activeInlineDetail();
+				if (!slot || !lib) return;
+				const indirect = lib.transitiveDeps.filter((d) => !lib.dependsOn.includes(d));
+				const totalCount = lib.transitiveDeps.length + 1;
+				const depCount = lib.transitiveDeps.length;
+				const plainUsage = depCount === 0
+					? 'Standalone library — requires no other Gen libraries or nixpkgs.lib.'
+					: `Brings in ${depCount} other ${depCount === 1 ? 'library' : 'libraries'} (${totalCount} of ${graph.memberCount} in total, without nixpkgs.lib).`;
+				const overlayRole = overlay?.libraryRoles?.[lib.key];
+				const roleNote = overlayRole
+					? `<div class="arch-role-note"><strong>In this guide:</strong> ${esc(overlayRole)}</div>`
+					: '';
+				const guideLink = normPath(lib.featureHref) === currentPath && !lib.featureHref.includes('#')
+					? ''
+					: `<a class="arch-link-primary" href="${esc(lib.featureHref)}">Read ${esc(lib.featureLabel)} →</a>`;
+				slot.innerHTML = `
+					<div class="arch-detail-inner">
+						<div class="arch-detail-top">
+							<div class="arch-detail-heading">
+								<p class="arch-kicker">${esc(lib.layerLabel)}</p>
+								<h4 class="arch-detail-title"><code>${esc(lib.name)}</code></h4>
+							</div>
+							<button type="button" class="arch-close-btn" data-close-detail aria-label="Close ${esc(lib.name)} details">×</button>
+						</div>
+						<p class="arch-detail-desc">${esc(lib.what.charAt(0).toUpperCase() + lib.what.slice(1))}.</p>
+						<p class="arch-detail-meta">${esc(plainUsage)} Hub attribute: <code>${esc(lib.hubPath)}</code>.</p>
+						${roleNote}
+						<div class="arch-hood" aria-label="Direct connections for ${esc(lib.name)}">
+							<div class="arch-hood-col arch-hood-col--callers">
+								<span class="arch-rel-label">Used by (${lib.directDependents.length})</span>
+								${renderChips(lib.directDependents, 'None — top-level library')}
+							</div>
+							<div class="arch-hood-center" aria-hidden="true">
+								<span class="arch-hood-arrow">→</span>
+								<span class="arch-hood-hub">${esc(lib.name)}</span>
+								<span class="arch-hood-arrow">→</span>
+							</div>
+							<div class="arch-hood-col arch-hood-col--deps">
+								<span class="arch-rel-label">Needs directly (${lib.dependsOn.length})</span>
+								${renderChips(lib.dependsOn, 'None — standalone')}
+							</div>
+						</div>
+						${indirect.length ? `<div class="arch-under"><span class="arch-rel-label">Also brings in (${indirect.length})</span>${renderChips(indirect, '')}</div>` : ''}
+						<div class="arch-detail-links">${guideLink}<a class="arch-link-secondary" href="${esc(lib.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub &#x2197;&#xFE0E;</a></div>
+					</div>`;
+				slot.hidden = false;
+				return;
+			}
+			if (!topSummary) return;
+			if (mode === 'subset') {
+				if (overlay && activeOverlayGroup) {
+					const g = overlay.groups.find((x) => x.id === activeOverlayGroup)!;
+					const indirect = [...new Set(g.libs.flatMap((s) => graph.libraries[s]?.transitiveDeps ?? []).filter((d) => !g.libs.includes(d)))].sort();
+					const showGuide = normPath(g.href) !== currentPath;
+					topSummary.innerHTML = `
+						<div class="arch-detail-inner">
+							<div class="arch-detail-top">
+								<h4 class="arch-detail-title">${esc(g.label)}</h4>
+								<span class="arch-count-note">${g.libs.length} direct · ${activeCount} of ${graph.memberCount} total</span>
+							</div>
+							<p class="arch-detail-desc">${esc(g.explanation)}</p>
+							<p class="arch-detail-meta">Terms: ${g.tokens.map((t) => `<code class="arch-token">${esc(t)}</code>`).join(' ')}</p>
+							<div class="arch-relations">
+								<div class="arch-rel-col"><span class="arch-rel-label">Gen libraries (${g.libs.length})</span>${renderChips(g.libs, '')}</div>
+								<div class="arch-rel-col"><span class="arch-rel-label">Also brings in (${indirect.length})</span>${renderChips(indirect, 'None')}</div>
+							</div>
+							${showGuide ? `<div class="arch-detail-links"><a class="arch-link-primary" href="${esc(g.href)}">Read the Gen guide →</a></div>` : ''}
+						</div>`;
+					topSummary.hidden = false;
+					return;
+				}
+				if (!overlay && activeStarter) {
+					const st = graph.starters.find((x) => x.id === activeStarter)!;
+					const indirect = [...new Set(st.seeds.flatMap((s) => graph.libraries[s]?.transitiveDeps ?? []).filter((d) => !st.seeds.includes(d)))].sort();
+					const showGuide = normPath(st.guideHref) !== currentPath;
+					topSummary.innerHTML = `
+						<div class="arch-detail-inner">
+							<div class="arch-detail-top">
+								<h4 class="arch-detail-title">${esc(st.label)}</h4>
+								<span class="arch-count-note">${activeCount} of ${graph.memberCount} libraries · 0 nixpkgs.lib</span>
+							</div>
+							<p class="arch-detail-desc">${esc(st.summary)}</p>
+							<div class="arch-relations">
+								<div class="arch-rel-col"><span class="arch-rel-label">Start with (${st.seeds.length})</span>${renderChips(st.seeds, '')}</div>
+								<div class="arch-rel-col"><span class="arch-rel-label">Also brings in (${indirect.length})</span>${renderChips(indirect, 'None')}</div>
+							</div>
+							${showGuide ? `<div class="arch-detail-links"><a class="arch-link-primary" href="${esc(st.guideHref)}">Read ${esc(st.guideLabel)} →</a></div>` : ''}
+						</div>`;
+					topSummary.hidden = false;
+					return;
+				}
+			}
+			topSummary.hidden = true;
+			topSummary.innerHTML = '';
+		}
+
+		function sync(announcement = '') {
+			viewBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.viewBtn === view ? 'true' : 'false'));
+			viewPanels.forEach((p) => { p.hidden = p.dataset.viewPanel !== view; });
+			starterBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.starterBtn === activeStarter && !selectedLib ? 'true' : 'false'));
+			overlayBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.overlayBtn === activeOverlayGroup && !selectedLib ? 'true' : 'false'));
+
+			const { states, mode, activeCount } = computeStates();
+			libBtns.forEach((b) => {
+				const key = b.dataset.libBtn ?? '';
+				b.dataset.state = states[key] ?? '';
+				b.setAttribute('aria-pressed', key === selectedLib ? 'true' : 'false');
+			});
+
+			const canReset = Boolean(selectedLib || activeStarter || activeOverlayGroup);
+			if (resetBtn) resetBtn.hidden = !canReset;
+
+			legendItems.forEach((el) => {
+				el.hidden = el.dataset.legendMode === 'library' ? mode !== 'library' : mode !== 'subset';
+			});
+			if (legendNote) {
+				legendNote.textContent = mode === 'library'
+					? 'Select any connected library to follow its neighborhood. Press Esc to clear.'
+					: overlay
+						? 'Select a concept above or any library below to inspect its dependencies.'
+						: view === 'layers'
+							? 'All 23 libraries run without nixpkgs.lib. Select a goal above or any library below.'
+							: 'Grouped by hub attribute: inputs.gen.lib.{framework,aspects,modules,substrate}.';
+			}
+
+			renderDetails(mode, activeCount);
+
+			if (announcement && liveStatus) {
+				liveStatus.textContent = '';
+				queueMicrotask(() => { liveStatus.textContent = announcement; });
+			}
+		}
+
+		viewBtns.forEach((b) => b.addEventListener('click', () => {
+			if (b.dataset.viewBtn === 'layers' || b.dataset.viewBtn === 'strata') {
+				view = b.dataset.viewBtn;
+				sync(`Grouped ${view === 'layers' ? 'by layer' : 'by hub attribute'}.`);
+			}
+		}));
+		starterBtns.forEach((b) => b.addEventListener('click', () => {
+			const id = b.dataset.starterBtn ?? '';
+			activeStarter = activeStarter === id ? '' : id;
+			selectedLib = '';
+			const s = graph.starters.find((x) => x.id === activeStarter);
+			sync(s ? `Highlighted ${s.label}.` : `Showing all ${graph.memberCount} libraries.`);
+		}));
+		overlayBtns.forEach((b) => b.addEventListener('click', () => {
+			const id = b.dataset.overlayBtn ?? '';
+			activeOverlayGroup = activeOverlayGroup === id ? '' : id;
+			selectedLib = '';
+			const g = overlay?.groups.find((x) => x.id === activeOverlayGroup);
+			sync(g ? `Highlighted ${g.label}.` : 'Showing all mapped libraries.');
+		}));
+		libBtns.forEach((b) => b.addEventListener('click', () => {
+			const key = b.dataset.libBtn ?? '';
+			selectedLib = selectedLib === key ? '' : key;
+			const lib = graph.libraries[selectedLib];
+			sync(lib ? `Selected ${lib.name}: needs ${lib.dependsOn.length} directly, ${lib.transitiveDeps.length + 1} of ${graph.memberCount} in total.` : 'Cleared library selection.');
+		}));
+		root.addEventListener('click', (ev) => {
+			const el = ev.target as HTMLElement | null;
+			if (el?.closest('[data-close-detail]')) {
+				const prev = selectedLib;
+				selectedLib = '';
+				sync('Closed library details.');
+				if (prev) activePanel()?.querySelector<HTMLButtonElement>(`[data-lib-btn="${prev}"]`)?.focus({ preventScroll: true });
+				return;
+			}
+			const jump = el?.closest<HTMLButtonElement>('[data-jump-lib]');
+			const key = jump?.dataset.jumpLib ?? '';
+			if (key && graph.libraries[key]) {
+				selectedLib = key;
+				const lib = graph.libraries[key];
+				sync(`Selected ${lib.name}: needs ${lib.dependsOn.length} directly, ${lib.transitiveDeps.length + 1} of ${graph.memberCount} in total.`);
+				activePanel()?.querySelector<HTMLButtonElement>(`[data-lib-btn="${key}"]`)?.focus({ preventScroll: true });
+			}
+		});
+		resetBtn?.addEventListener('click', () => {
+			activeStarter = ''; activeOverlayGroup = ''; selectedLib = '';
+			sync('Cleared selection.');
+		});
+		root.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Escape' && (selectedLib || activeStarter || activeOverlayGroup)) {
+				const prev = selectedLib;
+				activeStarter = ''; activeOverlayGroup = ''; selectedLib = '';
+				sync('Cleared selection.');
+				if (prev) activePanel()?.querySelector<HTMLButtonElement>(`[data-lib-btn="${prev}"]`)?.focus({ preventScroll: true });
+			}
+		});
+		sync();
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-arch-explorer]').forEach(initExplorer);
+</script>
+
+<style>
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+	.arch-explorer { margin-block: 1.25rem 1.75rem; border: 1px solid var(--sl-color-gray-5); border-inline-start: 3px solid color-mix(in srgb, var(--sl-color-text-accent) 70%, transparent); border-radius: 0.75rem; background: var(--sl-color-gray-7); overflow: hidden; color: var(--sl-color-gray-2); }
+	.arch-explorer [hidden] { display: none !important; }
+
+	.arch-intro { padding: 1rem 1.2rem; border-bottom: 1px solid var(--sl-color-gray-5); background: color-mix(in srgb, var(--sl-color-black) 36%, var(--sl-color-gray-7)); }
+	.arch-gen-head, .arch-overlay-head { display: grid; gap: 0.65rem; }
+	.arch-head-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; }
+	.arch-head-copy { min-width: 0; flex: 1 1 18rem; }
+	.arch-heading { margin: 0 0 0.18rem; font-size: 0.98rem; font-weight: 700; color: var(--sl-color-white); letter-spacing: -0.01em; }
+	.arch-lead { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--sl-color-gray-2); max-width: 44rem; }
+	.arch-note { margin: -0.2rem 0 0; font-size: 0.77rem; color: var(--sl-color-gray-3); }
+	.arch-head-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+
+	.arch-text-btn { appearance: none; border: 0; background: none; padding: 0.2rem 0.4rem; font: 600 0.8rem/1.3 var(--__sl-font); color: var(--sl-color-text-accent); cursor: pointer; }
+	.arch-text-btn:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+	.arch-lens { display: inline-flex; border: 1px solid var(--sl-color-gray-5); border-radius: 0.45rem; background: var(--sl-color-black); padding: 0.12rem; gap: 0.12rem; }
+	.arch-lens-btn { appearance: none; border: 0; border-radius: 0.32rem; background: transparent; color: var(--sl-color-gray-3); font: 500 0.75rem/1.3 var(--__sl-font); padding: 0.24rem 0.55rem; cursor: pointer; }
+	.arch-lens-btn:hover { color: var(--sl-color-white); }
+	.arch-lens-btn[aria-pressed='true'] { background: var(--sl-color-gray-6); color: var(--sl-color-white); font-weight: 600; }
+
+	.arch-starters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+	.arch-starter-btn { appearance: none; border: 1px solid var(--sl-color-gray-5); border-radius: 999px; background: var(--sl-color-black); color: var(--sl-color-gray-1); font: 500 0.82rem/1.3 var(--__sl-font); padding: 0.34rem 0.78rem; cursor: pointer; }
+	.arch-starter-btn:hover { border-color: var(--sl-color-text-accent); color: var(--sl-color-white); }
+	.arch-starter-btn[aria-pressed='true'] { border-color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); font-weight: 600; }
+
+	.arch-overlay-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+	.arch-overlay-grid li { margin: 0; }
+	.arch-overlay-card { width: 100%; height: 100%; text-align: left; display: grid; align-content: start; gap: 0.15rem; padding: 0.5rem 0.7rem; border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem; background: var(--sl-color-black); color: var(--sl-color-white); cursor: pointer; }
+	.arch-overlay-card:hover { border-color: var(--sl-color-text-accent); }
+	.arch-overlay-card[aria-pressed='true'] { border-color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-color-accent-high) 40%, transparent); }
+	.arch-overlay-title { font: 600 0.82rem/1.25 var(--__sl-font); color: var(--sl-color-white); }
+	.arch-overlay-libs { font: 500 0.71rem/1.3 var(--__sl-font-mono); font-variant-ligatures: none; color: var(--sl-color-gray-3); }
+	.arch-overlay-card[aria-pressed='true'] .arch-overlay-libs { color: var(--sl-color-accent-high); }
+
+	.arch-top-summary { border-bottom: 1px solid var(--sl-color-gray-5); padding: 0.9rem 1.2rem; background: var(--sl-color-black); }
+
+	.arch-stack-wrap { position: relative; }
+	.arch-layers { list-style: none; margin: 0; padding: 0; }
+	.arch-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0.6rem 1.5rem; margin: 0; padding: 0.9rem 1.2rem; }
+	.arch-row + .arch-row { border-top: 1px solid var(--sl-color-gray-5); }
+	.arch-row-head { display: grid; gap: 0.2rem; align-content: start; }
+	.arch-row-title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; }
+	.arch-row-name { font-weight: 700; font-size: 0.92rem; letter-spacing: -0.01em; color: var(--sl-color-white); text-decoration: none; }
+	a.arch-row-name:hover { color: var(--sl-color-text-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+	.arch-row-count { display: none; margin-inline-start: auto; font: 500 0.72rem/1 var(--__sl-font-mono); color: var(--sl-color-gray-3); }
+	.arch-hub-path { font: 500 0.72rem/1.3 var(--__sl-font-mono); font-variant-ligatures: none; color: var(--sl-color-gray-3); background: var(--sl-color-black); border: 1px solid var(--sl-color-gray-5); border-radius: 0.25rem; padding: 0.08rem 0.35rem; }
+	.arch-row-gloss { margin: 0; font-size: 0.8rem; line-height: 1.48; color: var(--sl-color-gray-3); }
+
+	.arch-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-content: start; gap: 0.42rem; }
+	.arch-chips li { margin: 0; }
+	.arch-chip { appearance: none; display: inline-flex; align-items: center; gap: 0.28rem; min-height: 2.05rem; padding: 0.22rem 0.65rem; border: 1px solid var(--sl-color-gray-5); border-radius: 999px; background: var(--sl-color-black); font: 600 0.8rem/1.3 var(--__sl-font-mono); font-variant-ligatures: none; color: var(--sl-color-white); cursor: pointer; white-space: nowrap; }
+	.arch-chip:hover { border-color: var(--sl-color-text-accent); color: var(--sl-color-white); }
+	.arch-chip-mark { font-size: 0.68rem; line-height: 1; display: none; }
+	.arch-chip[data-state='selected'] { border-color: var(--sl-color-text-accent); background: var(--sl-color-text-accent); color: var(--sl-color-text-invert); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sl-color-text-accent) 30%, transparent); }
+	.arch-chip[data-state='selected'] .arch-chip-mark, .arch-chip[data-state='seed'] .arch-chip-mark { display: inline; }
+	.arch-chip[data-state='selected'] .arch-chip-mark::before, .arch-chip[data-state='seed'] .arch-chip-mark::before { content: '●'; }
+	.arch-chip[data-state='seed'], .arch-chip[data-state='direct-dep'] { border-color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); }
+	.arch-chip[data-state='direct-dep'] .arch-chip-mark { display: inline; }
+	.arch-chip[data-state='direct-dep'] .arch-chip-mark::before { content: '↓'; }
+	.arch-chip[data-state='indirect-dep'] { border-style: dashed; border-color: color-mix(in srgb, var(--sl-color-text-accent) 75%, var(--sl-color-gray-4)); background: color-mix(in srgb, var(--sl-color-accent-low) 55%, var(--sl-color-black)); color: var(--sl-color-gray-1); }
+	.arch-chip[data-state='indirect-dep'] .arch-chip-mark { display: inline; color: var(--sl-color-text-accent); }
+	.arch-chip[data-state='indirect-dep'] .arch-chip-mark::before { content: '⇣'; }
+	.arch-chip[data-state='dependent'] { border-color: var(--sl-color-white); background: color-mix(in srgb, var(--sl-color-white) 10%, var(--sl-color-black)); color: var(--sl-color-white); }
+	.arch-chip[data-state='dependent'] .arch-chip-mark { display: inline; }
+	.arch-chip[data-state='dependent'] .arch-chip-mark::before { content: '↑'; }
+	.arch-chip[data-state='dim'] { background: var(--sl-color-gray-7); border-color: color-mix(in srgb, var(--sl-color-gray-5) 85%, transparent); color: var(--sl-color-gray-2); }
+	.arch-chip[data-state='dim']:hover, .arch-chip[data-state='dim']:focus-visible { background: var(--sl-color-black); border-color: var(--sl-color-text-accent); color: var(--sl-color-white); }
+
+	.arch-inline-detail { grid-column: 1 / -1; margin-top: 0.3rem; padding: 0.95rem 1.05rem; border: 1px solid color-mix(in srgb, var(--sl-color-text-accent) 50%, var(--sl-color-gray-5)); border-radius: 0.6rem; background: var(--sl-color-black); }
+
+	.arch-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.9rem; padding: 0.6rem 1.2rem; border-top: 1px solid var(--sl-color-gray-5); background: color-mix(in srgb, var(--sl-color-black) 26%, var(--sl-color-gray-7)); font-size: 0.76rem; color: var(--sl-color-gray-3); }
+	.arch-legend-item { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--sl-color-gray-2); white-space: nowrap; }
+	.arch-swatch { display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; border-radius: 999px; font-size: 0.65rem; line-height: 1; border: 1px solid var(--sl-color-gray-5); }
+	.arch-swatch--selected { background: var(--sl-color-text-accent); border-color: var(--sl-color-text-accent); color: var(--sl-color-text-invert); }
+	.arch-swatch--seed, .arch-swatch--direct { background: var(--sl-color-accent-low); border-color: var(--sl-color-text-accent); color: var(--sl-color-accent-high); }
+	.arch-swatch--indirect { background: color-mix(in srgb, var(--sl-color-accent-low) 55%, var(--sl-color-black)); border: 1px dashed var(--sl-color-text-accent); color: var(--sl-color-text-accent); }
+	.arch-swatch--dependent { background: color-mix(in srgb, var(--sl-color-white) 10%, var(--sl-color-black)); border-color: var(--sl-color-white); color: var(--sl-color-white); }
+	.arch-foot-note { margin-inline-start: auto; }
+
+	.arch-explorer :global(.arch-detail-inner) { display: grid; gap: 0.55rem; }
+	.arch-explorer :global(.arch-detail-top) { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 0.9rem; }
+	.arch-top-summary :global(.arch-detail-top) { flex-wrap: wrap; align-items: baseline; }
+	.arch-explorer :global(.arch-detail-heading) { min-width: 0; }
+	.arch-explorer :global(.arch-kicker) { margin: 0 0 0.12rem; font-size: 0.74rem; font-weight: 600; color: var(--sl-color-text-accent); }
+	.arch-explorer :global(.arch-detail-title) { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--sl-color-white); }
+	.arch-explorer :global(.arch-detail-title code) { font-family: var(--__sl-font-mono); font-variant-ligatures: none; font-size: 1.02rem; background: none; padding: 0; color: var(--sl-color-white); }
+	.arch-explorer :global(.arch-count-note) { font: 500 0.75rem/1.3 var(--__sl-font-mono); color: var(--sl-color-gray-3); white-space: nowrap; }
+	.arch-explorer :global(.arch-close-btn) { flex-shrink: 0; appearance: none; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border: 1px solid var(--sl-color-gray-5); border-radius: 999px; background: var(--sl-color-gray-7); color: var(--sl-color-gray-2); font-size: 1rem; line-height: 1; cursor: pointer; }
+	.arch-explorer :global(.arch-close-btn:hover) { border-color: var(--sl-color-text-accent); color: var(--sl-color-white); }
+	.arch-explorer :global(.arch-detail-desc) { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--sl-color-gray-1); }
+	.arch-explorer :global(.arch-detail-meta) { margin: 0; font-size: 0.81rem; line-height: 1.48; color: var(--sl-color-gray-3); }
+	.arch-explorer :global(.arch-detail-meta code), .arch-explorer :global(.arch-token) { font-family: var(--__sl-font-mono); font-variant-ligatures: none; font-size: 0.75rem; padding: 0.08rem 0.32rem; border-radius: 0.25rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-7); color: var(--sl-color-gray-1); }
+	.arch-explorer :global(.arch-role-note) { padding: 0.48rem 0.7rem; border-radius: 0.45rem; border: 1px solid color-mix(in srgb, var(--sl-color-text-accent) 35%, var(--sl-color-gray-5)); background: color-mix(in srgb, var(--sl-color-accent) 8%, var(--sl-color-gray-7)); font-size: 0.81rem; line-height: 1.45; color: var(--sl-color-gray-1); }
+	.arch-explorer :global(.arch-role-note strong) { color: var(--sl-color-white); }
+	.arch-explorer :global(.arch-hood) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.6rem 0.75rem; padding: 0.7rem 0.8rem; border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem; background: color-mix(in srgb, var(--sl-color-gray-7) 75%, var(--sl-color-black)); }
+	.arch-explorer :global(.arch-hood-col) { display: grid; gap: 0.35rem; align-content: start; }
+	.arch-explorer :global(.arch-hood-center) { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+	.arch-explorer :global(.arch-hood-arrow) { display: inline-block; font: 700 0.9rem/1 var(--__sl-font-mono); color: var(--sl-color-text-accent); }
+	.arch-explorer :global(.arch-hood-hub) { padding: 0.28rem 0.68rem; border-radius: 999px; background: var(--sl-color-text-accent); color: var(--sl-color-text-invert); font: 700 0.78rem/1.3 var(--__sl-font-mono); font-variant-ligatures: none; }
+	.arch-explorer :global(.arch-under) { display: grid; gap: 0.3rem; padding-top: 0.1rem; }
+	.arch-explorer :global(.arch-relations) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 1rem; padding-top: 0.1rem; }
+	.arch-explorer :global(.arch-rel-col) { display: grid; gap: 0.3rem; align-content: start; }
+	.arch-explorer :global(.arch-rel-label) { font-size: 0.72rem; font-weight: 600; color: var(--sl-color-gray-3); }
+	.arch-explorer :global(.arch-inline-chips) { display: flex; flex-wrap: wrap; gap: 0.32rem; }
+	.arch-explorer :global(.arch-inline-chip) { appearance: none; padding: 0.18rem 0.52rem; border: 1px solid var(--sl-color-gray-5); border-radius: 999px; background: var(--sl-color-gray-7); font: 600 0.74rem/1.3 var(--__sl-font-mono); font-variant-ligatures: none; color: var(--sl-color-white); cursor: pointer; }
+	.arch-explorer :global(.arch-inline-chip:hover) { border-color: var(--sl-color-text-accent); color: var(--sl-color-text-accent); }
+	.arch-explorer :global(.arch-empty-note) { font-size: 0.8rem; color: var(--sl-color-gray-3); }
+	.arch-explorer :global(.arch-detail-links) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.9rem; padding-top: 0.15rem; font-size: 0.84rem; }
+	.arch-explorer :global(.arch-link-primary) { font-weight: 600; color: var(--sl-color-text-accent); text-decoration: none; }
+	.arch-explorer :global(.arch-link-secondary) { color: var(--sl-color-gray-2); text-decoration: none; }
+	.arch-explorer :global(.arch-link-primary:hover), .arch-explorer :global(.arch-link-secondary:hover) { text-decoration: underline; text-underline-offset: 0.2em; }
+
+	.arch-noscript-list { border-top: 1px solid var(--sl-color-gray-5); padding: 0.75rem 1.2rem; font-size: 0.84rem; }
+	.arch-noscript-dl { display: grid; gap: 0.45rem; margin: 0.75rem 0 0; }
+	.arch-noscript-dl dt { font-weight: 600; color: var(--sl-color-white); }
+	.arch-noscript-dl dd { margin: 0.1rem 0 0; color: var(--sl-color-gray-3); }
+
+	@media (max-width: 50rem) {
+		.arch-row { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
+		.arch-overlay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.arch-foot-note { margin-inline-start: 0; flex-basis: 100%; }
+		.arch-explorer :global(.arch-hood) { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.45rem; }
+		.arch-explorer :global(.arch-hood-center) { flex-direction: column; align-items: flex-start; gap: 0.28rem; padding-block: 0.1rem; }
+		.arch-explorer :global(.arch-hood-arrow) { transform: rotate(90deg); }
+		.arch-explorer :global(.arch-relations) { grid-template-columns: minmax(0, 1fr); }
+	}
+	@media (max-width: 40rem) {
+		.arch-intro, .arch-top-summary, .arch-foot { padding: 0.8rem 0.9rem; }
+		.arch-row { padding: 0.7rem 0.9rem; gap: 0.45rem; }
+		.arch-row-count { display: inline; }
+		.arch-row-gloss { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+		.arch-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.38rem; }
+		.arch-chip { justify-content: center; width: 100%; min-height: 2.2rem; padding-inline: 0.35rem; font-size: 0.78rem; }
+		.arch-overlay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.38rem; }
+		.arch-overlay-card { padding: 0.42rem 0.55rem; }
+		.arch-inline-detail { padding: 0.8rem 0.85rem; }
+	}
+	@media (max-width: 22rem) { .arch-overlay-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>

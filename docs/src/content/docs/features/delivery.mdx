@@ -3,6 +3,8 @@ title: Delivery
 description: Deliver one node's content to any target (NixOS, terranix, Kubernetes or your own) through terminals you choose, and move content along edges with a declared precedence.
 ---
 
+import DeliveryWalkthrough from '../../../components/DeliveryWalkthrough.astro';
+
 One service, `api`, declares its port once. Its aspect carries content for three targets: a NixOS
 web server, a cloud firewall rule and a Kubernetes service. Delivery hands each target's modules to
 that target's terminal, and every module reads the same port.
@@ -66,6 +68,13 @@ terminal: for those classes you write the terminal, for example one that calls t
 Composition needs no nixpkgs. nixpkgs enters only inside a terminal, and what reaches a terminal is
 values: the node's modules and its bindings. Here `node` is injected into each module with
 `bind.wrap` (see [Typed Configuration](/features/configuration/)).
+
+## Trace one value from declaration to delivery
+
+Switch between the default port (`8080`) and an override (`8443`), then pick a target to see why
+that port wins, which module gets selected, and what the target receives.
+
+<DeliveryWalkthrough />
 
 ## What you can do
 

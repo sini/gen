@@ -1,0 +1,1032 @@
+---
+import { architectureGraph } from '../architecture-graph.mjs';
+
+const graph = architectureGraph();
+const libraries = graph.libraries;
+const allKeys = Object.keys(libraries).sort();
+
+// Group the 23 libraries by canonical coneRank depth (0 = no Gen dependencies ... maxDepth).
+const maxDepth = Math.max(...allKeys.map((k) => libraries[k].depth));
+const rankLists: string[][] = Array.from({ length: maxDepth + 1 }, () => []);
+for (const k of allKeys) {
+	rankLists[libraries[k].depth].push(k);
+}
+
+// Deterministic barycenter ordering within each rank to reduce edge crossings.
+rankLists[0].sort((a, b) => libraries[b].directDependents.length - libraries[a].directDependents.length || a.localeCompare(b));
+if (rankLists[0].length === 3) {
+	rankLists[0] = [rankLists[0][1], rankLists[0][0], rankLists[0][2]];
+}
+
+const yScore = new Map<string, number>();
+const updateScores = () => {
+	for (let r = 0; r <= maxDepth; r++) {
+		const list = rankLists[r];
+		list.forEach((k, idx) => yScore.set(k, (idx + 0.5) / Math.max(1, list.length)));
+	}
+};
+updateScores();
+
+for (let pass = 0; pass < 3; pass++) {
+	for (let r = 1; r <= maxDepth; r++) {
+		rankLists[r].sort((a, b) => {
+			const avg = (k: string) => {
+				const deps = libraries[k].dependsOn;
+				if (!deps.length) return yScore.get(k) ?? 0.5;
+				return deps.reduce((acc, d) => acc + (yScore.get(d) ?? 0.5), 0) / deps.length;
+			};
+			return avg(a) - avg(b) || a.localeCompare(b);
+		});
+		updateScores();
+	}
+	for (let r = maxDepth - 1; r >= 1; r--) {
+		rankLists[r].sort((a, b) => {
+			const avg = (k: string) => {
+				const nbrs = [...libraries[k].dependsOn, ...libraries[k].directDependents];
+				if (!nbrs.length) return yScore.get(k) ?? 0.5;
+				return nbrs.reduce((acc, d) => acc + (yScore.get(d) ?? 0.5), 0) / nbrs.length;
+			};
+			return avg(a) - avg(b) || a.localeCompare(b);
+		});
+		updateScores();
+	}
+}
+
+// SVG layout geometry:
+// Ranks 0..6 occupy x = [PAD_X .. LIBS_END_X], and the optional Gen hub sits in a distinct final column to the right.
+const SVG_H = 434;
+const PAD_X = 12;
+const TOP_Y = 52;
+const BOT_Y = 418;
+const NODE_W = 100;
+const NODE_H = 32;
+const COL_STEP = 126; // 7 library columns: 12 + 6*126 + 100 = 868; + 12 pad = 880px without hub
+const LIBS_W = PAD_X * 2 + maxDepth * COL_STEP + NODE_W; // 880
+const HUB_GAP = 42;
+const HUB_X = PAD_X + maxDepth * COL_STEP + NODE_W + HUB_GAP; // 910
+const HUB_W = 102;
+const FULL_W = HUB_X + HUB_W + PAD_X; // 1024
+
+interface PositionedNode {
+	key: string;
+	label: string;
+	name: string;
+	isHub?: boolean;
+	depth: number;
+	layerLabel: string;
+	x: number;
+	y: number;
+	cx: number;
+	cy: number;
+	what: string;
+	hubPath: string;
+	dependsOn: string[];
+	transitiveDeps: string[];
+	directDependents: string[];
+	featureHref: string;
+	featureLabel: string;
+	repoUrl: string;
+}
+
+const posByKey: Record<string, PositionedNode> = {};
+const columns = rankLists.map((members, rank) => {
+	const x = Math.round(PAD_X + rank * COL_STEP);
+	const cx = Math.round(x + NODE_W / 2);
+	const availH = BOT_Y - TOP_Y;
+	const nodes = members.map((key, idx) => {
+		const cy = Math.round(TOP_Y + ((idx + 0.5) / Math.max(1, members.length)) * availH);
+		const y = Math.round(cy - NODE_H / 2);
+		const lib = libraries[key];
+		const node: PositionedNode = {
+			key,
+			label: key,
+			name: lib.name,
+			depth: rank,
+			layerLabel: lib.layerLabel,
+			x,
+			y,
+			cx,
+			cy,
+			what: lib.what,
+			hubPath: lib.hubPath,
+			dependsOn: lib.dependsOn,
+			transitiveDeps: lib.transitiveDeps,
+			directDependents: lib.directDependents,
+			featureHref: lib.featureHref,
+			featureLabel: lib.featureLabel,
+			repoUrl: lib.repoUrl,
+		};
+		posByKey[key] = node;
+		return node;
+	});
+	return { rank, cx, count: members.length, nodes };
+});
+
+// Optional Gen hub node (distinct from the 23 libraries; declares all 23 roster inputs).
+const hubCy = Math.round((TOP_Y + BOT_Y) / 2);
+const hubNode: PositionedNode = {
+	key: 'gen',
+	label: 'gen hub',
+	name: 'gen (hub)',
+	isHub: true,
+	depth: maxDepth + 1,
+	layerLabel: 'Optional hub bundle',
+	x: HUB_X,
+	y: Math.round(hubCy - 20),
+	cx: Math.round(HUB_X + HUB_W / 2),
+	cy: hubCy,
+	what: 'optional umbrella repository that pins and exposes all 23 Gen libraries under inputs.gen.lib.roster; you can import any single library directly without taking the hub',
+	hubPath: 'inputs.gen.lib.roster',
+	dependsOn: allKeys,
+	transitiveDeps: allKeys,
+	directDependents: [],
+	featureHref: '#taking-one-library-or-all-of-them',
+	featureLabel: 'Loading the hub',
+	repoUrl: 'https://github.com/sini/gen',
+};
+posByKey.gen = hubNode;
+
+interface DirectedEdge {
+	id: string;
+	source: string;
+	target: string;
+	span: number;
+	isHubEdge: boolean;
+	d: string;
+}
+
+const edges: DirectedEdge[] = [];
+for (const key of allKeys) {
+	const consumer = posByKey[key];
+	for (const depKey of libraries[key].dependsOn) {
+		const dep = posByKey[depKey];
+		if (!dep) continue;
+		const span = consumer.depth - dep.depth;
+		const x1 = dep.x + NODE_W;
+		const y1 = dep.cy;
+		const x2 = consumer.x;
+		const y2 = consumer.cy;
+		const dx = x2 - x1;
+		const bow = span > 2 ? (y1 <= y2 ? -12 : 12) : 0;
+		const c1x = (x1 + dx * 0.42).toFixed(1);
+		const c2x = (x2 - dx * 0.42).toFixed(1);
+		const c1y = (y1 + bow).toFixed(1);
+		const c2y = (y2 + bow).toFixed(1);
+		edges.push({
+			id: `${depKey}->${key}`,
+			source: key,
+			target: depKey,
+			span,
+			isHubEdge: false,
+			d: `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`,
+		});
+	}
+}
+
+// Canonical 23 hub inputs (each roster member pinned and exposed by github:sini/gen).
+const hubEdges: DirectedEdge[] = allKeys.map((depKey) => {
+	const dep = posByKey[depKey];
+	const x1 = dep.x + NODE_W;
+	const y1 = dep.cy;
+	const x2 = hubNode.x;
+	const y2 = hubNode.cy;
+	const dx = x2 - x1;
+	const c1x = (x1 + dx * 0.52).toFixed(1);
+	const c2x = (x2 - dx * 0.28).toFixed(1);
+	return {
+		id: `${depKey}->gen`,
+		source: 'gen',
+		target: depKey,
+		span: hubNode.depth - dep.depth,
+		isHubEdge: true,
+		d: `M${x1},${y1} C${c1x},${y1} ${c2x},${y2} ${x2},${y2}`,
+	};
+});
+
+const payloadJson = JSON.stringify({
+	viewBoxes: {
+		withHub: { w: FULL_W, h: SVG_H },
+		libsOnly: { w: LIBS_W, h: SVG_H },
+	},
+	nodeBox: { w: NODE_W, h: NODE_H },
+	memberCount: graph.memberCount,
+	libEdgeCount: edges.length,
+	hubInputCount: hubEdges.length,
+	maxDepth,
+	nodes: posByKey,
+});
+---
+
+<div class="not-content sg-shell" data-structural-graph data-show-hub="true">
+	<div class="sr-only" aria-live="polite" aria-atomic="true" data-sg-live></div>
+
+	<div class="sg-bar">
+		<div class="sg-bar-copy">
+			<div class="sg-title-line">
+				<h3 class="sg-title">Ecosystem dependency hierarchy</h3>
+				<span class="sg-pill" data-sg-pill>
+					{graph.memberCount} libraries · {edges.length} edges (+ optional hub: {hubEdges.length} inputs)
+				</span>
+			</div>
+			<p class="sg-sub">
+				Left to right by dependency depth (rank 0 has no Gen dependencies; arrows point from a library to what builds on it). The optional Gen hub on the right bundles all {graph.memberCount} libraries when you want them together.
+			</p>
+		</div>
+
+		<div class="sg-controls" role="toolbar" aria-label="Graph view controls">
+			<button type="button" class="sg-btn" data-sg-action="toggle-hub" aria-pressed="true" title="Show or hide the optional Gen hub column">
+				Gen hub
+			</button>
+			<button type="button" class="sg-btn" data-sg-zoom="out" aria-label="Zoom out" title="Zoom out">−</button>
+			<button type="button" class="sg-btn" data-sg-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
+			<button type="button" class="sg-btn" data-sg-action="fit" title="Reset view to fit graph">Fit</button>
+			<button type="button" class="sg-btn" data-sg-action="focus" disabled title="Zoom to selected library and its connections">Focus</button>
+			<button type="button" class="sg-btn" data-sg-action="expand" aria-pressed="false" title="Open wider view">Expand</button>
+			<button type="button" class="sg-btn sg-btn--accent" data-sg-action="clear" hidden>Clear</button>
+		</div>
+	</div>
+
+	<div class="sg-stage-wrap" data-sg-stage-wrap>
+		<div class="sg-stage" data-sg-stage>
+			<svg
+				class="sg-svg"
+				data-sg-svg
+				viewBox={`0 0 ${FULL_W} ${SVG_H}`}
+				role="img"
+				aria-label="Directed dependency hierarchy of all 23 Gen libraries across 7 dependency ranks, with optional Gen hub column"
+			>
+				<defs>
+					<marker id="sg-arrow-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+						<path d="M 1 1.5 L 9 5 L 1 8.5 z" class="sg-marker-direct" />
+					</marker>
+					<marker id="sg-arrow-trans" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+						<path d="M 1 1.5 L 9 5 L 1 8.5 z" class="sg-marker-trans" />
+					</marker>
+					<marker id="sg-arrow-usedby" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+						<path d="M 1 1.5 L 9 5 L 1 8.5 z" class="sg-marker-usedby" />
+					</marker>
+				</defs>
+
+				<g class="sg-orientation" aria-hidden="true">
+					<text x={PAD_X} y="16" class="sg-orient-text">Foundations (no Gen deps)</text>
+					<text x={LIBS_W / 2} y="16" text-anchor="middle" class="sg-orient-text">A → B means B depends on A</text>
+					<text x={LIBS_W - PAD_X} y="16" text-anchor="end" class="sg-orient-text">Top-level libraries</text>
+					<line x1={PAD_X} y1="23" x2={LIBS_W - PAD_X} y2="23" class="sg-orient-rule" />
+				</g>
+
+				<g class="sg-hub-chrome" data-sg-hub-el aria-hidden="true">
+					<line x1={HUB_X - HUB_GAP / 2} y1="8" x2={HUB_X - HUB_GAP / 2} y2={BOT_Y} class="sg-hub-divider" />
+					<text x={hubNode.cx} y="16" text-anchor="middle" class="sg-orient-text">Optional bundle</text>
+					<text x={hubNode.cx} y="40" text-anchor="middle" class="sg-col-label sg-col-label--hub">Gen hub (1)</text>
+				</g>
+
+				<g class="sg-col-headers" aria-hidden="true">
+					{columns.map((col) => (
+						<text x={col.cx} y="40" text-anchor="middle" class="sg-col-label">
+							Rank {col.rank} ({col.count})
+						</text>
+					))}
+				</g>
+
+				<g class="sg-edges" data-sg-edges>
+					{hubEdges.map((e) => (
+						<path
+							class="sg-edge sg-edge--hub"
+							data-sg-edge={e.id}
+							data-sg-hub-el
+							data-src={e.source}
+							data-tgt={e.target}
+							data-hub-edge="true"
+							data-span="long"
+							data-state="idle"
+							d={e.d}
+						/>
+					))}
+					{edges.map((e) => (
+						<path
+							class="sg-edge"
+							data-sg-edge={e.id}
+							data-src={e.source}
+							data-tgt={e.target}
+							data-hub-edge="false"
+							data-span={e.span > 2 ? 'long' : e.span === 2 ? 'mid' : 'near'}
+							data-state="idle"
+							d={e.d}
+						/>
+					))}
+				</g>
+
+				<g class="sg-nodes" data-sg-nodes>
+					{columns.flatMap((col) =>
+						col.nodes.map((n) => (
+							<g
+								class="sg-node"
+								data-sg-node={n.key}
+								data-state="idle"
+								tabindex="0"
+								role="button"
+								aria-pressed="false"
+								aria-label={`${n.name}, rank ${n.depth}, ${n.dependsOn.length} direct dependencies, used by ${n.directDependents.length}`}
+							>
+								<title>{`${n.name} (rank ${n.depth} · ${n.layerLabel}): ${n.what}`}</title>
+								<rect class="sg-node-box" x={n.x} y={n.y} width={NODE_W} height={NODE_H} rx="6" />
+								<circle class="sg-node-dot" cx={n.x + 9} cy={n.cy} r="3" />
+								<text class="sg-node-label" x={n.x + 17} y={n.cy + 4.5}>{n.label}</text>
+							</g>
+						)),
+					)}
+					<g
+						class="sg-node sg-node--hub"
+						data-sg-node="gen"
+						data-sg-hub-el
+						data-state="idle"
+						tabindex="0"
+						role="button"
+						aria-pressed="false"
+						aria-label={`Optional Gen hub, bundles all ${graph.memberCount} Gen libraries`}
+					>
+						<title>{`gen (optional hub): pins and exposes all ${graph.memberCount} Gen libraries under inputs.gen.lib.roster`}</title>
+						<rect class="sg-node-box sg-node-box--hub" x={hubNode.x} y={hubNode.y} width={HUB_W} height="40" rx="7" />
+						<circle class="sg-node-dot" cx={hubNode.x + 10} cy={hubNode.cy} r="3.2" />
+						<text class="sg-node-label" x={hubNode.x + 19} y={hubNode.cy + 4.5}>{hubNode.label}</text>
+					</g>
+				</g>
+			</svg>
+		</div>
+	</div>
+
+	<div class="sg-mobile-picker">
+		<label class="sg-picker-label" for="sg-mobile-select">Jump to a library:</label>
+		<select id="sg-mobile-select" class="sg-picker-select" data-sg-select>
+			<option value="">All 23 libraries (full hierarchy)</option>
+			{columns.map((col) => (
+				<optgroup label={`Rank ${col.rank} (${col.count})`}>
+					{col.nodes.map((n) => (
+						<option value={n.key}>{n.name} — {n.layerLabel}</option>
+					))}
+				</optgroup>
+			))}
+			<optgroup label="Optional bundle">
+				<option value="gen">gen (hub) — all 23 libraries</option>
+			</optgroup>
+		</select>
+	</div>
+
+	<div class="sg-detail" data-sg-detail role="region" aria-label="Selected library hierarchy details" hidden />
+
+	<div class="sg-legend" aria-label="Graph legend">
+		<span class="sg-leg-item"><span class="sg-leg-line sg-leg-line--direct" aria-hidden="true" /> Direct dependency</span>
+		<span class="sg-leg-item"><span class="sg-leg-line sg-leg-line--trans" aria-hidden="true" /> Transitive dependency</span>
+		<span class="sg-leg-item"><span class="sg-leg-line sg-leg-line--usedby" aria-hidden="true" /> Used by (direct)</span>
+		<span class="sg-leg-note">Drag to pan when zoomed · Press Esc to clear</span>
+	</div>
+
+	<script type="application/json" data-sg-payload set:html={payloadJson} />
+</div>
+
+<script>
+	interface NodeInfo {
+		key: string; label: string; name: string; isHub?: boolean; depth: number; layerLabel: string;
+		x: number; y: number; cx: number; cy: number;
+		what: string; hubPath: string;
+		dependsOn: string[]; transitiveDeps: string[]; directDependents: string[];
+		featureHref: string; featureLabel: string; repoUrl: string;
+	}
+	interface Payload {
+		viewBoxes: { withHub: { w: number; h: number }; libsOnly: { w: number; h: number } };
+		nodeBox: { w: number; h: number };
+		memberCount: number; libEdgeCount: number; hubInputCount: number; maxDepth: number;
+		nodes: Record<string, NodeInfo>;
+	}
+
+	const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+	function initStructuralGraph(root: HTMLElement) {
+		if (root.dataset.sgBound === '1') return;
+		root.dataset.sgBound = '1';
+		const raw = root.querySelector<HTMLScriptElement>('[data-sg-payload]')?.textContent;
+		if (!raw) return;
+		const data = JSON.parse(raw) as Payload;
+
+		const svg = root.querySelector<SVGSVGElement>('[data-sg-svg]');
+		const stageWrap = root.querySelector<HTMLElement>('[data-sg-stage-wrap]');
+		const stage = root.querySelector<HTMLElement>('[data-sg-stage]');
+		const detailEl = root.querySelector<HTMLElement>('[data-sg-detail]');
+		const liveEl = root.querySelector<HTMLElement>('[data-sg-live]');
+		const pillEl = root.querySelector<HTMLElement>('[data-sg-pill]');
+		const selectEl = root.querySelector<HTMLSelectElement>('[data-sg-select]');
+		const hubToggleBtn = root.querySelector<HTMLButtonElement>('[data-sg-action="toggle-hub"]');
+		const clearBtn = root.querySelector<HTMLButtonElement>('[data-sg-action="clear"]');
+		const focusBtn = root.querySelector<HTMLButtonElement>('[data-sg-action="focus"]');
+		const expandBtn = root.querySelector<HTMLButtonElement>('[data-sg-action="expand"]');
+		const nodeEls = [...root.querySelectorAll<SVGGElement>('[data-sg-node]')];
+		const edgeEls = [...root.querySelectorAll<SVGPathElement>('[data-sg-edge]')];
+		if (!svg) return;
+
+		let showHub = true;
+		let selected = '';
+		let hovered = '';
+		let expanded = false;
+		let modalDialog: HTMLDialogElement | null = null;
+		let placeholder: Comment | null = null;
+		const baseBox = () => (showHub ? data.viewBoxes.withHub : data.viewBoxes.libsOnly);
+		let vb = { x: 0, y: 0, w: baseBox().w, h: baseBox().h };
+
+		const centerScrollOnNode = (key: string) => {
+			if (!stageWrap || !svg) return;
+			const lib = data.nodes[key];
+			if (!lib) return;
+			const svgRect = svg.getBoundingClientRect();
+			if (!svgRect.width) return;
+			const relX = (lib.cx - vb.x) / vb.w;
+			const targetPx = relX * svgRect.width;
+			stageWrap.scrollLeft = Math.max(0, Math.round(targetPx - stageWrap.clientWidth / 2));
+		};
+
+		const applyViewBox = () => {
+			svg.setAttribute('viewBox', `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+			const zoomed = vb.w < baseBox().w - 2;
+			if (stage) stage.dataset.zoomed = zoomed ? 'true' : 'false';
+		};
+
+		const clampViewBox = (next: typeof vb) => {
+			const base = baseBox();
+			const minW = 280;
+			const maxW = base.w;
+			const w = Math.max(minW, Math.min(maxW, next.w));
+			const h = (w / base.w) * base.h;
+			const maxX = Math.max(0, base.w - w);
+			const maxY = Math.max(0, base.h - h);
+			return {
+				x: Math.max(0, Math.min(maxX, next.x)),
+				y: Math.max(0, Math.min(maxY, next.y)),
+				w,
+				h,
+			};
+		};
+
+		const zoomBy = (factor: number) => {
+			const base = baseBox();
+			const cx = vb.x + vb.w / 2;
+			const cy = vb.y + vb.h / 2;
+			const nw = vb.w * factor;
+			const nh = (nw / base.w) * base.h;
+			vb = clampViewBox({ x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh });
+			applyViewBox();
+		};
+
+		const resetFit = () => {
+			const base = baseBox();
+			vb = { x: 0, y: 0, w: base.w, h: base.h };
+			applyViewBox();
+		};
+
+		const focusKey = (key: string) => {
+			const lib = data.nodes[key];
+			if (!lib) return;
+			if (lib.isHub) {
+				resetFit();
+				return;
+			}
+			const keys = [key, ...lib.dependsOn, ...lib.directDependents];
+			let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+			for (const k of keys) {
+				const n = data.nodes[k];
+				if (!n) continue;
+				minX = Math.min(minX, n.x);
+				maxX = Math.max(maxX, n.x + data.nodeBox.w);
+				minY = Math.min(minY, n.y);
+				maxY = Math.max(maxY, n.y + data.nodeBox.h);
+			}
+			const base = baseBox();
+			const padX = 56, padY = 42;
+			const boxW = Math.max(360, maxX - minX + padX * 2);
+			const boxH = Math.max(170, maxY - minY + padY * 2);
+			const ratio = base.w / base.h;
+			const w = Math.min(base.w, Math.max(boxW, boxH * ratio));
+			const h = w / ratio;
+			const cx = (minX + maxX) / 2;
+			const cy = (minY + maxY) / 2;
+			vb = clampViewBox({ x: cx - w / 2, y: cy - h / 2, w, h });
+			applyViewBox();
+			requestAnimationFrame(() => centerScrollOnNode(key));
+		};
+
+		const chipHtml = (keys: string[], empty: string) =>
+			keys.length === 0
+				? `<span class="sg-empty">${esc(empty)}</span>`
+				: `<div class="sg-chips">${keys.map((k) => `<button type="button" class="sg-chip" data-sg-jump="${esc(k)}">${esc(data.nodes[k]?.name ?? `gen-${k}`)}</button>`).join('')}</div>`;
+
+		function renderDetail() {
+			if (!detailEl) return;
+			if (!selected || !data.nodes[selected]) {
+				detailEl.hidden = true;
+				detailEl.innerHTML = '';
+				return;
+			}
+			const lib = data.nodes[selected];
+			if (lib.isHub) {
+				detailEl.innerHTML = `
+					<div class="sg-detail-head">
+						<div class="sg-detail-title-wrap">
+							<h4 class="sg-detail-title"><code>github:sini/gen</code></h4>
+							<span class="sg-detail-badge">Optional hub · ${data.hubInputCount} roster inputs · 0 nixpkgs.lib</span>
+						</div>
+						<div class="sg-detail-links">
+							<a href="${esc(lib.featureHref)}">${esc(lib.featureLabel)} →</a>
+							<a href="${esc(lib.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub &#x2197;&#xFE0E;</a>
+						</div>
+					</div>
+					<p class="sg-detail-desc">Optional umbrella repository that pins and exposes all ${data.memberCount} Gen libraries under <code>${esc(lib.hubPath)}</code>. You can depend on any single library directly without taking the hub.</p>`;
+				detailEl.hidden = false;
+				return;
+			}
+			const indirect = lib.transitiveDeps.filter((d) => !lib.dependsOn.includes(d));
+			const total = lib.transitiveDeps.length + 1;
+			const summary = lib.transitiveDeps.length === 0
+				? 'Rank 0 foundation library — requires no other Gen libraries or nixpkgs.lib.'
+				: `Rank ${lib.depth} — needs ${lib.dependsOn.length} directly and ${indirect.length} transitively (${total} of ${data.memberCount} libraries in total, without nixpkgs.lib).`;
+
+			detailEl.innerHTML = `
+				<div class="sg-detail-head">
+					<div class="sg-detail-title-wrap">
+						<h4 class="sg-detail-title"><code>${esc(lib.name)}</code></h4>
+						<span class="sg-detail-badge">Rank ${lib.depth} · ${esc(lib.layerLabel)}</span>
+					</div>
+					<div class="sg-detail-links">
+						<a href="${esc(lib.featureHref)}">Read ${esc(lib.featureLabel)} →</a>
+						<a href="${esc(lib.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub &#x2197;&#xFE0E;</a>
+					</div>
+				</div>
+				<p class="sg-detail-desc">${esc(lib.what.charAt(0).toUpperCase() + lib.what.slice(1))}. ${esc(summary)} Optional hub path: <code>${esc(lib.hubPath)}</code>.</p>
+				<div class="sg-detail-cols">
+					<div>
+						<span class="sg-col-head">Direct dependencies (${lib.dependsOn.length})</span>
+						${chipHtml(lib.dependsOn, 'None — foundation')}
+					</div>
+					<div>
+						<span class="sg-col-head">Transitive dependencies (${indirect.length})</span>
+						${chipHtml(indirect, 'None')}
+					</div>
+					<div>
+						<span class="sg-col-head">Used by directly (${lib.directDependents.length})</span>
+						${chipHtml(lib.directDependents, 'Top-level library')}
+					</div>
+				</div>`;
+			detailEl.hidden = false;
+		}
+
+		function sync(announce = '') {
+			root.dataset.showHub = showHub ? 'true' : 'false';
+			if (hubToggleBtn) hubToggleBtn.setAttribute('aria-pressed', showHub ? 'true' : 'false');
+			if (pillEl) {
+				pillEl.textContent = showHub
+					? `${data.memberCount} libraries · ${data.libEdgeCount} edges (+ optional hub: ${data.hubInputCount} inputs)`
+					: `${data.memberCount} libraries · ${data.libEdgeCount} edges · 0 nixpkgs.lib`;
+			}
+
+			const active = selected || hovered;
+			const lib = active ? data.nodes[active] : null;
+			const isHubActive = Boolean(lib?.isHub);
+			const directSet = new Set(lib?.dependsOn ?? []);
+			const transSet = new Set(lib?.transitiveDeps ?? []);
+			const usedBySet = new Set(lib?.directDependents ?? []);
+
+			for (const el of nodeEls) {
+				const k = el.dataset.sgNode ?? '';
+				let st = 'idle';
+				if (active) {
+					if (k === active) st = 'selected';
+					else if (isHubActive) st = 'direct';
+					else if (k === 'gen') st = 'dim';
+					else if (directSet.has(k)) st = 'direct';
+					else if (transSet.has(k)) st = 'trans';
+					else if (usedBySet.has(k)) st = 'usedby';
+					else st = 'dim';
+				}
+				el.dataset.state = st;
+				el.setAttribute('aria-pressed', k === selected ? 'true' : 'false');
+			}
+
+			for (const el of edgeEls) {
+				const src = el.dataset.src ?? '';
+				const tgt = el.dataset.tgt ?? '';
+				const isHubEdge = el.dataset.hubEdge === 'true';
+				let st = 'idle';
+				if (active) {
+					if (isHubEdge) {
+						st = isHubActive ? 'direct' : 'dim';
+					} else if (isHubActive) {
+						st = 'dim';
+					} else if (src === active && directSet.has(tgt)) {
+						st = 'direct';
+					} else if (transSet.has(src) && transSet.has(tgt)) {
+						st = 'trans';
+					} else if (tgt === active && usedBySet.has(src)) {
+						st = 'usedby';
+					} else {
+						st = 'dim';
+					}
+				}
+				el.dataset.state = st;
+				el.removeAttribute('marker-end');
+				if (st === 'direct' && !isHubEdge) el.setAttribute('marker-end', 'url(#sg-arrow-direct)');
+				else if (st === 'trans') el.setAttribute('marker-end', 'url(#sg-arrow-trans)');
+				else if (st === 'usedby') el.setAttribute('marker-end', 'url(#sg-arrow-usedby)');
+			}
+
+			if (clearBtn) clearBtn.hidden = !selected;
+			if (focusBtn) focusBtn.disabled = !selected || isHubActive;
+			if (selectEl) selectEl.value = selected;
+
+			renderDetail();
+
+			if (announce && liveEl) {
+				liveEl.textContent = '';
+				queueMicrotask(() => { liveEl.textContent = announce; });
+			}
+		}
+
+		const selectLibrary = (key: string, autoFocus = false) => {
+			if (key === 'gen' && !showHub) {
+				showHub = true;
+				resetFit();
+			}
+			selected = selected === key ? '' : key;
+			hovered = '';
+			const lib = data.nodes[selected];
+			sync(
+				lib
+					? lib.isHub
+						? `Selected optional Gen hub (${data.hubInputCount} roster inputs).`
+						: `Selected ${lib.name} at rank ${lib.depth}: ${lib.dependsOn.length} direct dependencies, ${lib.transitiveDeps.length} total, used by ${lib.directDependents.length}.`
+					: 'Cleared graph selection.',
+			);
+			if (selected && autoFocus) focusKey(selected);
+			else if (!selected) resetFit();
+		};
+
+		nodeEls.forEach((el) => {
+			const k = el.dataset.sgNode ?? '';
+			el.addEventListener('click', () => selectLibrary(k, false));
+			el.addEventListener('dblclick', () => {
+				selected = k;
+				hovered = '';
+				sync(`Focused ${data.nodes[k]?.name ?? k}.`);
+				focusKey(k);
+			});
+			el.addEventListener('keydown', (ev) => {
+				if (ev.key === 'Enter' || ev.key === ' ') {
+					ev.preventDefault();
+					selectLibrary(k, false);
+				}
+			});
+			el.addEventListener('mouseenter', () => {
+				if (!selected) { hovered = k; sync(); }
+			});
+			el.addEventListener('mouseleave', () => {
+				if (!selected && hovered === k) { hovered = ''; sync(); }
+			});
+		});
+
+		root.addEventListener('click', (ev) => {
+			const jump = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-sg-jump]');
+			if (jump?.dataset.sgJump) {
+				const k = jump.dataset.sgJump;
+				selected = k;
+				hovered = '';
+				sync(`Selected ${data.nodes[k]?.name ?? k}.`);
+				root.querySelector<SVGGElement>(`[data-sg-node="${k}"]`)?.focus({ preventScroll: true });
+			}
+		});
+
+		selectEl?.addEventListener('change', () => {
+			const k = selectEl.value;
+			if (k === 'gen' && !showHub) showHub = true;
+			selected = k;
+			hovered = '';
+			sync(k ? `Selected ${data.nodes[k]?.name ?? k}.` : 'Showing all 23 libraries.');
+			if (k) focusKey(k);
+			else resetFit();
+		});
+
+		hubToggleBtn?.addEventListener('click', () => {
+			showHub = !showHub;
+			if (!showHub && selected === 'gen') selected = '';
+			resetFit();
+			sync(showHub ? 'Showing optional Gen hub column.' : 'Hiding optional Gen hub column.');
+		});
+
+		root.querySelector('[data-sg-zoom="in"]')?.addEventListener('click', () => zoomBy(0.76));
+		root.querySelector('[data-sg-zoom="out"]')?.addEventListener('click', () => zoomBy(1.32));
+		root.querySelector('[data-sg-action="fit"]')?.addEventListener('click', resetFit);
+		focusBtn?.addEventListener('click', () => { if (selected) focusKey(selected); });
+		clearBtn?.addEventListener('click', () => {
+			selected = ''; hovered = '';
+			resetFit();
+			sync('Cleared selection.');
+		});
+
+		const setExpanded = (next: boolean) => {
+			if (expanded === next) return;
+			expanded = next;
+			root.dataset.expanded = expanded ? 'true' : 'false';
+			if (expandBtn) {
+				expandBtn.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+				expandBtn.textContent = expanded ? 'Close wide view' : 'Expand';
+			}
+			if (expanded) {
+				if (!modalDialog) {
+					modalDialog = document.createElement('dialog');
+					modalDialog.className = 'sg-dialog';
+					modalDialog.addEventListener('cancel', (ev) => {
+						ev.preventDefault();
+						setExpanded(false);
+					});
+					modalDialog.addEventListener('click', (ev) => {
+						if (ev.target === modalDialog) setExpanded(false);
+					});
+					document.body.appendChild(modalDialog);
+				}
+				placeholder = document.createComment('sg-placeholder');
+				root.parentNode?.insertBefore(placeholder, root);
+				modalDialog.appendChild(root);
+				modalDialog.showModal();
+			} else {
+				if (placeholder?.parentNode) {
+					placeholder.parentNode.insertBefore(root, placeholder);
+					placeholder.remove();
+					placeholder = null;
+				}
+				if (modalDialog?.open) modalDialog.close();
+				expandBtn?.focus({ preventScroll: true });
+			}
+		};
+
+		expandBtn?.addEventListener('click', () => setExpanded(!expanded));
+
+		let dragging = false;
+		let startPt = { x: 0, y: 0, vbX: 0, vbY: 0 };
+		svg.addEventListener('pointerdown', (ev) => {
+			if (vb.w >= baseBox().w - 2) return;
+			if ((ev.target as Element)?.closest('[data-sg-node]')) return;
+			dragging = true;
+			svg.setPointerCapture(ev.pointerId);
+			startPt = { x: ev.clientX, y: ev.clientY, vbX: vb.x, vbY: vb.y };
+		});
+		svg.addEventListener('pointermove', (ev) => {
+			if (!dragging) return;
+			const rect = svg.getBoundingClientRect();
+			if (!rect.width || !rect.height) return;
+			const dx = ((ev.clientX - startPt.x) / rect.width) * vb.w;
+			const dy = ((ev.clientY - startPt.y) / rect.height) * vb.h;
+			vb = clampViewBox({ x: startPt.vbX - dx, y: startPt.vbY - dy, w: vb.w, h: vb.h });
+			applyViewBox();
+		});
+		svg.addEventListener('pointerup', () => { dragging = false; });
+		svg.addEventListener('pointercancel', () => { dragging = false; });
+
+		svg.addEventListener('wheel', (ev) => {
+			if (!ev.ctrlKey && !ev.metaKey) return;
+			ev.preventDefault();
+			zoomBy(ev.deltaY > 0 ? 1.15 : 0.87);
+		}, { passive: false });
+
+		document.addEventListener('keydown', (ev) => {
+			if (ev.key !== 'Escape') return;
+			if (expanded) {
+				setExpanded(false);
+			} else if (selected && root.contains(document.activeElement)) {
+				selected = ''; hovered = '';
+				resetFit();
+				sync('Cleared selection.');
+			}
+		});
+
+		applyViewBox();
+		sync();
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-structural-graph]').forEach(initStructuralGraph);
+</script>
+
+<style>
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+	.sg-shell {
+		margin-block: 1.25rem 1.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-inline-start: 3px solid color-mix(in srgb, var(--sl-color-text-accent) 70%, transparent);
+		border-radius: 0.75rem;
+		background: var(--sl-color-gray-7);
+		overflow: hidden;
+		color: var(--sl-color-gray-2);
+	}
+	.sg-shell [hidden] { display: none !important; }
+	.sg-shell[data-show-hub='false'] [data-sg-hub-el] { display: none; }
+
+	:global(dialog.sg-dialog) {
+		width: min(94vw, 1360px);
+		max-width: none;
+		max-height: 92vh;
+		padding: 0;
+		margin: auto;
+		border: 0;
+		border-radius: 0.75rem;
+		background: transparent;
+		overflow: visible;
+	}
+	:global(dialog.sg-dialog::backdrop) {
+		background: color-mix(in srgb, var(--sl-color-black) 78%, transparent);
+		backdrop-filter: blur(4px);
+	}
+	.sg-shell[data-expanded='true'] {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		max-height: 92vh;
+		box-shadow: 0 24px 60px color-mix(in srgb, var(--sl-color-black) 75%, transparent);
+		border-color: var(--sl-color-text-accent);
+	}
+	.sg-shell[data-expanded='true'] .sg-stage-wrap { flex: 1 1 auto; overflow: auto; }
+	.sg-shell[data-expanded='true'] .sg-stage { width: 100%; min-width: 0; }
+	.sg-shell[data-expanded='true'] .sg-svg { max-height: 54vh; width: auto; max-width: 100%; margin-inline: auto; }
+
+	.sg-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.6rem 1rem;
+		padding: 0.9rem 1.15rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+		background: color-mix(in srgb, var(--sl-color-black) 38%, var(--sl-color-gray-7));
+	}
+	.sg-bar-copy { display: grid; gap: 0.25rem; min-width: 0; flex: 1 1 20rem; }
+	.sg-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.65rem; }
+	.sg-title { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--sl-color-white); letter-spacing: -0.01em; }
+	.sg-pill {
+		font: 600 0.72rem/1.3 var(--__sl-font-mono);
+		padding: 0.12rem 0.5rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--sl-color-text-accent) 45%, var(--sl-color-gray-5));
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-accent-high);
+	}
+	.sg-sub { margin: 0; font-size: 0.81rem; line-height: 1.48; color: var(--sl-color-gray-3); }
+
+	.sg-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; flex-shrink: 0; }
+	.sg-btn {
+		appearance: none;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.4rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-gray-1);
+		font: 600 0.75rem/1.2 var(--__sl-font);
+		padding: 0.32rem 0.58rem;
+		min-width: 1.9rem;
+		cursor: pointer;
+	}
+	.sg-btn:hover:not(:disabled) { border-color: var(--sl-color-text-accent); color: var(--sl-color-white); }
+	.sg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+	.sg-btn[aria-pressed='true'], .sg-btn--accent {
+		border-color: var(--sl-color-text-accent);
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-accent-high);
+	}
+
+	.sg-stage-wrap {
+		background: var(--sl-color-black);
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+	.sg-stage { width: 100%; min-width: 44rem; padding: 0.45rem 0.3rem 0.3rem; }
+	.sg-stage[data-zoomed='true'] .sg-svg { cursor: grab; }
+	.sg-svg { display: block; width: 100%; height: auto; user-select: none; }
+
+	.sg-orient-text { fill: var(--sl-color-gray-3); font: 600 10.5px/1 var(--__sl-font); }
+	.sg-orient-rule { stroke: var(--sl-color-gray-5); stroke-width: 1; opacity: 0.55; }
+	.sg-hub-divider { stroke: var(--sl-color-gray-5); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
+	.sg-col-label { fill: var(--sl-color-gray-2); font: 700 11px/1 var(--__sl-font-mono); }
+	.sg-col-label--hub { fill: var(--sl-color-text-accent); }
+
+	.sg-marker-direct { fill: var(--sl-color-text-accent); }
+	.sg-marker-trans { fill: color-mix(in srgb, var(--sl-color-text-accent) 75%, var(--sl-color-gray-2)); }
+	.sg-marker-usedby { fill: var(--sl-color-white); }
+
+	.sg-edge { fill: none; transition: opacity 120ms ease; }
+	.sg-edge[data-state='idle'][data-span='near'] { stroke: var(--sl-color-gray-4); stroke-width: 1.25; opacity: 0.46; }
+	.sg-edge[data-state='idle'][data-span='mid'] { stroke: var(--sl-color-gray-4); stroke-width: 1.05; opacity: 0.28; }
+	.sg-edge[data-state='idle'][data-span='long'] { stroke: var(--sl-color-gray-4); stroke-width: 0.9; opacity: 0.14; }
+	.sg-edge--hub[data-state='idle'] { stroke: var(--sl-color-gray-4); stroke-width: 0.85; stroke-dasharray: 3 3; opacity: 0.12; }
+	.sg-edge[data-state='direct'] { stroke: var(--sl-color-text-accent); stroke-width: 2.2; opacity: 1; }
+	.sg-edge--hub[data-state='direct'] { stroke: var(--sl-color-text-accent); stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.82; }
+	.sg-edge[data-state='trans'] { stroke: color-mix(in srgb, var(--sl-color-text-accent) 78%, var(--sl-color-gray-2)); stroke-width: 1.55; stroke-dasharray: 5 3; opacity: 0.92; }
+	.sg-edge[data-state='usedby'] { stroke: var(--sl-color-white); stroke-width: 2; opacity: 0.95; }
+	.sg-edge[data-state='dim'] { stroke: var(--sl-color-gray-5); stroke-width: 0.8; opacity: 0.06; }
+
+	.sg-node { cursor: pointer; outline: none; }
+	.sg-node:focus-visible .sg-node-box { stroke: var(--sl-color-text-accent); stroke-width: 2.6; }
+	.sg-node-box { fill: var(--sl-color-gray-7); stroke: var(--sl-color-gray-5); stroke-width: 1.35; }
+	.sg-node-box--hub { stroke-dasharray: 5 3; stroke: color-mix(in srgb, var(--sl-color-text-accent) 65%, var(--sl-color-gray-4)); }
+	.sg-node-dot { fill: var(--sl-color-text-accent); }
+	.sg-node-label { fill: var(--sl-color-white); font: 700 12.8px/1 var(--__sl-font-mono); font-variant-ligatures: none; }
+
+	.sg-node:hover .sg-node-box { stroke: var(--sl-color-text-accent); }
+	.sg-node[data-state='selected'] .sg-node-box { fill: var(--sl-color-text-accent); stroke: var(--sl-color-text-accent); stroke-width: 2.2; stroke-dasharray: none; }
+	.sg-node[data-state='selected'] .sg-node-dot { fill: var(--sl-color-text-invert); }
+	.sg-node[data-state='selected'] .sg-node-label { fill: var(--sl-color-text-invert); }
+
+	.sg-node[data-state='direct'] .sg-node-box { fill: var(--sl-color-accent-low); stroke: var(--sl-color-text-accent); stroke-width: 1.9; }
+	.sg-node[data-state='direct'] .sg-node-dot { fill: var(--sl-color-accent-high); }
+	.sg-node[data-state='direct'] .sg-node-label { fill: var(--sl-color-accent-high); }
+
+	.sg-node[data-state='trans'] .sg-node-box { fill: color-mix(in srgb, var(--sl-color-accent-low) 55%, var(--sl-color-gray-7)); stroke: var(--sl-color-text-accent); stroke-width: 1.4; stroke-dasharray: 4 2.5; }
+	.sg-node[data-state='trans'] .sg-node-dot { fill: var(--sl-color-text-accent); }
+	.sg-node[data-state='trans'] .sg-node-label { fill: var(--sl-color-gray-1); }
+
+	.sg-node[data-state='usedby'] .sg-node-box { fill: color-mix(in srgb, var(--sl-color-white) 10%, var(--sl-color-gray-7)); stroke: var(--sl-color-white); stroke-width: 1.8; }
+	.sg-node[data-state='usedby'] .sg-node-dot { fill: var(--sl-color-white); }
+	.sg-node[data-state='usedby'] .sg-node-label { fill: var(--sl-color-white); }
+
+	.sg-node[data-state='dim'] { opacity: 0.24; }
+	.sg-node[data-state='dim']:hover { opacity: 0.85; }
+
+	.sg-mobile-picker {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem 0.7rem;
+		padding: 0.65rem 1.15rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		background: color-mix(in srgb, var(--sl-color-black) 20%, var(--sl-color-gray-7));
+	}
+	.sg-picker-label { font-size: 0.78rem; font-weight: 600; color: var(--sl-color-gray-2); }
+	.sg-picker-select {
+		flex: 1 1 14rem;
+		max-width: 24rem;
+		padding: 0.34rem 0.55rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.4rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: 500 0.8rem/1.3 var(--__sl-font-mono);
+	}
+
+	.sg-detail {
+		padding: 0.9rem 1.15rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-black);
+	}
+	.sg-shell :global(.sg-detail-head) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem 0.9rem; margin-bottom: 0.4rem; }
+	.sg-shell :global(.sg-detail-title-wrap) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+	.sg-shell :global(.sg-detail-title) { margin: 0; font-size: 0.98rem; color: var(--sl-color-white); }
+	.sg-shell :global(.sg-detail-title code) { font-family: var(--__sl-font-mono); background: none; padding: 0; color: inherit; }
+	.sg-shell :global(.sg-detail-badge) { font: 600 0.72rem/1.2 var(--__sl-font-mono); padding: 0.12rem 0.45rem; border-radius: 999px; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-7); color: var(--sl-color-gray-2); }
+	.sg-shell :global(.sg-detail-links) { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.81rem; }
+	.sg-shell :global(.sg-detail-links a) { font-weight: 600; color: var(--sl-color-text-accent); text-decoration: none; }
+	.sg-shell :global(.sg-detail-links a:hover) { text-decoration: underline; text-underline-offset: 0.2em; }
+	.sg-shell :global(.sg-detail-desc) { margin: 0 0 0.65rem; font-size: 0.82rem; line-height: 1.5; color: var(--sl-color-gray-2); }
+	.sg-shell :global(.sg-detail-desc code) { font-family: var(--__sl-font-mono); font-size: 0.76rem; padding: 0.04rem 0.28rem; border-radius: 0.25rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-7); color: var(--sl-color-gray-1); }
+	.sg-shell :global(.sg-detail-cols) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem 1rem; }
+	.sg-shell :global(.sg-col-head) { display: block; margin-bottom: 0.3rem; font-size: 0.72rem; font-weight: 600; color: var(--sl-color-gray-3); }
+	.sg-shell :global(.sg-chips) { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+	.sg-shell :global(.sg-chip) {
+		appearance: none;
+		padding: 0.16rem 0.48rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		background: var(--sl-color-gray-7);
+		font: 600 0.73rem/1.3 var(--__sl-font-mono);
+		font-variant-ligatures: none;
+		color: var(--sl-color-white);
+		cursor: pointer;
+	}
+	.sg-shell :global(.sg-chip:hover) { border-color: var(--sl-color-text-accent); color: var(--sl-color-text-accent); }
+	.sg-shell :global(.sg-empty) { font-size: 0.78rem; color: var(--sl-color-gray-3); }
+
+	.sg-legend {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem 0.9rem;
+		padding: 0.58rem 1.15rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		background: color-mix(in srgb, var(--sl-color-black) 26%, var(--sl-color-gray-7));
+		font-size: 0.75rem;
+		color: var(--sl-color-gray-3);
+	}
+	.sg-leg-item { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--sl-color-gray-2); white-space: nowrap; }
+	.sg-leg-line { display: inline-block; width: 1.2rem; height: 0; border-top: 2px solid var(--sl-color-text-accent); }
+	.sg-leg-line--trans { border-top-style: dashed; }
+	.sg-leg-line--usedby { border-top-color: var(--sl-color-white); }
+	.sg-leg-note { margin-inline-start: auto; }
+
+	@media (max-width: 52rem) {
+		.sg-shell :global(.sg-detail-cols) { grid-template-columns: minmax(0, 1fr); }
+		.sg-leg-note { margin-inline-start: 0; flex-basis: 100%; }
+	}
+	@media (max-width: 40rem) {
+		.sg-bar, .sg-mobile-picker, .sg-detail, .sg-legend { padding-inline: 0.85rem; }
+		.sg-stage { min-width: 52rem; }
+	}
+</style>
