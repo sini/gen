@@ -183,8 +183,7 @@ n ∈ {4, 5, 6, 7, 100, 1000}. Its numerator is `resolve` (the live gen-scope `r
 FROZEN at `0db4e737` (`gen-graph-orig` in `ci/flake.nix`, the last revision before resolution moved
 into gen-scope), applied with the gen-prelude its own lock pins (`gen-prelude-orig`), so the denominator
 is frozen in full; its `query { mode = "all"; }` must reach the same nodes in the same order (the byte
-gate). Thunks are gated per n, exactly; allocation is reported only (its old reason, the collector's
-run-to-run jitter, is gone since every cell runs with the collector off, but no alloc gate is built
+gate). Thunks are gated per n, exactly; allocation is reported only (no alloc gate is built
 on this row). A third stack, `witnesses`,
 enumerates every simple path (NR-Cons) and is factorial in n: it runs at n ≤ 7 only, as the row's
 arming control on every run, and must step 6 → 7 by at least ×3 and by more than `resolve` does, or
@@ -711,9 +710,11 @@ fresh run; the workload is never deleted to make it pass.
 
 ### Updating thresholds / workloads
 
-Counters are deterministic per evaluator identity — `nrThunks` always, the attributed bytes and
-`gc.totalBytes` because every cell runs with the collector off and every source sits at a `<hash>-source` store path of one length
-(`perf-bench.sh` header, with the measurements) — so CI host speed does not matter. Across hosts,
+Counters gated for cost are deterministic per evaluator identity — `nrThunks` and evaluator-attributed
+bytes (`ATT`), neither of which depends on disabling GC — with the collector left on unconditionally
+(`env -u GC_DONT_GC`) and every source sitting at a `<hash>-source` store path of one length
+(`perf-bench.sh` header) — so CI host speed does not matter. `gc.totalBytes` is reported distinctly
+beside `ATT` and checked only by the linearity threshold. Across hosts,
 `gc.totalBytes` also needs the host's nix-path kept out: the evaluator stores it on the heap at
 startup, and both its value and the channel it arrives by move later allocations: the CI runner's
 Determinate `extra-nix-path` entry against a workstation's

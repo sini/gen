@@ -14,29 +14,46 @@ import sys
 from fractions import Fraction
 
 ROW = re.compile(r"^\| (\S+) \| (\d+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \|$")
+COLL = re.compile(r"^collection: (\d+) unique cells \((\d+) required\), (\d+) samples \((\d+) required minimum\)\.$")
+ATTR = re.compile(r"^attribution: (.*)$")
 
 
-def table(f):
-    rows, on = {}, False
-    for line in open(f):
+def parse_report(f):
+    rows, on, coll, attr = {}, False, None, None
+    for raw in open(f):
+        line = raw.rstrip("\n")
         if line.startswith("### load"):
             on = True
             continue
         if on and line.startswith("###"):
-            break
-        m = ROW.match(line.rstrip("\n")) if on else None
-        if m:
-            # reading, marginal, state, intercept
-            rows[m.group(1)] = (int(m.group(2)), m.group(5), m.group(6), m.group(7))
-    return rows
+            on = False
+        if on:
+            m = ROW.match(line)
+            if m:
+                # reading, marginal, state, intercept
+                rows[m.group(1)] = (int(m.group(2)), m.group(5), m.group(6), m.group(7))
+        mc = COLL.match(line)
+        if mc:
+            coll = tuple(int(g) for g in mc.groups())
+        ma = ATTR.match(line)
+        if ma:
+            attr = ma.group(1)
+    return rows, coll, attr
 
 
 if len(sys.argv) != 3:
     sys.exit(__doc__)
 try:
-    p, q = table(sys.argv[1]), table(sys.argv[2])
+    (p, p_coll, p_attr), (q, q_coll, q_attr) = parse_report(sys.argv[1]), parse_report(sys.argv[2])
 except OSError as e:
     print(f"load-diff: unreadable: {e}", file=sys.stderr)
+    sys.exit(2)
+for name, coll in ((sys.argv[1], p_coll), (sys.argv[2], q_coll)):
+    if coll is not None and (coll[0] < coll[1] or coll[2] < coll[3]):
+        print(f"load-diff: {name} is incomplete ({coll[0]}/{coll[1]} cells, {coll[2]}/{coll[3]} samples) — UNMEASURED", file=sys.stderr)
+        sys.exit(2)
+if p_attr != q_attr and (p_attr is not None or q_attr is not None):
+    print(f"load-diff: attributed-bytes definitions differ ({p_attr!r} vs {q_attr!r}) — UNMEASURED", file=sys.stderr)
     sys.exit(2)
 if not p or set(p) != set(q) or "startup,t" not in p:
     print("load-diff: the two load tables are unreadable or hold different rows — UNMEASURED", file=sys.stderr)

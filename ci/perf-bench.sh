@@ -32,11 +32,12 @@
 # bound" (0). Precedence: 1/6 over 7/9 over 8 over 10.
 #
 # Injected by the flake app wrapper:
-#   PERF_WORKLOADS    — store path of the workload corpus (ci/perf-bench.nix)
-#   PERF_SRCS         — store path of a .nix attrset mapping lib names → source store paths (BASELINE)
-#   PERF_COMBINATION  — store path of a .json map: key → { store, rev, flakeref, axis }
-#   PERF_STAMP        — store path of ci/perf-bench-stamp.sh, the --update block writer
-#   PERF_HUB_REV      — the hub commit under measurement (`-dirty` for a dirty tree), stamped by --update
+#   PERF_WORKLOADS       — store path of the workload corpus (ci/perf-bench.nix)
+#   PERF_SRCS            — store path of a .nix attrset mapping lib names → source store paths (BASELINE)
+#   PERF_COMBINATION     — store path of a .json map: key → { store, rev, flakeref, axis }
+#   PERF_STAMP           — store path of ci/perf-bench-stamp.sh, the --update block writer
+#   PERF_HUB_REV         — the hub commit under measurement (`-dirty` for a dirty tree), stamped by --update
+#   PERF_NIX_INSTANTIATE — optional path to an alternate nix-instantiate (e.g. Lix); defaults to nix-instantiate on PATH
 #
 # Gates (rationale + baselines: ci/README.md) — every gate reads a DETERMINISTIC evaluator counter:
 #   parity    — pure and ref digests identical for EVERY cell (byte-parity at benchmark scale)
@@ -71,14 +72,13 @@
 # are a lower bound by construction — and that is what §W acceptance is for.
 #
 # cpu is the median of $REPS INTERLEAVED samples: a row's arms are sampled round-robin, one rep of
-# each in turn, never as separate blocks (see run_row). thunk/alloc counters are deterministic per
-# evaluator identity, taken from the last rep. ALLOC is deterministic only because every cell runs
-# with the collector off (GC_DONT_GC, sample_cell) and every source is a `<hash>-source` store path
-# of one length (the `--at path:` arm adds the directory to the store): measured, a collecting cell
-# moved by up to 9,648 B across six runs of one tree (deepSubmodule ref n=1600), and an overlay
-# path's length moved coordMatch coord n=400 by 576 B; with both removed, every rep on one host read
-# the same byte. Across hosts it also needs the host's nix-path pinned empty (NIX_PIN): unpinned, the
-# CI runner and this workstation differed on 4 alloc gates.
+# each in turn, never as separate blocks (see run_row). The garbage collector stays ON
+# unconditionally (`env -u GC_DONT_GC`, sample_cell): deterministic cost gates read `nrThunks` and
+# evaluator-attributed bytes (`ATT`, the sum of the evaluator family's supported attributed-byte
+# fields), neither of which requires disabling GC, while `gc.totalBytes` is reported distinctly as
+# GC allocation and checked only by the linearity threshold. Keeping every source at a `<hash>-source`
+# store path of uniform length (the `--at path:` arm adds the directory to the store) and pinning
+# `nix-path` empty (`NIX_PIN`) keeps path-length allocations identical across hosts.
 
 # ── the combination under test ────────────────────────────────────────────────
 # `--at <member>=<source>` overlays ONE member of the pure-side source set onto the baseline. The
@@ -161,8 +161,9 @@ trap 'rm -rf "$tmp"' EXIT
 # builtins.nixPath is not empty, so a lost NIX_PIN definition fails by name rather than as a 4 KiB
 # drift. Every evaluation goes through nixi, so the pin has one definition and one use; an evaluation
 # that calls nix-instantiate directly is NOT caught by the guard and reds as an unnamed alloc drift.
+NIX_INSTANTIATE=${PERF_NIX_INSTANTIATE:-nix-instantiate}
 NIX_PIN=(--option nix-path '')
-nixi() { nix-instantiate "${NIX_PIN[@]}" "$@"; }
+nixi() { env -u GC_DONT_GC "$NIX_INSTANTIATE" "${NIX_PIN[@]}" "$@"; }
 
 # ── resolve the overlay, WHOLE-CLASS, before anything is collected (exit 4) ────
 # Every entry is validated and fetched here and EVERY failure is named in one message: a partial
@@ -738,7 +739,14 @@ RESOLUTION_SIZES=(4 5 6 7 100 1000)
 RESOLUTION_WITNESSES_SIZES=(4 5 6 7)
 RESOLUTION_WITNESSES_GROWTH_MIN=3.0
 
-declare -A CPU CPU_SAMPLES THUNKS ALLOC DIG ATT
+declare -A CPU CPU_SAMPLES THUNKS ALLOC DIG ATT COLLECTED_CELLS
+SAMPLES_COLLECTED=0
+REQUIRED_CELLS=()
+REQUIRED_SAMPLES=0
+IS_LIX=""
+ATT_FIELDS=(envs list sets values symbols)
+ATT_UNINSTRUMENTED=()
+ATT_LABEL="envs+list+sets+values+symbols"
 declare -A CR TR AR PAR
 CELL_ERRF=""
 CELL_OUT=""
@@ -821,10 +829,10 @@ sample_cell() {
   CELL="workload=$w n=$n stack=$s rep=$rep"
   # errexit fires at the ASSIGNMENT — a failing command substitution carries its own status, so a
   # bare redirect plus a later stats-file test would never be reached. The status is taken by hand.
-  # GC_DONT_GC: the collector off makes `gc.totalBytes` one byte count per tree (header); the
-  # evaluator then warns on stderr that it could not collect before reporting, which is expected.
+  # Leave the collector ON unconditionally (nixi runs under `env -u GC_DONT_GC`): attributed bytes and
+  # thunks do not depend on disabling GC, and collector-off runs are disallowed (den-hoag-xhrv6).
   status=0
-  out=$(GC_DONT_GC=1 NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$statf" nixi --eval --strict \
+  out=$(NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$statf" nixi --eval --strict \
     "$PERF_WORKLOADS" --arg srcs "import $SRCS" \
     --argstr stack "$s" --argstr workload "$w" --arg n "$n" "${order_arg[@]}" 2>"$errf") || status=$?
   CELL_ERRF=$errf
@@ -842,10 +850,14 @@ sample_cell() {
   thunks=$(jq -e '.nrThunks | numbers | select(. > 0)' "$statf") \
     || die_cell "no usable .nrThunks in $statf" "$status" "$errf" "$out"
   att=0
-  for bf in envs list sets values symbols; do
+  for bf in "${ATT_FIELDS[@]}"; do
     bv=$(jq -e ".$bf.bytes | numbers | select(. > 0)" "$statf") \
       || die_cell "the attributed-bytes field .$bf.bytes is zero or absent in $statf: the evaluator's accounting is not the anchored one" "$status" "$errf" "$out"
     att=$((att + bv))
+  done
+  for mf in ${ATT_UNINSTRUMENTED[@]+"${ATT_UNINSTRUMENTED[@]}"}; do
+    jq -e "(.$mf == null) or ((.$mf.bytes // 0) == 0 and (.$mf.number // 0) == 0)" "$statf" >/dev/null \
+      || die_cell "the attributed-bytes field .$mf is populated in $statf on an evaluator declaring it uninstrumented: update ATT_FIELDS so it is not silently excluded" "$status" "$errf" "$out"
   done
   alloc=$(jq -e '.gc.totalBytes | numbers | select(. > 0)' "$statf") \
     || die_cell "no usable .gc.totalBytes in $statf" "$status" "$errf" "$out"
@@ -860,6 +872,8 @@ sample_cell() {
   ALLOC["$w,$n,$s"]=$alloc
   ATT["$w,$n,$s"]=$att
   DIG["$w,$n,$s"]=$dig
+  SAMPLES_COLLECTED=$((SAMPLES_COLLECTED + 1))
+  COLLECTED_CELLS["$w,$n,$s"]=$((${COLLECTED_CELLS["$w,$n,$s"]:-0} + 1))
 }
 
 # A ROW's arms, sampled ROUND-ROBIN: rep 1 of every arm, then rep 2 of every arm, and so on — never
@@ -914,9 +928,12 @@ qshow() { if [[ $1 == */* ]]; then awk -v q="$1" 'BEGIN{split(q, p, "/"); printf
 # assignment that lowers the bound to the reading. Under an identity change (REANCHOR) nothing is
 # judged: the reading is printed as the assignment a re-anchor would record.
 gate() {
-  local label=$1 reading=$2 bound=$3 name=$4
+  local label=$1 reading=$2 bound=$3 name=$4 note=""
   if [[ -n $REANCHOR ]]; then
-    REANCHOR_LINES+=("$name=$reading   # $label; was $bound")
+    if [[ -n $IS_LIX && $name == *,a ]]; then
+      note=" [Lix 4-field ATT: envs+list+sets+symbols; .values.bytes uninstrumented]"
+    fi
+    REANCHOR_LINES+=("$name=$reading   # $label; was $bound$note")
     return
   fi
   case $(qcmp "$reading" "$bound") in
@@ -983,8 +1000,10 @@ fi
 # and never splices (gate C4). An identity that cannot be read is UNRESOLVED, not "unchanged".
 EVAL_ID=""
 id_st=0
-EVAL_ID=$(nix-instantiate --version 2>"$tmp/id.err") || id_st=$?
-eval_store=$(readlink -f "$(command -v nix-instantiate)") || id_st=$?
+eval_ver_out=$("$NIX_INSTANTIATE" --version 2>"$tmp/id.err") || id_st=$?
+EVAL_ID=${eval_ver_out%%$'\n'*}
+eval_bin=$(command -v "$NIX_INSTANTIATE") || id_st=$?
+eval_store=$(readlink -f "$eval_bin") || id_st=$?
 eval_store=${eval_store%/bin/*}
 nix-store --query --requisites "$eval_store" >"$tmp/id.closure" 2>>"$tmp/id.err" || id_st=$?
 ALLOC_IDS=()
@@ -999,6 +1018,16 @@ if [[ $id_st -ne 0 || -z "$EVAL_ID" || ${#ALLOC_IDS[@]} -ne 1 ]]; then
   exit 4
 fi
 ALLOC_ID=${ALLOC_IDS[0]}
+# Lix uses inline Value representation and emits {"bytes": 0, "number": 0} for .values while still
+# publishing positive envs/list/sets/symbols counters (den-hoag-xhrv6). Measure the 4 positive fields
+# with explicit missing attribution for .values.bytes, refuse populated .values so a future Lix change
+# is never silently dropped, and never compare 4-field Lix ATT against 5-field Nix bounds.
+if [[ "$EVAL_ID" == *"Lix"* ]]; then
+  IS_LIX=1
+  ATT_FIELDS=(envs list sets symbols)
+  ATT_UNINSTRUMENTED=(values)
+  ATT_LABEL="envs+list+sets+symbols (.values.bytes uninstrumented on Lix: 0/0)"
+fi
 # The host's nix-path is part of the alloc identity (NIX_PIN, above). Read it the way every cell is
 # evaluated; anything but an empty list means the pin was lost and the host reaches the readings.
 np_st=0
@@ -1338,7 +1367,7 @@ emit_report() {
       "${CR[$w,$n]}" "${TR[$w,$n]}" "${AR[$w,$n]}" "${PAR[$w,$n]}"
   done
   echo
-  printf '> The ratios are printed to three places; the gates do not read them. Every cost row gates its MARGINAL, the counter at its big size minus the counter at its small size (a ratio row: the pure marginal over the ref marginal, NUM/DEN), EXACTLY and two-sidedly against MARG_MAX: above it is a regression, below it is a ratchet: owed in the same change. Alloc is gated as the evaluator-attributed bytes, not gc.totalBytes. The per-process constant is gated apart, in the load table below. The cpu column is report-only on every row: cpu depends on the machine as well as on the expression, so no gate reads it (median of %s interleaved samples, collector off). See ci/README.md.\n' "$REPS"
+  printf '> The ratios are printed to three places; the gates do not read them. Every cost row gates its MARGINAL, the counter at its big size minus the counter at its small size (a ratio row: the pure marginal over the ref marginal, NUM/DEN), EXACTLY and two-sidedly against MARG_MAX: above it is a regression, below it is a ratchet: owed in the same change. Cost gates read evaluator-attributed bytes (ATT), distinct from gc.totalBytes printed in the alloc columns above (both are listed side by side in the counters section below). The per-process constant is gated apart, in the load table below. The cpu column is report-only on every row: cpu depends on the machine as well as on the expression, so no gate reads it (median of %s interleaved samples, collector on). See ci/README.md.\n' "$REPS"
   echo
   echo "### pure-only workloads (no reference arm; report-only counters, gated on linearity below)"
   echo
@@ -1483,11 +1512,36 @@ emit_report() {
   echo
   echo "$LOAD_LINE"
   echo
+  echo "### attributed vs gc counters (distinct quantities; collector on; schema: $ATT_LABEL)"
+  echo
+  echo "| workload | n | stack | thunks | attributed bytes (ATT) | gc.totalBytes |"
+  echo "|---|---:|---|---:|---:|---:|"
+  for row in "${MATRIX[@]}"; do
+    read -r w n tags <<<"$row"
+    printf '| %s | %s | pure | %s | %s | %s |\n' \
+      "$w" "$n" "${THUNKS[$w,$n,pure]}" "${ATT[$w,$n,pure]}" "${ALLOC[$w,$n,pure]}"
+    if ! has_tag "$tags" noref; then
+      printf '| %s | %s | ref | %s | %s | %s |\n' \
+        "$w" "$n" "${THUNKS[$w,$n,ref]}" "${ATT[$w,$n,ref]}" "${ALLOC[$w,$n,ref]}"
+    fi
+  done
+  for k in none "${LOAD_ORDER[@]}"; do
+    printf '| load | 1 | %s | %s | %s | %s |\n' \
+      "$k" "${THUNKS[load,1,$k]}" "${ATT[load,1,$k]}" "${ALLOC[load,1,$k]}"
+  done
+  echo
   local refs_v="DIFFER from" mems_v="differ from"
   [[ "$REF_ID" == "$ANCHOR_REFERENCE" ]] && refs_v=match
   [[ "$MEMBERS_ID" == "$ANCHOR_MEMBERS" ]] && mems_v=match
   printf 'identity: evaluator "%s", allocator %s (anchor: "%s", %s); references %s the anchor; members %s ANCHOR_MEMBERS.\n' \
     "$EVAL_ID" "$ALLOC_ID" "$ANCHOR_EVALUATOR" "$ANCHOR_ALLOCATOR" "$refs_v" "$mems_v"
+  printf 'collection: %d unique cells (%d required), %d samples (%d required minimum).\n' \
+    "${#COLLECTED_CELLS[@]}" "${#REQUIRED_CELLS[@]}" "$SAMPLES_COLLECTED" "$REQUIRED_SAMPLES"
+  if [[ -n $IS_LIX ]]; then
+    printf 'attribution: Lix 4-field attributed-bytes = %s (NOT comparable to 5-field Nix ATT bounds).\n' "$ATT_LABEL"
+  else
+    printf 'attribution: attributed-bytes = %s (all %d anchored fields positive on every sample).\n' "$ATT_LABEL" "${#ATT_FIELDS[@]}"
+  fi
   echo
   case $VERDICT in
     0) echo "ALL GATES PASSED (parity + cost, exact + linearity)" ;;
@@ -1737,6 +1791,10 @@ for c in t a; do
   r="$(marg "$c" fleetHost "$FLEET_SMALL" "$FLEET_BIG" pure)/$(marg "$c" fleetHost "$FLEET_SMALL" "$FLEET_BIG" ref)"
   FLEET_R[$c]=$r
   label="fleetHost n=$FLEET_SMALL→$FLEET_BIG pure/ref $c per host"
+  if [[ -n $IS_LIX && $c == a ]]; then
+    FLEET_STATE[$c]="unsupported (Lix: .values.bytes uninstrumented; 4-field ATT not gated against 5-field Nix bounds)"
+    continue
+  fi
   vc=$(qcmp "$r" "$FLEET_CEIL")
   va=$(qcmp "$r" "${FLEET_ANCHOR[$c]:-}")
   if [[ $vc == bad || $va == bad ]]; then
@@ -1792,6 +1850,87 @@ else
   lmem="members moved ${#LOAD_MEM_MOVED[@]} of $((2 * ${#LOAD_ORDER[@]}))"
   [[ ${#LOAD_MEM_MOVED[@]} -gt 0 ]] && lmem+=" ($(printf '%s, ' "${LOAD_MEM_MOVED[@]}" | sed 's/, $//'))"
   LOAD_LINE="LOAD DELTA vs anchor: startup thunks $LOAD_START_T, startup alloc $LOAD_START_A B, $lmem, rows moved $LOAD_MOVED of $LOAD_JUDGED judged ($LOAD_CONF confounded), per-row thunks min ${LOAD_MIN:-+0} max ${LOAD_MAX_D:-+0}"
+fi
+
+# ── completeness: verify every declared cell and sample was collected (den-hoag-xhrv6) ──
+# A partial or 1-record run must never exit with a healthy or re-anchor verdict, and surplus
+# cells/samples (e.g. mid_l on re-anchor/Lix) must never hide a missing repeat in a required cell.
+declare -A REQUIRED_REPS=()
+REQUIRED_CELLS=()
+REQUIRED_SAMPLES=0
+req_add() {
+  local k="$1,$2,$3" reps=$4
+  if [[ -z "${REQUIRED_REPS[$k]:-}" ]]; then
+    REQUIRED_CELLS+=("$k")
+    REQUIRED_REPS[$k]=$reps
+  else
+    REQUIRED_REPS[$k]=$((REQUIRED_REPS[$k] + reps))
+  fi
+  REQUIRED_SAMPLES=$((REQUIRED_SAMPLES + reps))
+}
+req_row() {
+  local w=$1 n=$2 s
+  shift 2
+  for s in "$@"; do
+    req_add "$w" "$n" "$s" "$REPS"
+  done
+}
+req_one() {
+  req_add "$1" "$2" "$3" 1
+}
+for row in "${MATRIX[@]}"; do
+  read -r w n tags <<<"$row"
+  if has_tag "$tags" noref; then
+    req_row "$w" "$n" pure
+  else
+    req_row "$w" "$n" pure ref
+  fi
+done
+for k in none "${LOAD_ORDER[@]}"; do
+  req_one load 1 "$k"
+done
+for n in "$CLASSSHARE_SMALL" "$CLASSSHARE_BIG"; do
+  req_row classShare "$n" pure-full pure-fixed
+done
+for n in "$OVERRIDEWARM_SMALL" "$OVERRIDEWARM_BIG"; do
+  req_row overrideWarm "$n" cold warm
+done
+for n in "$OVERRIDECOUNT_SMALL" "$OVERRIDECOUNT_BIG"; do
+  req_row overrideCount "$n" warm
+done
+for fx in migrated sealed; do
+  sfx=""
+  [[ "$fx" == sealed ]] && sfx="-sealed"
+  for n in "$KINDMATCH_SMALL" "$KINDMATCH_BIG"; do
+    req_row kindMatch "$n" "attrs-ref$sfx" "kind$sfx"
+  done
+  for n in "$ENTITYMATCH_SMALL" "$ENTITYMATCH_BIG"; do
+    req_row entityMatch "$n" "attrs-ref$sfx" "entity$sfx"
+  done
+  for n in "$COORDMATCH_SMALL" "$COORDMATCH_BIG"; do
+    req_row coordMatch "$n" "coord-ref$sfx" "coord$sfx"
+  done
+done
+req_one kindMatch "$KINDMATCH_SMALL" kind-plant
+req_one kindMatch "$KINDMATCH_BIG" kind-plant
+req_one entityMatch "$ENTITYMATCH_SMALL" entity-plant
+req_one entityMatch "$ENTITYMATCH_BIG" entity-plant
+for n in "${RESOLUTION_SIZES[@]}"; do
+  req_row resolution "$n" query-orig resolve
+done
+for n in "${RESOLUTION_WITNESSES_SIZES[@]}"; do
+  req_one resolution "$n" witnesses
+done
+MISSING_CELLS=()
+for rk in "${REQUIRED_CELLS[@]}"; do
+  got=${COLLECTED_CELLS[$rk]:-0}
+  want=${REQUIRED_REPS[$rk]}
+  if ((got < want)) || [[ -z "${THUNKS[$rk]:-}" || -z "${ATT[$rk]:-}" || -z "${ALLOC[$rk]:-}" || -z "${DIG[$rk]:-}" ]]; then
+    MISSING_CELLS+=("$rk($got/$want)")
+  fi
+done
+if [[ ${#MISSING_CELLS[@]} -gt 0 || $SAMPLES_COLLECTED -lt $REQUIRED_SAMPLES || ${#COLLECTED_CELLS[@]} -lt ${#REQUIRED_CELLS[@]} ]]; then
+  FAILURES+=("completeness: collected ${#COLLECTED_CELLS[@]} unique cell(s) ($SAMPLES_COLLECTED sample(s)), expected at least ${#REQUIRED_CELLS[@]} required cell(s) ($REQUIRED_SAMPLES sample(s)); short/missing ${#MISSING_CELLS[@]}: ${MISSING_CELLS[*]:-none}")
 fi
 
 # ── the verdict, decided BEFORE the report prints and before any splice (gate C4) ──

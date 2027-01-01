@@ -41,6 +41,9 @@ if re.search(r"LOADI\[", report):
 if not re.search(r"^identity: evaluator ", report, re.M):
     print(f"perf-bench-bounds: {report_f} is not a complete bench report (no identity line) — UNREADABLE, not empty", file=sys.stderr)
     sys.exit(2)
+if re.search(r"^attribution: Lix ", report, re.M):
+    print(f"perf-bench-bounds: {report_f} is a Lix 4-field ATT report (.values.bytes uninstrumented) — refusing to overwrite 5-field Nix BOUNDS", file=sys.stderr)
+    sys.exit(1)
 
 NAME = r"(?:MARG_MAX|LOAD_MAX|LOADM|LOADA)\[[^\]]+\]"
 # The 8 path's names: BOUNDS' and the fleet anchor, which only a lowering writes.
