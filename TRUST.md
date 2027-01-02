@@ -137,7 +137,8 @@ breaches at once rather than only the first.
 
 Two dedicated workloads run their own byte-and-reuse gates: `classShare`
 ([gen-class](https://github.com/sini/gen-class)'s tier-2 fixed-input path) and `overrideWarm`
-(gen-merge's warm re-eval). Each must build ≤ 0.30× the full path's thunk graph, byte-identically. The
+(gen-merge's warm re-eval). Each is byte-gated against its full path and checked against its own
+marginal and load thresholds in [BENCHMARKS.md](BENCHMARKS.md). The
 exact thresholds are retuned in lockstep with engine changes and kept in one place —
 [BENCHMARKS.md](BENCHMARKS.md) for the numbers, [`ci/README.md`](ci/README.md) for the update policy.
 
@@ -166,8 +167,8 @@ spec).
 
 Every one of these surfaces is asserted in tests (VALIDATION §2), including the tooth that the
 provenance channel forces only its own records and never the config values, and the adversarial
-lying-marker test proving a data module that falsely claims purity is caught at the byte oracle rather
-than silently corrupting output. The channel's engine cost is measured rather than assumed — the
+lying-marker test pinning that the engine trusts `pureModule` as a caller precondition and a falsely
+marked module stale-splices and diverges from a cold run. The channel's engine cost is measured rather than assumed — the
 BENCHMARKS engine-cost note reports it at +3.7–6.3% pure-side thunks, a channel paid for once up front
 rather than per item.
 

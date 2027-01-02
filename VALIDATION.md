@@ -513,9 +513,10 @@ The performance twin of the parity oracles. `nix run ./ci#perf-bench` drives `ci
 
 Two dedicated workloads run their own byte + reuse gates (both "stacks" are the pure engine):
 **`classShare`** (gen-class tier-2 `applyCoreFixed` vs the full re-merge — the fixed-input path
-must build ≤ 0.30× the full thunk graph, byte-identical) and **`overrideWarm`** (gen-merge warm
-re-eval vs cold — the warm path must build ≤ 0.30× the cold thunks *and* allocation, byte-identical;
-the perf twin of gen-flake's standing override tooth in §2).
+byte-identical to the full path and gated on its own marginal and load thresholds in
+[BENCHMARKS.md](BENCHMARKS.md)) and **`overrideWarm`** (gen-merge warm re-eval vs cold —
+byte-identical on its tested edits and gated on its own thunk and allocation marginal and load
+thresholds in [BENCHMARKS.md](BENCHMARKS.md)).
 
 The **3-way comparison** (`nix run ./ci#flake-compare`) is a separate hub gate: one representative
 flake expressed in gen-lib (the hub's `gen.lib`, consumed as a bare caller of `gen.lib.compose`;
@@ -533,7 +534,8 @@ with engine changes, so kept in one place — and the full baseline numbers live
 ## 7. Fleet-scale regression gates
 
 The proofs above measure the engine on isolated den shapes inside this hub. The fleet-scale
-gates measure the **same engine on a real, heterogeneous fleet**, and they live in a separate
+gates measure a **vendored copy of nixpkgs' module engine on a real, heterogeneous fleet** as a
+parity and counter reference rather than `gen-merge` at that pin, and they live in a separate
 public repo — the measurement lab. A few terms for readers new to this half:
 
 - **hola** ([github:sini/hola](https://github.com/sini/hola)) — the fleet-eval measurement lab.

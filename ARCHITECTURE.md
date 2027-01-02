@@ -280,7 +280,7 @@ arise and why a same-pass reference does not resolve rather than diverging (ADR-
 **One minting authority, and it refuses rather than invents.** Every node carries an *identifier* or it
 cannot be an edge endpoint; identity-bearing kinds additionally carry a *derived* identity, minted by
 `hashIdentity` and by nothing else. An ordinary kind derives it from its identity keys **reflected from
-its options** — not from a declaration, since a kind's options may be merged from several sources and a
+its top-level primitive options (str, int, bool, float)** — not from a declaration, since a kind's options may be merged from several sources and a
 declared key list would duplicate a fact no single author owns. Identity follows Nix `==` in both
 directions, which is why the admissible float domain is strictly `|v| < 2^53`: above it Nix's `==` is
 not an equivalence relation. `id_hash` is internal addressing only — consistent within an evaluation,
