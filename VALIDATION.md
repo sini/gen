@@ -424,13 +424,16 @@ asserted in prose.
     additionally ships a teeth test (`test-detector-catches-injected-violation`) proving the
     scanner actually fires on an injected violation.
 
-- **The `pureModule` contract (gen-merge).** The warm-override path reads an author-supplied
-  `pureModule` marker to decide a data module can be spliced without re-merging. That marker is a
-  *contract*, and it has teeth: `classify.test-pure-module-is-marked-pure` /
-  `test-marked-wrapper-with-imports-is-marked-pure` pin what counts as pure,
-  `classify.test-configof-strips-marker-key` proves the marker never leaks into the merged value, and
-  `warm.test-adversarial-lying-marker-diverges-visibly` proves a *lying* marker is caught at the byte
-  oracle rather than silently corrupting output — so the contract is verified, not trusted.
+- **The `pureModule` contract (gen-merge).** The warm-override path trusts an author-supplied
+  `pureModule` marker as a caller precondition that the wrapped function reads only its declared
+  `specialArgs` formals (never `config`, `options`, or `_module.args`).
+  `classify.test-pure-module-is-marked-pure` and
+  `classify.test-marked-wrapper-with-imports-is-marked-pure` pin what classifies as marked-pure,
+  `classify.test-configof-strips-marker-key` proves the marker never leaks into merged config, and
+  `warm.test-adversarial-lying-marker-diverges-visibly` (`gen-merge/ci/tests/warm.nix`) pins the
+  documented failure mode: a lying marker is not caught by the engine and intentionally stale-splices
+  (diverging from cold evaluation), so correctness rests on the caller precondition rather than
+  engine verification.
 
 - **Pure by construction (gen-prelude).** gen-prelude has **no flake inputs**, so nothing
   transitive — no nixpkgs — can enter its lock. There is nothing to scan for; the flake structure
