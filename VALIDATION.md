@@ -318,7 +318,9 @@ module system — so its suite is the densest correctness surface in the ecosyst
 | **total**     | **167** |                                                                                                                                                                    |
 
 - **The teeth that matter:** `warm.test-adversarial-lying-marker-diverges-visibly` (a data module
-  that lies about being pure stale-splices and is caught at the byte oracle),
+  that lies about being pure stale-splices and diverges from cold evaluation in the differential test,
+  proving the standing byte oracle detects the divergence in tests — not that the engine catches a
+  lying caller at runtime),
   `warm.test-group-splice-hazard` (an edited group does not wrongly reuse a stale sibling splice),
   `provenance.test-provenance-does-not-disturb-values` (the always-on provenance channel forces only
   its own records, never the config values), and the lint reject fixtures for the four out-of-subset
@@ -327,10 +329,11 @@ module system — so its suite is the densest correctness surface in the ecosyst
   constructs proven byte-identical — and flags what falls outside it; it is not a general nixpkgs-module
   linter. Compat mode is byte-identical at **leaf** types only; a structural shim (`submodule`) drags
   `lib.evalModules` back into every subtree and gives the win back (proven by
-  `compat.test-structural-*`). Warm re-eval fires only when the edit's static dirty footprint leaves a
-  loc untouched and no edited module carries a lying `pureModule` marker — any dirty contributor or a
-  `config`-reading module re-merges (the standing byte oracle is the tooth). The full byte-mode
-  boundary list lives in the gen-merge README.
+  `compat.test-structural-*`). Warm re-eval fires when the edit's static dirty footprint leaves a
+  loc untouched and the edited module's source class is not dirty — unmarked `config`-reading /
+  dirty modules re-merge, whereas a `pureModule`-marked module is trusted as clean without engine
+  verification (the standing byte oracle is the differential tooth). The full byte-mode boundary
+  list lives in the gen-merge README.
 - **Command:** from the gen-merge repo, `ulimit -s unlimited; nix develop ./ci --command ci` for the
   guarded suite and its count (the CLI may need the raised stack; `nix flake check` does not). A
   single suite: e.g. `nix develop ./ci --command ci warm`. The bare `nix flake check ./ci` and
